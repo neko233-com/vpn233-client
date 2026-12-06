@@ -77,7 +77,7 @@ task package              # 三平台打包
 ## 设计规范与 OpenSpec
 
 - 界面契约在 [DESIGN.md](DESIGN.md)：黑白 token、8pt 间距、组件状态、10 个页面骨架、空状态与反模式。新增页面先读它，再改 `internal/ui/theme.go` 和页面。
-- OpenSpec 入口在 `openspec/`：`openspec list`、`openspec show v04-vercel-ui`、`openspec validate --all --strict --concurrency 32`。
+- OpenSpec 入口在 `openspec/`：`openspec list`、`openspec show 2026-12-06-v04-vercel-ui`、`openspec validate --all --strict --concurrency 32`。
 - 32 并发开发规则在 `.agents/parallel/lanes.md`；一条 lane 只写自己的文件，`L00` 只做合并与最终门禁。
 - 只借鉴 OpenDesign 的 `DESIGN.md` 方法，不引入 Electron/HTML 运行时；评估见 `docs/design/open-design-evaluation.md`。
 

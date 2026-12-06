@@ -1,0 +1,54 @@
+# native-shell Specification
+
+## Purpose
+
+把 v0.4 的 Vercel 黑白视觉、可拉伸响应式外壳、10 个页面导航和后台进程管理收敛成可验证的 native 契约。
+
+## Requirements
+
+### Requirement: 黑白语义主题与统一 logo
+
+界面 SHALL 使用 `internal/ui/theme.go` 的 Vercel 风格黑白 token；绿、黄、红 MUST 只表达连接/延迟/错误状态。侧栏、托盘与应用图标 SHALL 使用同一个几何 V 标记，页面代码 MUST NOT 直接写十六进制颜色。
+
+#### Scenario: 浅色窗口
+
+- **WHEN** 应用以浅色主题启动
+- **THEN** 侧栏和卡片为白/浅灰，主按钮为黑底白字，状态色只出现在状态 pill、图标和进度上
+
+#### Scenario: 深色窗口
+
+- **WHEN** 系统切到深色
+- **THEN** 背景为纯黑、卡片为近黑，主按钮为白底黑字，地图同步切换为深色陆地
+
+### Requirement: 响应式布局与最小窗口
+
+主窗口 SHALL 允许自由拉伸，MUST 有 1000×660 的最小尺寸；页面布局 SHALL 按内容区宽度切换列数，内容区 MUST 滚动且不得横向溢出。
+
+#### Scenario: 缩到最小尺寸
+
+- **WHEN** 用户把窗口缩到 1000×660
+- **THEN** 首页订阅/当前节点上下堆叠，设置两栏换行，测试卡变为两列，侧栏 10 个入口仍完整可见
+
+#### Scenario: 拉宽窗口
+
+- **WHEN** 用户把窗口拉宽到 1440 以上
+- **THEN** 卡片随内容区变宽，按钮与图表不重叠，测试页恢复三列
+
+### Requirement: 后台进程可见且可退出
+
+“进程”页 SHALL 显示 VPN233 与 mihomo 的 PID、内存、运行时长、启动时间和运行状态；MUST 提供结束内核、重启内核、隐藏到托盘、退出 VPN233。结束内核与退出应用 MUST 二次确认。
+
+#### Scenario: 内核运行中
+
+- **WHEN** 用户打开进程页
+- **THEN** 两行进程都显示运行中、真实 PID 和内存；结束内核弹出确认框
+
+#### Scenario: 退出 VPN233
+
+- **WHEN** 用户确认退出
+- **THEN** 应用先停止 mihomo、还原系统代理，再结束自身进程
+
+#### Scenario: 关闭窗口
+
+- **WHEN** 用户点击窗口关闭按钮
+- **THEN** 窗口隐藏到托盘，VPN233 与 mihomo 继续运行
