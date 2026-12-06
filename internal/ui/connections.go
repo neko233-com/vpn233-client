@@ -4,62 +4,97 @@ import (
 	"fmt"
 	"net"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/neko233-com/vpn233-client/internal/core"
 )
+
+type connRow struct {
+	conn     core.Connection
+	closedAt time.Time
+	closed   bool
+}
+
+func connectionMatches(c core.Connection, q string) bool {
+	if q == "" {
+		return true
+	}
+	return strings.Contains(strings.ToLower(c.Metadata.Host), q) ||
+		strings.Contains(strings.ToLower(c.Metadata.Process), q) ||
+		strings.Contains(strings.ToLower(c.Rule), q) ||
+		strings.Contains(strings.ToLower(strings.Join(c.Chains, " ")), q)
+}
 
 func (u *UI) connections(c *ui.Context) {
 	t := c.Theme()
 	a := u.A
 
 	q := strings.ToLower(strings.TrimSpace(u.connQuery))
-	rows := make([]core.Connection, 0, len(a.ActiveConnections))
+	active := make([]connRow, 0, len(a.ActiveConnections))
 	for _, c := range a.ActiveConnections {
-		if q == "" ||
-			strings.Contains(strings.ToLower(c.Metadata.Host), q) ||
-			strings.Contains(strings.ToLower(c.Metadata.Process), q) ||
-			strings.Contains(strings.ToLower(c.Rule), q) ||
-			strings.Contains(strings.ToLower(strings.Join(c.Chains, " ")), q) {
-			rows = append(rows, c)
+		if connectionMatches(c, q) {
+			active = append(active, connRow{conn: c})
 		}
+	}
+	closed := make([]connRow, 0, len(a.ClosedConnections))
+	for _, c := range a.ClosedConnections {
+		if connectionMatches(c.Connection, q) {
+			closed = append(closed, connRow{conn: c.Connection, closedAt: c.ClosedAt, closed: true})
+		}
+	}
+	rows := active
+	if u.connTab == 1 {
+		rows = closed
 	}
 
 	ui.Column(c).Fill().Gap(10).Children(func() {
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Segmented(c, &u.connTab, fmt.Sprintf("活跃 %d", len(a.ActiveConnections)), "已关闭").Width(180)
+			ui.Segmented(c, &u.connTab,
+				fmt.Sprintf("活跃 %d", len(a.ActiveConnections)),
+				fmt.Sprintf("已关闭 %d", len(a.ClosedConnections))).Width(216)
 			ui.Spacer(c).Grow(1)
 			ui.Icon(c, iconDownload).FontSize(12).TextColor(t.Accent)
 			ui.Text(c, formatSpeed(a.DownSpeed)).FontSize(10).TextColor(t.TextMuted)
 			ui.Icon(c, iconUpload).FontSize(12).TextColor(t.Warning)
 			ui.Text(c, formatSpeed(a.UpSpeed)).FontSize(10).TextColor(t.TextMuted)
 			ui.TextInput(c, &u.connQuery).Label("过滤连接").Placeholder("过滤主机、进程、规则").Width(220)
-			if ui.PrimaryButton(c, "关闭全部").Disabled(len(a.ActiveConnections) == 0).Clicked() {
-				a.CloseAllConnections()
+			if u.connTab == 0 {
+				if ui.PrimaryButton(c, "关闭全部").Disabled(len(a.ActiveConnections) == 0).Clicked() {
+					a.CloseAllConnections()
+				}
+			} else if ui.Button(c, "清空历史").Disabled(len(a.ClosedConnections) == 0).Clicked() {
+				a.ClearClosedConnections()
 			}
 		})
 
 		ui.Column(c).Grow(1).FillHeight().Background(t.Surface).Border(1, t.Border).Radius(10).Padding(6).Children(func() {
-			if u.connTab == 1 {
-				ui.Column(c).Fill().Center().Gap(4).Children(func() {
-					ui.Text(c, "已关闭的连接暂不保留").FontSize(11).TextColor(t.TextMuted)
-					ui.Text(c, "关闭后的连接会从活跃列表消失").FontSize(9).TextColor(t.TextMuted)
-				})
-				return
-			}
-			if !a.Running {
-				ui.Column(c).Fill().Center().Children(func() {
-					ui.Text(c, "连接后这里会列出实时连接").FontSize(11).TextColor(t.TextMuted)
-				})
-				return
-			}
 			if len(rows) == 0 {
-				ui.Column(c).Fill().Center().Children(func() {
-					ui.Text(c, "没有匹配的连接").FontSize(11).TextColor(t.TextMuted)
+				ui.Column(c).Fill().Center().Gap(5).Children(func() {
+					ui.Icon(c, iconLink).FontSize(24).TextColor(t.TextMuted)
+					switch {
+					case u.connTab == 1 && len(a.ClosedConnections) == 0:
+						ui.Text(c, "还没有已关闭的连接").FontSize(11).Bold()
+						ui.Text(c, "连接结束后会保留在这里，最多 300 条").FontSize(9).TextColor(t.TextMuted)
+					case u.connTab == 1:
+						ui.Text(c, "没有匹配的历史连接").FontSize(11).TextColor(t.TextMuted)
+					case q != "":
+						ui.Text(c, "没有匹配的活跃连接").FontSize(11).TextColor(t.TextMuted)
+					case !a.Running:
+						ui.Text(c, "连接后这里会列出实时连接").FontSize(11).TextColor(t.TextMuted)
+					default:
+						ui.Text(c, "当前没有活跃连接").FontSize(11).TextColor(t.TextMuted)
+					}
 				})
 				return
 			}
-			u.connList.Key = func(i int) any { return rows[i].ID }
+
+			u.connList.Key = func(i int) any {
+				if rows[i].closed {
+					return "closed:" + rows[i].conn.ID
+				}
+				return rows[i].conn.ID
+			}
 			u.connList.RowHeight = 34
 			cols := []ui.TableColumn{
 				{Title: "主机", ID: "host"},
@@ -68,10 +103,15 @@ func (u *UI) connections(c *ui.Context) {
 				{Title: "规则", ID: "rule", Width: 130},
 				{Title: "进程", ID: "process", Width: 96},
 				{Title: "时长", ID: "age", Width: 68},
-				{Title: "", ID: "close", Width: 40},
+				{Title: "", ID: "close", Width: 78},
+			}
+			if u.connTab == 1 {
+				cols[5] = ui.TableColumn{Title: "关闭", ID: "closed", Width: 68}
+				cols = cols[:6]
 			}
 			ui.Table(c, &u.connList, cols, len(rows), func(row, col int) {
-				conn := rows[row]
+				item := rows[row]
+				conn := item.conn
 				switch col {
 				case 0:
 					ui.Column(c).Gap(0).Children(func() {
@@ -85,6 +125,11 @@ func (u *UI) connections(c *ui.Context) {
 				case 1:
 					rate := a.ConnRates[conn.ID]
 					ui.Column(c).Gap(0).Children(func() {
+						if item.closed {
+							ui.Text(c, "↓ "+formatBytes(conn.Download)).FontSize(9).TextColor(t.Accent)
+							ui.Text(c, "↑ "+formatBytes(conn.Upload)).FontSize(8).TextColor(t.TextMuted)
+							return
+						}
 						ui.Text(c, "↓ "+formatSpeed(rate.Down)).FontSize(9).TextColor(t.Accent)
 						ui.Text(c, "↑ "+formatSpeed(rate.Up)+"  /  "+formatBytes(conn.Download)).FontSize(8).TextColor(t.TextMuted)
 					})
@@ -99,9 +144,16 @@ func (u *UI) connections(c *ui.Context) {
 				case 4:
 					ui.Text(c, trim(conn.Metadata.Process, 18)).FontSize(9).TextColor(t.TextMuted).SingleLine()
 				case 5:
+					if item.closed {
+						ui.Text(c, item.closedAt.Format("15:04")).FontSize(9).TextColor(t.TextMuted)
+						return
+					}
 					ui.Text(c, connectionAge(conn.Start)).FontSize(9).TextColor(t.TextMuted)
 				case 6:
-					if ui.Button(c, "×").Width(28).Clicked() {
+					if item.closed {
+						return
+					}
+					if ui.Button(c, "结束").Width(64).Clicked() {
 						a.CloseConnection(conn.ID)
 					}
 				}

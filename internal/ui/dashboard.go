@@ -186,7 +186,7 @@ func (u *UI) profileCard(c *ui.Context) {
 
 	card(c, func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-			cardHeader(c, iconLayers, "当前订阅", "配置与机场流量")
+			cardHeader(c, iconLayers, "当前订阅", "配置与订阅流量")
 			ui.Spacer(c).Grow(1)
 			if ui.Button(c, "管理").Clicked() {
 				u.Page = PageProfiles
@@ -225,7 +225,7 @@ func (u *UI) profileCard(c *ui.Context) {
 				ui.Text(c, expireText(active.Expire)).FontSize(9).TextColor(expireColor(c, active.Expire))
 			})
 		} else {
-			kvRow(c, "流量", "机场未上报")
+			kvRow(c, "流量", "订阅未上报")
 			kvRow(c, "到期", expireText(active.Expire))
 		}
 		ui.Row(c).FillWidth().Gap(7).Children(func() {

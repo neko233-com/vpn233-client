@@ -100,7 +100,7 @@ func (u *UI) worldMap(c *ui.Context) {
 				ui.Row(c).FillWidth().Padding(14, 12).Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Column(c).Gap(0).Children(func() {
 						ui.Text(c, "全球节点").FontSize(13).Bold().TextColor(m.Text)
-						ui.Text(c, "位置按节点名称推断，仅用于预览").FontSize(9).TextColor(m.Muted)
+						ui.Text(c, "节点位置按名称与地区编码解析，未识别的节点归入其他").FontSize(9).TextColor(m.Muted)
 					})
 					ui.Spacer(c).Grow(1)
 					darkPill(c, fmt.Sprintf("%d 个地区", len(clusters)), m.Accent)

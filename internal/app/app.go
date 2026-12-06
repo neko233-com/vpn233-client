@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -16,6 +15,7 @@ import (
 	"github.com/neko233-com/vpn233-client/internal/core"
 	"github.com/neko233-com/vpn233-client/internal/profile"
 	"github.com/neko233-com/vpn233-client/internal/settings"
+	"github.com/neko233-com/vpn233-client/internal/startup"
 	"github.com/neko233-com/vpn233-client/internal/sysproxy"
 )
 
@@ -88,6 +88,12 @@ type App struct {
 
 	ActiveConnections []core.Connection
 	ConnRates         map[string]ConnRate
+	ClosedConnections []ClosedConnection
+
+	// CoreError is set after repeated controller polling failures or when the
+	// core process exits. A successful poll clears it.
+	CoreError    string
+	PollFailures int
 
 	// Toast is the last one-line message; ToastSeq lets the view show each
 	// message once.
@@ -109,6 +115,8 @@ type App struct {
 
 	connPrev   map[string]core.Connection
 	connPrevAt time.Time
+	logQueue   *logQueue
+	updateMu   sync.Mutex
 }
 
 // New loads settings and profiles from dataDir.
@@ -134,6 +142,8 @@ func New(dataDir string) (*App, error) {
 		Proxies:   map[string]core.Proxy{},
 		ConnRates: map[string]ConnRate{},
 	}
+	a.logQueue = newLogQueue()
+	go a.logQueue.run(a)
 	// Persist generated defaults (the controller secret in particular).
 	_ = s.Save(dataDir)
 	a.ActiveID = s.ActiveProfile
@@ -144,7 +154,7 @@ func New(dataDir string) (*App, error) {
 	a.ActiveName = a.activeName()
 	a.CoreInstalled = a.Core.BinExists()
 	a.Core.OnLine(func(line string) {
-		a.post(func() { a.appendLog("core", line) })
+		a.enqueueLog("core", line)
 	})
 	go func() {
 		v, err := a.Core.Version()
@@ -230,7 +240,7 @@ func (a *App) saveSettings() {
 
 // Start launches the core with the active profile.
 func (a *App) Start() {
-	if a.Running || a.Busy {
+	if a.Running || a.Busy || a.Installing {
 		return
 	}
 	p, ok := a.activeProfile()
@@ -245,6 +255,8 @@ func (a *App) Start() {
 	s := a.Settings
 	a.Busy = true
 	a.LastError = ""
+	a.CoreError = ""
+	a.PollFailures = 0
 	go func() {
 		version, err := a.bootCore(s, p)
 		a.post(func() {
@@ -257,10 +269,8 @@ func (a *App) Start() {
 			a.Running = true
 			a.CoreVersion = version
 			a.StartedAt = time.Now()
-			a.UpTotal, a.DownTotal = 0, 0
-			a.SessionUp, a.SessionDown = 0, 0
+			a.resetLiveState(false)
 			a.Rules, a.RulesLoaded = nil, false
-			a.lastUp, a.lastDown, a.lastAt = 0, 0, time.Now()
 			a.startPolling()
 		})
 	}()
@@ -341,20 +351,16 @@ func (a *App) Stop() {
 		a.post(func() {
 			a.Busy = false
 			a.Running = false
-			a.UpSpeed, a.DownSpeed = 0, 0
-			a.Connections = 0
-			a.NodeDelay = 0
-			a.ActiveConnections = nil
-			a.ConnRates = map[string]ConnRate{}
-			a.connPrev = nil
-			a.connPrevAt = time.Time{}
+			a.resetLiveState(true)
 		})
 	}()
 }
 
 // Restart restarts the core, e.g. after network settings changed.
 func (a *App) Restart() {
-	wasRunning := a.Running
+	if a.Busy || a.Installing {
+		return
+	}
 	a.stopPolling()
 	a.Busy = true
 	go func() {
@@ -366,10 +372,10 @@ func (a *App) Restart() {
 		if proxySet {
 			_ = sysproxy.Disable()
 		}
-		if !wasRunning {
-			a.post(func() { a.Busy = false; a.Running = false })
-			return
-		}
+		a.post(func() {
+			a.resetLiveState(true)
+			a.Running = false
+		})
 		p, ok := a.activeProfile()
 		if !ok {
 			a.post(func() { a.Busy = false; a.Running = false })
@@ -387,6 +393,7 @@ func (a *App) Restart() {
 			}
 			a.Running = true
 			a.CoreVersion = version
+			a.resetLiveState(false)
 			a.startPolling()
 		})
 	}()
@@ -399,11 +406,31 @@ func (a *App) InstallCore() {
 	}
 	a.Installing = true
 	a.InstallProgress = 0
-	wasRunning := a.Running
-	if wasRunning {
-		a.Stop()
-	}
+	wasRunning := a.Running || a.Core.Running()
 	go func() {
+		if wasRunning {
+			// Stop synchronously before touching the binary: the old core
+			// holds the executable open on Windows.
+			a.stopPolling()
+			if err := a.Core.Stop(); err != nil {
+				a.post(func() {
+					a.Installing = false
+					a.Notify("停止内核失败：" + firstLine(err.Error()))
+				})
+				return
+			}
+			a.mu.Lock()
+			proxySet := a.proxySet
+			a.proxySet = false
+			a.mu.Unlock()
+			if proxySet {
+				_ = sysproxy.Disable()
+			}
+			a.post(func() {
+				a.Running = false
+				a.resetLiveState(true)
+			})
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 		defer cancel()
 		err := a.Core.Install(ctx, func(f float64) {
@@ -417,6 +444,9 @@ func (a *App) InstallCore() {
 			}
 			a.CoreInstalled = true
 			a.Notify("内核已安装")
+			if wasRunning {
+				a.Start()
+			}
 		})
 		if err == nil {
 			if v, verr := a.Core.Version(); verr == nil {
@@ -426,8 +456,22 @@ func (a *App) InstallCore() {
 	}()
 }
 
-// SetStartup remembers the launch-at-login choice.
+// ConfigureProfile persists a subscription's auto-update policy.
+func (a *App) ConfigureProfile(id string, auto bool, intervalHours int) {
+	if err := a.Store.Configure(id, auto, intervalHours); err != nil {
+		a.Notify("保存订阅设置失败：" + firstLine(err.Error()))
+		return
+	}
+	a.Profiles = a.Store.List()
+}
+
+// SetStartup writes or removes the per-user login item, then persists the
+// choice only when the OS accepted it.
 func (a *App) SetStartup(on bool) {
+	if err := startup.Set(on); err != nil {
+		a.Notify("开机启动设置失败：" + firstLine(err.Error()))
+		return
+	}
 	a.Settings.LaunchAtLogin = on
 	a.saveSettings()
 }
@@ -624,46 +668,60 @@ func (a *App) ImportFile(path string) {
 
 // UpdateProfile re-downloads one remote profile.
 func (a *App) UpdateProfile(id string) {
-	a.Notify("正在更新订阅…")
-	go func() {
-		p, err := a.Store.Update(id)
-		a.post(func() {
-			if err != nil {
-				a.Notify("更新失败：" + firstLine(err.Error()))
-				return
-			}
-			a.reloadProfiles()
-			if id == a.ActiveID && a.Running {
-				a.reloadActive()
-			}
-			a.Notify(p.Name + " 已更新")
-		})
-	}()
+	a.updateMany([]string{id})
 }
 
-// UpdateAll updates every remote profile.
+// UpdateAll updates every remote profile, regardless of its auto-update flag.
 func (a *App) UpdateAll() {
-	items := a.Profiles
+	ids := make([]string, 0, len(a.Profiles))
+	for _, p := range a.Profiles {
+		if p.Kind == "remote" {
+			ids = append(ids, p.ID)
+		}
+	}
+	a.updateMany(ids)
+}
+
+// updateMany serializes downloads so two writers never target the same YAML.
+func (a *App) updateMany(ids []string) {
+	if len(ids) == 0 {
+		return
+	}
+	if len(ids) == 1 {
+		a.Notify("正在更新订阅…")
+	} else {
+		a.Notify(fmt.Sprintf("正在更新 %d 个订阅…", len(ids)))
+	}
 	go func() {
+		a.updateMu.Lock()
+		defer a.updateMu.Unlock()
 		var failed int
-		for _, p := range items {
-			if p.Kind != "remote" {
-				continue
-			}
-			if _, err := a.Store.Update(p.ID); err != nil {
+		for _, id := range ids {
+			if _, err := a.Store.Update(id); err != nil {
 				failed++
 			}
 		}
 		a.post(func() {
 			a.reloadProfiles()
-			if a.Running {
+			activeUpdated := false
+			for _, id := range ids {
+				if id == a.ActiveID {
+					activeUpdated = true
+					break
+				}
+			}
+			if a.Running && activeUpdated {
 				a.reloadActive()
 			}
 			if failed > 0 {
 				a.Notify(fmt.Sprintf("更新完成，%d 个失败", failed))
-			} else {
-				a.Notify("全部订阅已更新")
+				return
 			}
+			if len(ids) == 1 {
+				a.Notify("订阅已更新")
+				return
+			}
+			a.Notify(fmt.Sprintf("%d 个订阅已更新", len(ids)))
 		})
 	}()
 }
@@ -781,64 +839,27 @@ func (a *App) checkUpdates() {
 	if !a.Settings.AutoUpdate || len(a.Profiles) == 0 {
 		return
 	}
-	due := time.Duration(a.Settings.UpdateHours) * time.Hour
+	now := time.Now()
+	due := make([]string, 0, len(a.Profiles))
 	for _, p := range a.Profiles {
-		if p.Kind == "remote" && time.Since(p.Updated) > due {
-			a.UpdateAll()
-			return
+		if p.Kind != "remote" || !p.AutoUpdate {
+			continue
+		}
+		hours := p.IntervalHours
+		if hours < 1 {
+			hours = a.Settings.UpdateHours
+		}
+		if hours < 1 {
+			hours = 12
+		}
+		if p.Updated.IsZero() || now.Sub(p.Updated) >= time.Duration(hours)*time.Hour {
+			due = append(due, p.ID)
 		}
 	}
+	a.updateMany(due)
 }
 
 // ClearLogs empties the log view.
-func (a *App) ClearLogs() { a.Logs = nil }
-
-func (a *App) appendLog(level, msg string) {
-	if level == "core" {
-		e := parseCoreLine(msg)
-		a.Logs = append(a.Logs, e)
-	} else {
-		a.Logs = append(a.Logs, LogEntry{Time: time.Now(), Level: strings.ToUpper(level), Message: msg})
-	}
-	if len(a.Logs) > 800 {
-		a.Logs = a.Logs[len(a.Logs)-800:]
-	}
-}
-
-var (
-	logLevelRe = regexp.MustCompile(`level=(\w+)`)
-	logMsgRe   = regexp.MustCompile(`msg="((?:[^"\\]|\\.)*)"`)
-	logTimeRe  = regexp.MustCompile(`time="([^"]+)"`)
-)
-
-// parseCoreLine turns mihomo's logfmt payload into something readable.
-func parseCoreLine(line string) LogEntry {
-	e := LogEntry{Time: time.Now(), Level: "INFO", Message: line}
-	if m := logMsgRe.FindStringSubmatch(line); len(m) == 2 {
-		e.Message = unescapeLog(m[1])
-	}
-	if m := logLevelRe.FindStringSubmatch(line); len(m) == 2 {
-		e.Level = strings.ToUpper(m[1])
-	}
-	if m := logTimeRe.FindStringSubmatch(line); len(m) == 2 {
-		if t, err := time.Parse(time.RFC3339Nano, m[1]); err == nil {
-			e.Time = t
-		}
-	}
-	return e
-}
-
-func unescapeLog(s string) string {
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		if s[i] == '\\' && i+1 < len(s) {
-			i++
-		}
-		b.WriteByte(s[i])
-	}
-	return b.String()
-}
-
 func (a *App) refreshNodeDelay() {
 	if a.Node == "" {
 		return
@@ -871,10 +892,20 @@ func (a *App) startPolling() {
 			conn, err := c.Connections(cctx)
 			ccancel()
 			if err != nil {
+				alive := a.Core.Running()
+				a.post(func() { a.notePollFailure(alive) })
 				continue
 			}
 			now := time.Now()
 			a.post(func() {
+				if !a.Running {
+					return
+				}
+				a.notePollSuccess()
+				closed := mergeClosed(a.connPrev, conn.Connections, now)
+				if len(closed) > 0 {
+					a.ClosedConnections = prependClosed(a.ClosedConnections, closed)
+				}
 				a.UpTotal = conn.UploadTotal
 				a.DownTotal = conn.DownloadTotal
 				a.Connections = len(conn.Connections)
@@ -951,6 +982,9 @@ func (a *App) startPolling() {
 			}
 			groups := core.GroupsFrom(all)
 			a.post(func() {
+				if !a.Running {
+					return
+				}
 				a.Proxies = all
 				a.Groups = groups
 				if g, ok := primaryGroup(groups); ok {
@@ -984,7 +1018,7 @@ func (a *App) restartLogs() {
 				return
 			}
 			err := c.Logs(ctx, level, func(l core.Log) {
-				a.post(func() { a.appendLog(l.Type, l.Payload) })
+				a.enqueueLog(l.Type, l.Payload)
 			})
 			if ctx.Err() != nil {
 				return
@@ -1016,6 +1050,9 @@ func (a *App) stopPolling() {
 // Shutdown stops everything before the app quits.
 func (a *App) Shutdown() {
 	a.stopPolling()
+	if a.logQueue != nil {
+		a.logQueue.shutdown()
+	}
 	a.mu.Lock()
 	a.closed = true
 	proxySet := a.proxySet
@@ -1172,6 +1209,7 @@ func (a *App) CloseAllConnections() {
 				a.Notify("关闭连接失败：" + firstLine(err.Error()))
 				return
 			}
+			a.archiveActive(time.Now())
 			a.ActiveConnections = nil
 			a.ConnRates = map[string]ConnRate{}
 			a.connPrev = nil

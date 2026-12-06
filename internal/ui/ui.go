@@ -44,6 +44,9 @@ type UI struct {
 	logQuery  string
 	logLevel  string
 
+	logDetailOpen bool
+	logDetail     app.LogEntry
+
 	connQuery string
 	connTab   int
 
@@ -254,7 +257,9 @@ func (u *UI) sidebar(c *ui.Context) {
 			ui.Column(c).Gap(1).AlignItems(ui.End).Children(func() {
 				state := t.TextMuted
 				label := "未连接"
-				if u.A.Busy {
+				if u.A.CoreError != "" {
+					state, label = t.Danger, u.A.CoreError
+				} else if u.A.Busy {
 					state, label = t.Warning, "处理中"
 				} else if u.A.Running {
 					state, label = t.Success, "代理中"
@@ -318,7 +323,10 @@ func (u *UI) header(c *ui.Context) {
 		status := "未连接"
 		color := t.TextMuted
 		bg := t.SurfaceHover
-		if u.A.Running {
+		if u.A.CoreError != "" {
+			status = u.A.CoreError
+			color, bg = t.Danger, t.Danger.Alpha(0.14)
+		} else if u.A.Running {
 			status = "代理中"
 			color, bg = t.Success, t.Success.Alpha(0.14)
 		} else if u.A.Busy {
@@ -333,18 +341,36 @@ func (u *UI) header(c *ui.Context) {
 		if u.A.Running {
 			label = "断开"
 		}
+		if u.A.CoreError != "" && u.A.Running {
+			label = "重启"
+		}
 		if u.A.Busy {
 			label = "处理中…"
 		}
-		btn := ui.PrimaryButton(c, label).Width(96).Disabled(u.A.Busy)
+		btn := ui.PrimaryButton(c, label).Width(96).Disabled(u.A.Busy || u.A.Installing)
 		if btn.Clicked() {
-			if u.A.Running {
+			switch {
+			case u.A.CoreError != "" && u.A.Running:
+				u.A.Restart()
+			case u.A.Running:
 				u.A.Stop()
-			} else {
+			default:
 				u.A.Start()
 			}
 		}
 	})
+	if u.A.CoreError != "" {
+		ui.Row(c).FillWidth().Padding(7, 22).Gap(8).AlignItems(ui.Center).Background(t.Danger.Alpha(0.07)).Children(func() {
+			ui.Icon(c, iconShield).FontSize(12).TextColor(t.Danger)
+			ui.Text(c, "内核状态异常："+u.A.CoreError).FontSize(10).TextColor(t.Danger).Grow(1).SingleLine()
+			if ui.Button(c, "查看进程").Clicked() {
+				u.Page = PageProcesses
+			}
+			if ui.Button(c, "重启内核").Disabled(u.A.Busy || u.A.Installing).Clicked() {
+				u.A.Restart()
+			}
+		})
+	}
 	ui.Divider(c)
 }
 
@@ -381,7 +407,7 @@ func (u *UI) dialogs(c *ui.Context) {
 			ui.Column(c).Width(520).Gap(12).Children(func() {
 				ui.Text(c, "添加订阅").FontSize(18).Bold()
 				ui.Text(c, "支持 Clash / Mihomo YAML 订阅地址").FontSize(11).TextColor(t.TextMuted)
-				ui.TextInput(c, &u.addName).Label("名称").Placeholder("例如：机场 A")
+				ui.TextInput(c, &u.addName).Label("名称").Placeholder("例如：我的订阅")
 				ui.TextInput(c, &u.addURL).Label("订阅地址").Placeholder("https://example.com/sub?token=…")
 				if u.addError != "" {
 					ui.Text(c, u.addError).FontSize(11).TextColor(t.Danger)
@@ -417,5 +443,27 @@ func (u *UI) dialogs(c *ui.Context) {
 		case 1:
 			u.A.DeleteProfile(u.delID)
 		}
+	}
+
+	if u.logDetailOpen {
+		ui.Modal(c, &u.logDetailOpen, func() {
+			ui.Column(c).Width(660).Gap(12).Children(func() {
+				ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, levelLabel(u.logDetail.Level)).FontSize(10).Bold().TextColor(levelColor(c, u.logDetail.Level))
+					ui.Text(c, u.logDetail.Time.Format("2006-01-02 15:04:05")).FontSize(10).TextColor(t.TextMuted)
+					ui.Spacer(c).Grow(1)
+					if ui.Button(c, "复制").Clicked() {
+						c.WriteClipboard(u.logDetail.Message)
+						u.A.Notify("日志已复制")
+					}
+					if ui.Button(c, "关闭").Clicked() {
+						u.logDetailOpen = false
+					}
+				})
+				ui.Scroll(c).Width(636).Height(300).Children(func() {
+					ui.Text(c, u.logDetail.Message).FontSize(11).TextColor(t.Text).Width(616)
+				})
+			})
+		})
 	}
 }

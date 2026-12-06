@@ -15,7 +15,9 @@ func (u *UI) profiles(c *ui.Context) {
 	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, fmt.Sprintf("%d 个订阅", len(a.Profiles))).FontSize(12).Bold()
 		if a.Settings.AutoUpdate {
-			pill(c, fmt.Sprintf("每 %d 小时自动更新", a.Settings.UpdateHours), t.Success, t.Success.Alpha(0.13))
+			pill(c, "按订阅间隔自动更新", t.Success, t.Success.Alpha(0.13))
+		} else {
+			pill(c, "自动更新已关闭", t.TextMuted, t.SurfaceHover)
 		}
 		ui.Spacer(c).Grow(1)
 		if ui.Button(c, "全部更新").Clicked() {
@@ -90,6 +92,24 @@ func (u *UI) profiles(c *ui.Context) {
 
 				ui.Text(c, profileSource(p)).FontSize(9).TextColor(t.TextMuted).SingleLine()
 
+				if p.Kind == "remote" {
+					ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
+						ui.Text(c, "自动更新").FontSize(8).TextColor(t.TextMuted)
+						on := p.AutoUpdate
+						ui.Switch(c, &on).OnChange(func() {
+							a.ConfigureProfile(p.ID, on, p.IntervalHours)
+						})
+						interval := intervalLabel(p.IntervalHours)
+						ui.Select(c, &interval, intervalOptions).Width(92).Disabled(!p.AutoUpdate).OnChange(func() {
+							a.ConfigureProfile(p.ID, p.AutoUpdate, parseInterval(interval))
+						})
+						ui.Spacer(c).Grow(1)
+						if p.AutoUpdate {
+							ui.Text(c, "到期自动拉取").FontSize(8).TextColor(t.TextMuted)
+						}
+					})
+				}
+
 				if p.Total > 0 {
 					used := p.Used()
 					ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
@@ -101,7 +121,7 @@ func (u *UI) profiles(c *ui.Context) {
 				} else if p.Traffic != "" {
 					ui.Text(c, p.Traffic).FontSize(9).TextColor(t.TextMuted)
 				} else {
-					ui.Text(c, "机场未上报流量").FontSize(9).TextColor(t.TextMuted)
+					ui.Text(c, "订阅未上报流量").FontSize(9).TextColor(t.TextMuted)
 				}
 
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
@@ -143,4 +163,36 @@ func (u *UI) profiles(c *ui.Context) {
 			})
 		}
 	})
+}
+
+var intervalOptions = []string{"6 小时", "12 小时", "24 小时", "3 天", "7 天"}
+
+func intervalLabel(hours int) string {
+	switch hours {
+	case 6:
+		return "6 小时"
+	case 12:
+		return "12 小时"
+	case 72:
+		return "3 天"
+	case 168:
+		return "7 天"
+	default:
+		return "24 小时"
+	}
+}
+
+func parseInterval(label string) int {
+	switch label {
+	case "6 小时":
+		return 6
+	case "12 小时":
+		return 12
+	case "3 天":
+		return 72
+	case "7 天":
+		return 168
+	default:
+		return 24
+	}
 }

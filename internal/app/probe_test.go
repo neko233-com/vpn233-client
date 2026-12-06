@@ -2,10 +2,13 @@ package app
 
 import (
 	"context"
+	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strconv"
+	"syscall"
 	"testing"
 )
 
@@ -95,5 +98,27 @@ func TestProbeServiceInvalidPort(t *testing.T) {
 	result := ProbeService(context.Background(), 0, ServiceTarget{ID: "x", Name: "X", URL: "https://example.com/"})
 	if result.Err == "" || result.Reachable() {
 		t.Fatalf("invalid port should fail: %+v", result)
+	}
+}
+
+func TestClassifyProbeError(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"nil", nil, ""},
+		{"context deadline", context.DeadlineExceeded, "超时"},
+		{"dns", &net.DNSError{Err: "no such host", Name: "example.com"}, "DNS 失败"},
+		{"refused", syscall.ECONNREFUSED, "连接被拒绝"},
+		{"wrapped refused", &url.Error{Op: "Get", URL: "https://example.com/", Err: syscall.ECONNREFUSED}, "连接被拒绝"},
+		{"tls", errors.New("tls: handshake failure"), "TLS 失败"},
+		{"eof", errors.New("unexpected EOF"), "连接被关闭"},
+		{"generic", errors.New("network is unreachable"), "连接失败"},
+	}
+	for _, tt := range tests {
+		if got := classifyProbeError(tt.err); got != tt.want {
+			t.Fatalf("%s: got %q, want %q", tt.name, got, tt.want)
+		}
 	}
 }

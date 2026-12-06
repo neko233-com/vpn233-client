@@ -15,18 +15,18 @@
 
 ## 有什么
 
-- **订阅**：远程订阅、本地 YAML、自动更新、手动更新、流量与到期字段读取。
+- **订阅**：远程订阅、本地 YAML、自动更新、手动更新、流量与到期字段读取；每个远程订阅可单独开关自动更新，并选择 6 小时到 7 天的间隔。
 - **代理**：策略组列表、当前节点、节点测速、节点搜索、切换即时生效。
 - **地图**：按节点名称离线定位城市，世界地图预览节点分布，点两次切换该地区最快节点。
-- **测试**：经当前出口并发测试 Google、ChatGPT、Claude、Gemini、YouTube、GitHub 等服务，显示 HTTP 状态与延迟；403 只要有响应就算可访问。
+- **测试**：经当前出口并发测试 Google、ChatGPT、Claude、Gemini、YouTube、GitHub 等服务，读取轻量 `robots.txt` / `generate_204` 端点，显示 HTTP 状态、延迟与真实错误分类；4xx 显示「有响应」，5xx/超时/DNS/TLS/拒连分别标注。
 - **进程**：显示 VPN233 与 mihomo 的 PID、内存、运行时长；支持结束内核、重启内核、隐藏到托盘与退出应用。
-- **连接**：实时连接表、每连接上下行速度、过滤、单条关闭与全部关闭。
+- **连接**：实时连接表、每连接上下行速度、过滤、单条关闭与全部关闭；关闭后保留最近 300 条历史、关闭时间与最终流量，可切到「已关闭」查看或清空。
 - **规则**：按类型 / 域名 / 策略搜索，直接看每条请求走哪条路。
-- **日志**：订阅 mihomo 的 `/logs` WebSocket，级别过滤、关键词筛选、自动滚到底。
+- **日志**：订阅 mihomo 的 `/logs` WebSocket，120ms 批量刷新、最多 800 行、单行省略；点击任意行看完整日志并复制。
 - **接管**：系统代理（Windows 注册表 / macOS networksetup / Linux gsettings），TUN（需管理员）。
-- **桌面**：托盘常驻、关闭到托盘、单实例、开机启动、启动即连接。
-- **内核**：固定 mihomo `v1.19.34`，首次连接自动下载对应平台内核，也支持自定义路径。
-- **界面**：Clash Verge 风格侧边栏与卡片，浅色 / 深色跟随系统，无 WebView。
+- **桌面**：托盘常驻、关闭到托盘、单实例、真实开机启动项（Windows 注册表 / macOS LaunchAgent / Linux XDG autostart）、启动即连接、`--hidden` 静默启动。
+- **内核**：固定 mihomo `v1.19.34`，首次连接自动下载对应平台内核，也支持自定义路径；连续轮询失败会显示内核无响应/已退出，可直接重启恢复。
+- **界面**：Clash Verge 风格侧边栏与卡片，10 个页面，1000×660 起自适应拉伸，浅色 / 深色跟随系统，无 WebView。
 
 ## 下载
 
@@ -34,13 +34,13 @@
 
 | 平台 | 文件 |
 | --- | --- |
-| Windows x64 | `vpn233-setup-0.4.1-amd64.exe`（NSIS 安装包）/ `VPN233.exe`（免安装） |
-| macOS Universal | `vpn233-0.4.1.dmg`（实验性） |
-| Linux amd64 | `vpn233_0.4.1_amd64.deb` / `vpn233-0.4.1-1.x86_64.rpm` / `vpn233-0.4.1-linux-amd64.tar.gz`（实验性） |
+| Windows x64 | `vpn233-setup-0.5.0-amd64.exe`（NSIS 安装包）/ `VPN233.exe`（免安装） |
+| macOS Universal | `vpn233-0.5.0.dmg`（实验性） |
+| Linux amd64 | `vpn233_0.5.0_amd64.deb` / `vpn233-0.5.0-1.x86_64.rpm` / `vpn233-0.5.0-linux-amd64.tar.gz`（实验性） |
 
 每个安装包的 SHA-256 在 Release 的 `checksums.txt`。
 
-> v0.4.1 没有代码签名。Windows SmartScreen 可能提示“未知发布者”，选择“更多信息 → 仍要运行”。
+> v0.5.0 没有代码签名。Windows SmartScreen 可能提示“未知发布者”，选择“更多信息 → 仍要运行”。
 > 安装后没有演示订阅或假流量；首次启动从空订阅开始，这点和 Clash Verge 一致。
 
 ## 快速开始
@@ -110,8 +110,8 @@ openspec/                  spec-driven 变更与能力规范
 
 ```powershell
 task check
-go tool mygo build -version v0.4.1
-git tag v0.4.1
+go tool mygo build -version v0.5.0
+git tag v0.5.0
 git push origin main --tags
 ```
 

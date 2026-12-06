@@ -31,19 +31,28 @@ func (u *UI) logs(c *ui.Context) {
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Select(c, &u.logLevel, []string{"ALL", "INFO", "WARNING", "ERROR", "DEBUG"}).Width(110)
 			ui.TextInput(c, &u.logQuery).Label("过滤日志").Placeholder("过滤日志内容").Grow(1)
-			ui.Text(c, fmt.Sprintf("%d 行", len(a.Logs))).FontSize(9).TextColor(t.TextMuted).Width(54).TextAlign(ui.End)
+			count := fmt.Sprintf("%d 行", len(lines))
+			if len(lines) != len(a.Logs) {
+				count = fmt.Sprintf("%d / %d 行", len(lines), len(a.Logs))
+			}
+			if dropped := a.DroppedLogs(); dropped > 0 {
+				count += fmt.Sprintf(" · 丢弃 %d", dropped)
+			}
+			ui.Text(c, count).FontSize(9).TextColor(t.TextMuted).Width(138).TextAlign(ui.End)
 			if ui.Button(c, "清空").Clicked() {
 				a.ClearLogs()
 			}
 		})
 		ui.Column(c).Grow(1).FillHeight().Background(t.Surface).Border(1, t.Border).Radius(10).Clip().Children(func() {
 			if len(lines) == 0 {
-				ui.Column(c).Fill().Center().Children(func() {
+				ui.Column(c).Fill().Center().Gap(4).Children(func() {
+					ui.Icon(c, iconLogs).FontSize(22).TextColor(t.TextMuted)
 					msg := "连接后这里会滚动内核日志"
 					if !a.Running {
 						msg = "未连接"
 					}
 					ui.Text(c, msg).FontSize(11).TextColor(t.TextMuted)
+					ui.Text(c, "点击任意一行查看完整内容").FontSize(9).TextColor(t.TextMuted)
 				})
 				return
 			}
@@ -58,10 +67,15 @@ func (u *UI) logs(c *ui.Context) {
 				} else if level == "WARNING" {
 					bg = t.Warning.Alpha(0.035)
 				}
-				ui.Row(c).FillWidth().Padding(4, 11).Gap(9).AlignItems(ui.Center).Background(bg).Children(func() {
+				ui.Row(c).FillWidth().Padding(4, 11).Gap(9).AlignItems(ui.Center).Background(bg).
+					Cursor(ui.CursorPointer).
+					OnClick(func() {
+						u.logDetail = l
+						u.logDetailOpen = true
+					}).Children(func() {
 					ui.Text(c, l.Time.Format("01-02 15:04:05")).FontSize(8).TextColor(t.TextMuted).Width(78)
 					ui.Text(c, level).FontSize(8).Bold().TextColor(levelColor(c, l.Level)).Width(54)
-					ui.Text(c, l.Message).FontSize(10).TextColor(t.Text).Grow(1)
+					ui.Text(c, l.Message).FontSize(10).TextColor(t.Text).Grow(1).SingleLine()
 				})
 			}).Grow(1)
 		})

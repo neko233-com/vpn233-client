@@ -151,40 +151,73 @@ func (s *Store) AddLocal(name, path string) (Profile, error) {
 	return p, err
 }
 
-// Update re-downloads a remote profile.
+// Update re-downloads a remote profile. It copies the row under the lock and
+// writes the result back by ID, so a concurrent List/Remove cannot race with a
+// pointer into the slice.
 func (s *Store) Update(id string) (Profile, error) {
 	s.mu.Lock()
-	var p *Profile
+	var p Profile
+	found := false
 	for i := range s.items {
 		if s.items[i].ID == id {
-			p = &s.items[i]
+			p = s.items[i]
+			found = true
 			break
 		}
 	}
 	s.mu.Unlock()
-	if p == nil {
+	if !found {
 		return Profile{}, errors.New("profile not found")
 	}
 	if p.Kind != "remote" || p.URL == "" {
-		return *p, errors.New("local profile has no URL to update from")
+		return p, errors.New("local profile has no URL to update from")
 	}
 	body, usage, err := fetch(p.URL)
 	if err != nil {
-		return *p, err
+		return p, err
 	}
 	if err := validateYAML(body); err != nil {
-		return *p, err
+		return p, err
 	}
 	if err := os.WriteFile(p.Path, body, 0o644); err != nil {
-		return *p, err
+		return p, err
 	}
-	p.Updated = time.Now()
-	p.Upload, p.Download, p.Total, p.Expire = usage.Upload, usage.Download, usage.Total, usage.Expire
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx := -1
+	for i := range s.items {
+		if s.items[i].ID == id {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		_ = os.Remove(p.Path)
+		return Profile{}, errors.New("profile not found")
+	}
+	s.items[idx].Updated = time.Now()
+	s.items[idx].Upload, s.items[idx].Download = usage.Upload, usage.Download
+	s.items[idx].Total, s.items[idx].Expire = usage.Total, usage.Expire
 	err = s.saveLocked()
-	out := *p
-	s.mu.Unlock()
-	return out, err
+	return s.items[idx], err
+}
+
+// Configure changes the per-profile auto-update policy.
+func (s *Store) Configure(id string, auto bool, intervalHours int) error {
+	if intervalHours < 1 {
+		intervalHours = 24
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.items {
+		if s.items[i].ID != id {
+			continue
+		}
+		s.items[i].AutoUpdate = auto
+		s.items[i].IntervalHours = intervalHours
+		return s.saveLocked()
+	}
+	return errors.New("profile not found")
 }
 
 // Remove deletes a profile and its file.

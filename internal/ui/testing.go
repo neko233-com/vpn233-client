@@ -205,6 +205,10 @@ func servicePill(c *ui.Context, s *serviceState) {
 	case s.Result.CheckedAt.IsZero():
 		pill(c, "待测试", t.TextMuted, t.SurfaceHover)
 	case s.Result.Reachable():
+		if s.Result.StatusCode >= 400 {
+			pill(c, "有响应", t.Warning, t.Warning.Alpha(0.13))
+			return
+		}
 		pill(c, "可访问", t.Success, t.Success.Alpha(0.13))
 	default:
 		pill(c, "失败", t.Danger, t.Danger.Alpha(0.13))

@@ -33,6 +33,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	startHidden := false
+	for _, arg := range os.Args[1:] {
+		if arg == "--hidden" {
+			startHidden = true
+		}
+	}
 	a, err := app.New(dataDir)
 	if err != nil {
 		log.Fatal(err)
@@ -91,6 +97,9 @@ func main() {
 			win.Hide()
 		})
 		tray = newTray(a, func() *mygo.Window { return win })
+		if startHidden && tray != nil {
+			win.Hide()
+		}
 		a.ScheduleUpdates()
 		if a.Settings.AutoConnect && a.ActiveID != "" {
 			a.Start()

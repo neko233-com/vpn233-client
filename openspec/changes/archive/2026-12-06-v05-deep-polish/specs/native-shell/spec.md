@@ -1,0 +1,90 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: 已关闭连接保留为真实历史
+
+连接页 SHALL 保留最近 300 条已关闭连接；每条 MUST 包含主机、进程、规则、链路、上下行总量、关闭时间。已关闭连接 MUST 来自内核快照的真实差异，MUST NOT 生成演示或伪造记录。用户 SHALL 能清空全部历史。
+
+#### Scenario: 一条连接结束
+
+- **WHEN** 某条活跃连接在两次 `/connections` 快照之间消失
+- **THEN** 它从活跃列表移入已关闭列表，并显示最终流量和关闭时间
+
+#### Scenario: 关闭全部
+
+- **WHEN** 用户关闭全部活跃连接并确认成功
+- **THEN** 当前连接立即进入已关闭列表，活跃列表清空
+
+#### Scenario: 历史上限
+
+- **WHEN** 已关闭连接超过 300 条
+- **THEN** 只保留最近 300 条，旧记录被丢弃且内存不继续增长
+
+### Requirement: 日志可读且高频输出不拖慢界面
+
+日志页 SHALL 以约 120ms 的批次刷新，最多保留 800 行；单行列表 MUST 单行显示，点击任意行 SHALL 打开完整日志详情并支持复制。日志流 MUST NOT 因每行一次 UI 重建而阻塞内核读取。
+
+#### Scenario: 长日志
+
+- **WHEN** 内核输出超过列表宽度的长行
+- **THEN** 列表显示省略后的单行，点击后弹窗显示完整内容
+
+#### Scenario: debug 日志爆发
+
+- **WHEN** 内核每秒输出大量 debug 行
+- **THEN** UI 按批次更新，列表上限保持 800 行，滚动和页面切换仍可响应
+
+### Requirement: 开机启动真实生效
+
+“开机启动”开关 SHALL 写入当前平台的登录启动项，而不是只保存设置：Windows 使用当前用户 Run 注册表项，macOS 使用 LaunchAgent，Linux 使用 XDG autostart。写入失败时 MUST 回滚开关并提示错误。
+
+#### Scenario: Windows 开启开机启动
+
+- **WHEN** 用户打开“开机启动”
+- **THEN** `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 出现指向当前 VPN233.exe 的 `VPN233` 值
+
+#### Scenario: 关闭开机启动
+
+- **WHEN** 用户关闭“开机启动”
+- **THEN** 对应启动项被移除，应用不因自身重启再次写回
+
+### Requirement: 内核异常可见且可恢复
+
+轮询连续失败时，界面 SHALL 显示“内核无响应”或“内核已退出”，而不是继续展示陈旧的连接与速率；下一次成功轮询 MUST 自动清除异常。停止连接时 SHALL 清空实时曲线、活跃连接和速率。
+
+#### Scenario: 内核崩溃
+
+- **WHEN** mihomo 进程意外退出且轮询连续失败
+- **THEN** 顶部状态和首页出现异常提示，连接页不再显示旧数据
+
+#### Scenario: 恢复
+
+- **WHEN** 用户重新启动内核且 `/connections` 恢复响应
+- **THEN** 异常提示消失，流量与连接重新开始更新
+
+## MODIFIED Requirements
+
+### Requirement: 后台进程可见且可退出
+
+“进程”页 SHALL 显示 VPN233 与 mihomo 的 PID、内存、运行时长、启动时间和运行状态；MUST 提供结束内核、重启内核、隐藏到托盘、退出 VPN233。结束内核与退出应用 MUST 二次确认。内核安装 MUST 先停止正在运行的 mihomo，避免替换运行中的二进制。
+
+#### Scenario: 内核运行中
+
+- **WHEN** 用户打开进程页
+- **THEN** 两行进程都显示运行中、真实 PID 和内存；结束内核弹出确认框
+
+#### Scenario: 退出 VPN233
+
+- **WHEN** 用户确认退出
+- **THEN** 应用先停止 mihomo、还原系统代理，再结束自身进程
+
+#### Scenario: 关闭窗口
+
+- **WHEN** 用户点击窗口关闭按钮
+- **THEN** 窗口隐藏到托盘，VPN233 与 mihomo 继续运行
+
+#### Scenario: 安装内核时正在运行
+
+- **WHEN** 用户在内核运行时点击“安装 / 更新内核”
+- **THEN** 应用先停止 mihomo 并还原系统代理，再下载替换；替换完成后不自动把旧进程留在后台
