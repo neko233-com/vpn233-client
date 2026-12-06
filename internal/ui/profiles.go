@@ -55,7 +55,11 @@ func (u *UI) profiles(c *ui.Context) {
 		return
 	}
 
-	ui.Grid(c).FillWidth().Columns(2).Gap(12).Children(func() {
+	cols := 2
+	if u.contentWidth(c) < 680 {
+		cols = 1
+	}
+	ui.Grid(c).FillWidth().Columns(cols).Gap(12).Children(func() {
 		for _, p := range a.Profiles {
 			p := p
 			active := p.ID == a.ActiveID

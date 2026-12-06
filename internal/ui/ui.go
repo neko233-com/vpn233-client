@@ -4,6 +4,7 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -20,6 +21,7 @@ const (
 	PageRules       = "rules"
 	PageLogs        = "logs"
 	PageTests       = "tests"
+	PageProcesses   = "processes"
 	PageSettings    = "settings"
 )
 
@@ -65,7 +67,10 @@ type UI struct {
 	testingAll  bool
 	testStarted bool
 
-	win *mygo.Window
+	bootedAt time.Time
+	exitOpen bool
+	killOpen bool
+	win      *mygo.Window
 }
 
 // New makes the view for a.
@@ -77,6 +82,7 @@ func New(a *app.App) *UI {
 		tested:     map[string]bool{},
 		testStates: newServiceStates(),
 		startPage:  startPageLabel(a.Settings.StartPage),
+		bootedAt:   time.Now(),
 	}
 }
 
@@ -86,7 +92,7 @@ func (u *UI) Attach(w *mygo.Window) { u.win = w }
 // StartPage returns the configured landing page when it is valid.
 func StartPage(page string) string {
 	switch page {
-	case PageHome, PageProxies, PageMap, PageConnections, PageProfiles, PageRules, PageLogs, PageTests, PageSettings:
+	case PageHome, PageProxies, PageMap, PageConnections, PageProfiles, PageRules, PageLogs, PageTests, PageProcesses, PageSettings:
 		return page
 	}
 	return PageHome
@@ -108,6 +114,8 @@ func startPageLabel(page string) string {
 		return "日志"
 	case PageTests:
 		return "测试"
+	case PageProcesses:
+		return "进程"
 	case PageSettings:
 		return "设置"
 	default:
@@ -131,6 +139,8 @@ func startPageValue(label string) string {
 		return PageLogs
 	case "测试":
 		return PageTests
+	case "进程":
+		return PageProcesses
 	case "设置":
 		return PageSettings
 	default:
@@ -181,6 +191,8 @@ func (u *UI) View(c *ui.Context) {
 							u.profiles(c)
 						case PageTests:
 							u.serviceTests(c)
+						case PageProcesses:
+							u.processes(c)
 						case PageSettings:
 							u.settings(c)
 						}
@@ -196,8 +208,8 @@ func (u *UI) sidebar(c *ui.Context) {
 	t := c.Theme()
 	ui.Column(c).Width(204).FillHeight().Background(t.Surface).Padding(12, 12).Gap(8).Children(func() {
 		ui.Row(c).Padding(4, 8).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Size(30, 30).Radius(9).Background(t.Accent).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Icon(c, iconBolt).FontSize(18).TextColor(t.AccentText)
+			ui.Column(c).Size(30, 30).Radius(6).Background(t.Inverse).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+				ui.Icon(c, iconLogo).FontSize(18).TextColor(t.InverseText)
 			})
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, "VPN233").FontSize(15).Bold()
@@ -205,7 +217,7 @@ func (u *UI) sidebar(c *ui.Context) {
 				if version == "" || version == "0.0.0" {
 					version = "dev"
 				}
-				pill(c, "v"+strings.TrimPrefix(version, "v"), t.Accent, t.Accent.Alpha(0.14))
+				pill(c, "v"+strings.TrimPrefix(version, "v"), t.TextMuted, t.SurfaceHover)
 			})
 		})
 
@@ -222,6 +234,7 @@ func (u *UI) sidebar(c *ui.Context) {
 			u.navItem(c, PageRules, iconRules, "规则", "")
 			u.navItem(c, PageLogs, iconLogs, "日志", "")
 			u.navItem(c, PageTests, iconTest, "测试", "")
+			u.navItem(c, PageProcesses, iconProcess, "进程", "")
 			u.navItem(c, PageSettings, iconGear, "设置", "")
 		}).Grow(1)
 
@@ -260,17 +273,23 @@ func (u *UI) navItem(c *ui.Context, page string, icon *ui.SVG, label, badge stri
 	t := c.Theme()
 	active := u.Page == page
 	bg := ui.Transparent
-	fg := t.Text
+	fg := t.TextMuted
+	bar := ui.Transparent
 	if active {
-		bg = t.Accent.Alpha(0.13)
-		fg = t.Accent
+		bg = t.SurfaceHover
+		fg = t.Text
+		bar = t.Text
 	}
-	row := ui.Row(c.Key("nav-"+page)).FillWidth().Height(36).Padding(9, 10).Radius(8).Gap(10).AlignItems(ui.Center).Background(bg).Children(func() {
+	row := ui.Row(c.Key("nav-"+page)).FillWidth().Height(36).Padding(7, 10).Radius(6).Gap(8).AlignItems(ui.Center).Background(bg).Children(func() {
+		ui.Column(c).Width(2).Height(16).Radius(1).Background(bar)
 		ui.Icon(c, icon).FontSize(16).TextColor(fg)
-		ui.Text(c, label).FontSize(12).TextColor(fg)
+		labelEl := ui.Text(c, label).FontSize(12).TextColor(fg)
+		if active {
+			labelEl.Bold()
+		}
 		ui.Spacer(c).Grow(1)
 		if badge != "" {
-			pill(c, badge, t.TextMuted, t.SurfaceHover)
+			pill(c, badge, t.TextMuted, t.Surface)
 		}
 	})
 	if !active && row.Hovered() {
@@ -286,7 +305,7 @@ func (u *UI) header(c *ui.Context) {
 	title, sub := u.pageTitle()
 	ui.Row(c).FillWidth().Padding(18, 22).Gap(12).AlignItems(ui.Center).Children(func() {
 		ui.Column(c).Gap(1).Children(func() {
-			ui.Text(c, title).FontSize(22).Bold()
+			ui.Text(c, title).FontSize(20).Bold()
 			ui.Text(c, sub).FontSize(11).TextColor(t.TextMuted).SingleLine()
 		})
 		ui.Spacer(c).Grow(1)
@@ -345,6 +364,8 @@ func (u *UI) pageTitle() (string, string) {
 		return "日志", "内核在说什么"
 	case PageTests:
 		return "测试", "当前出口能访问哪些常用服务"
+	case PageProcesses:
+		return "进程", "VPN233 与 mihomo 的后台进程"
 	case PageSettings:
 		return "设置", "端口、接管方式与内核"
 	default:

@@ -64,8 +64,8 @@ func main() {
 			Title:     "VPN233",
 			Width:     1160,
 			Height:    780,
-			MinWidth:  980,
-			MinHeight: 640,
+			MinWidth:  1000,
+			MinHeight: 660,
 			StateKey:  "main",
 			Content:   ui.View(u.View),
 		})
@@ -112,22 +112,55 @@ func newTray(a *app.App, win func() *mygo.Window) *mygo.Tray {
 	return t
 }
 
-// trayIcon draws the app's bolt, lime on transparent.
+// trayIcon draws the new V mark: black rounded tile, white V and a thin
+// white rim so it stays visible on both light and dark taskbars.
 func trayIcon() []byte {
 	img := image.NewNRGBA(image.Rect(0, 0, 32, 32))
-	ink := color.NRGBA{R: 200, G: 247, B: 90, A: 255}
-	// A lightning bolt as a polygon, scaled onto the 32px canvas.
-	pts := [][2]int{{18, 2}, {7, 18}, {15, 18}, {13, 30}, {25, 13}, {17, 13}}
+	black := color.NRGBA{R: 0, G: 0, B: 0, A: 255}
+	white := color.NRGBA{R: 245, G: 245, B: 245, A: 255}
 	for y := 0; y < 32; y++ {
 		for x := 0; x < 32; x++ {
-			if inside(pts, x, y) {
-				img.Set(x, y, ink)
+			if !insideRounded(x, y, 1, 1, 30, 30, 7) {
+				continue
+			}
+			if !insideRounded(x, y, 3, 3, 26, 26, 5) {
+				img.Set(x, y, white)
+				continue
+			}
+			img.Set(x, y, black)
+		}
+	}
+	// A sharp V, optically centered in the tile.
+	v := [][2]int{{7, 9}, {12, 9}, {16, 20}, {20, 9}, {25, 9}, {19, 26}, {13, 26}}
+	for y := 0; y < 32; y++ {
+		for x := 0; x < 32; x++ {
+			if inside(v, x, y) {
+				img.Set(x, y, white)
 			}
 		}
 	}
 	var b bytes.Buffer
 	_ = png.Encode(&b, img)
 	return b.Bytes()
+}
+
+func insideRounded(x, y, rx, ry, w, h, r int) bool {
+	if x < rx || y < ry || x >= rx+w || y >= ry+h {
+		return false
+	}
+	left, top := rx+r, ry+r
+	right, bottom := rx+w-r, ry+h-r
+	switch {
+	case x < left && y < top:
+		return (x-left)*(x-left)+(y-top)*(y-top) <= r*r
+	case x >= right && y < top:
+		return (x-right)*(x-right)+(y-top)*(y-top) <= r*r
+	case x < left && y >= bottom:
+		return (x-left)*(x-left)+(y-bottom)*(y-bottom) <= r*r
+	case x >= right && y >= bottom:
+		return (x-right)*(x-right)+(y-bottom)*(y-bottom) <= r*r
+	}
+	return true
 }
 
 func inside(poly [][2]int, x, y int) bool {

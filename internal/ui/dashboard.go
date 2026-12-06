@@ -46,16 +46,23 @@ func (u *UI) dashboardContent(c *ui.Context) {
 	t := c.Theme()
 	a := u.A
 
-	ui.Row(c).FillWidth().Gap(14).Children(func() {
-		ui.Column(c).Grow(1.35).Children(func() {
+	if u.contentWidth(c) < 820 {
+		ui.Column(c).FillWidth().Gap(14).Children(func() {
 			u.profileCard(c)
-		})
-		ui.Column(c).Grow(1).Children(func() {
 			u.currentNodeCard(c)
 		})
-	})
+	} else {
+		ui.Row(c).FillWidth().Gap(14).Children(func() {
+			ui.Column(c).Grow(1.35).Children(func() {
+				u.profileCard(c)
+			})
+			ui.Column(c).Grow(1).Children(func() {
+				u.currentNodeCard(c)
+			})
+		})
+	}
 
-	ui.Row(c).FillWidth().Gap(14).Children(func() {
+	networkRow := func() {
 		ui.Column(c).Grow(1).Children(func() {
 			card(c, func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
@@ -79,7 +86,7 @@ func (u *UI) dashboardContent(c *ui.Context) {
 					})
 				})
 				ui.Text(c, "系统代理只影响遵循系统设置的软件；TUN 在内核层接管全部 TCP/UDP。").
-					FontSize(9).TextColor(t.TextMuted)
+					FontSize(9).TextColor(t.TextMuted).Wrap()
 			})
 		})
 		ui.Column(c).Grow(1).Children(func() {
@@ -89,7 +96,7 @@ func (u *UI) dashboardContent(c *ui.Context) {
 				if ui.Segmented(c, &idx, "规则", "全局", "直连").FillWidth().Changed() {
 					a.SetMode(modeFromIndex(idx))
 				}
-				ui.Text(c, modeHint(a.Settings.Mode)).FontSize(10).TextColor(t.TextMuted)
+				ui.Text(c, modeHint(a.Settings.Mode)).FontSize(10).TextColor(t.TextMuted).Wrap()
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(5).Children(func() {
 					ui.Icon(c, iconPin).FontSize(10).TextColor(t.TextMuted)
 					ui.Text(c, "当前出口").FontSize(9).TextColor(t.TextMuted)
@@ -98,7 +105,12 @@ func (u *UI) dashboardContent(c *ui.Context) {
 				})
 			})
 		})
-	})
+	}
+	if u.contentWidth(c) < 760 {
+		ui.Column(c).FillWidth().Gap(14).Children(networkRow)
+	} else {
+		ui.Row(c).FillWidth().Gap(14).Children(networkRow)
+	}
 
 	card(c, func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
@@ -135,11 +147,19 @@ func (u *UI) dashboardContent(c *ui.Context) {
 		})
 	})
 
-	ui.Row(c).FillWidth().Gap(12).Children(func() {
-		u.quickCard(c, iconGlobe, "世界地图", "看看节点都落在哪些城市", func() { u.Page = PageMap })
-		u.quickCard(c, iconRules, "规则", "检查某个请求为什么走这条路", func() { u.Page = PageRules })
-		u.quickCard(c, iconLogs, "日志", "内核正在处理什么", func() { u.Page = PageLogs })
-	})
+	if u.contentWidth(c) < 720 {
+		ui.Column(c).FillWidth().Gap(10).Children(func() {
+			u.quickCard(c, iconGlobe, "世界地图", "看看节点都落在哪些城市", func() { u.Page = PageMap })
+			u.quickCard(c, iconRules, "规则", "检查某个请求为什么走这条路", func() { u.Page = PageRules })
+			u.quickCard(c, iconLogs, "日志", "内核正在处理什么", func() { u.Page = PageLogs })
+		})
+	} else {
+		ui.Row(c).FillWidth().Gap(12).Children(func() {
+			u.quickCard(c, iconGlobe, "世界地图", "看看节点都落在哪些城市", func() { u.Page = PageMap })
+			u.quickCard(c, iconRules, "规则", "检查某个请求为什么走这条路", func() { u.Page = PageRules })
+			u.quickCard(c, iconLogs, "日志", "内核正在处理什么", func() { u.Page = PageLogs })
+		})
+	}
 }
 
 func (u *UI) profileCard(c *ui.Context) {
@@ -242,9 +262,13 @@ func (u *UI) currentNodeCard(c *ui.Context) {
 			}
 		})
 		if a.Node == "" {
-			ui.Column(c).FillWidth().Padding(12, 0).Gap(4).Children(func() {
+			ui.Column(c).FillWidth().Center().Padding(12, 0).Gap(6).Children(func() {
+				ui.Icon(c, iconPin).FontSize(28).TextColor(t.TextMuted)
 				ui.Text(c, "尚未选择节点").FontSize(15).Bold()
-				ui.Text(c, "连接后会自动选择策略组里的第一个节点").FontSize(10).TextColor(t.TextMuted)
+				ui.Text(c, "连接后会自动选择策略组里的第一个节点").FontSize(10).TextColor(t.TextMuted).Wrap()
+				if ui.PrimaryButton(c, "去选择节点").Clicked() {
+					u.Page = PageProxies
+				}
 			})
 			return
 		}

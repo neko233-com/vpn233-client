@@ -4,7 +4,7 @@ VPN233 是一个 Go + MyGo（native UI）的 mihomo 桌面客户端。动手前�
 
 - `.agents/skills/mygo-maintenance/SKILL.md` —— 元素生命周期、Handle、Tester、vet。
 - `.agents/skills/mygo-native-modules/SKILL.md` —— 只有要写原生模块时才需要。
-- `DESIGN.md` —— 颜色 token、间距、组件、9 个页面骨架；新增页面先读。
+- `DESIGN.md` —— 黑白 token、间距、组件、10 个页面骨架；新增页面先读。
 
 ## 命令
 
@@ -37,6 +37,8 @@ go tool mygo build      # 本机出包
 - 新建 lane：`.\scripts\new-lane.ps1 -Lane L03 -Slug map-view`；检查：`.\scripts\parallel-check.ps1 -Lane L03`。
 - 共享文件（`ui.go`、`theme.go`、`widgets.go`、`main.go`、`mygo.json`、workflow）只由 owner lane 修改。
 - 服务测试页在 `internal/ui/testing.go` + `internal/app/probe.go`；只允许固定 HTTPS URL，结果不落盘。
+- 进程页在 `internal/ui/processes.go`，PID/启动时间来自 `internal/core/manager.go`，Windows 内存来自 `internal/proc`；结束内核与退出应用必须二次确认。
+- 响应式断点按内容区宽度：`internal/ui/layout.go` 的 `contentWidth`；最小窗口 1000×660。
 
 ## 内核
 

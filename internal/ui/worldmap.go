@@ -81,7 +81,7 @@ func (u *UI) mapClusters() ([]mapCluster, int, int) {
 func (u *UI) worldMap(c *ui.Context) {
 	t := c.Theme()
 	a := u.A
-	m := mapColors()
+	m := mapColors(c)
 	clusters, located, unknown := u.mapClusters()
 	if u.mapRegion == "" && len(clusters) > 0 {
 		u.mapRegion = clusters[0].Place.Key
@@ -247,7 +247,7 @@ func mapLegend(c *ui.Context, m mapPalette) {
 }
 
 func drawWorld(p *ui.Painter, r ui.Rect, clusters []mapCluster, selectedKey string, m mapPalette) {
-	grid := m.Grid.Alpha(0.05)
+	grid := m.Grid.Alpha(m.GridAlpha)
 	for lon := -150.0; lon < 180; lon += 30 {
 		x := mapX(r, lon)
 		p.Line(x, r.Y, x, r.Y+r.H, 1, grid)
@@ -258,7 +258,7 @@ func drawWorld(p *ui.Painter, r ui.Rect, clusters []mapCluster, selectedKey stri
 	}
 
 	// Land dots.
-	base := m.Land.Alpha(0.24)
+	base := m.Land.Alpha(m.LandAlpha)
 	cellW := r.W / mapCols
 	cellH := r.H / mapRows
 	radius := cellW * 0.20

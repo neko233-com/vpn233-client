@@ -26,16 +26,17 @@ const PinnedCoreVersion = "v1.19.34"
 
 // Manager owns the core binary, its home directory and the process.
 type Manager struct {
-	Dir      string // core home: cache, geo files, providers
-	BinPath  string // executable
-	LogDir   string
-	mu       sync.Mutex
-	cmd      *exec.Cmd
-	running  bool
-	lastErr  string
-	onLine   func(string)
-	logFile  *os.File
-	stopping bool
+	Dir       string // core home: cache, geo files, providers
+	BinPath   string // executable
+	LogDir    string
+	mu        sync.Mutex
+	cmd       *exec.Cmd
+	running   bool
+	startedAt time.Time
+	lastErr   string
+	onLine    func(string)
+	logFile   *os.File
+	stopping  bool
 }
 
 // New creates a manager rooted at dir.
@@ -65,6 +66,26 @@ func (m *Manager) Running() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.running
+}
+
+// PID is the live core process id, or 0 when it is not running.
+func (m *Manager) PID() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.running || m.cmd == nil || m.cmd.Process == nil {
+		return 0
+	}
+	return m.cmd.Process.Pid
+}
+
+// StartedAt is when the current core process started, or the zero time.
+func (m *Manager) StartedAt() time.Time {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.running {
+		return time.Time{}
+	}
+	return m.startedAt
 }
 
 // BinExists reports whether a core executable is present.
@@ -271,6 +292,7 @@ func (m *Manager) Start(ctx context.Context, configPath string) error {
 	m.cmd = cmd
 	m.logFile = f
 	m.running = true
+	m.startedAt = time.Now()
 	m.lastErr = ""
 	m.mu.Unlock()
 
@@ -279,6 +301,7 @@ func (m *Manager) Start(ctx context.Context, configPath string) error {
 		err := cmd.Wait()
 		m.mu.Lock()
 		m.running = false
+		m.startedAt = time.Time{}
 		if err != nil && !m.stopping {
 			m.lastErr = err.Error()
 		}

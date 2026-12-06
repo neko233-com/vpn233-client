@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"image/png"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -42,10 +44,26 @@ func TestWindowRendersAndNavigates(t *testing.T) {
 			t.Fatalf("test page missing %s: %q", name, tt.Texts())
 		}
 	}
+	if err := tt.Click("进程"); err != nil {
+		t.Fatal(err)
+	}
+	if !tt.HasText("后台进程") || !tt.HasText("mihomo") {
+		t.Fatalf("process page did not render: %q", tt.Texts())
+	}
 	if err := tt.Click("设置"); err != nil {
 		t.Fatal(err)
 	}
 	if !tt.HasText("网络") || !tt.HasText("内核") {
 		t.Fatalf("settings page did not render: %q", tt.Texts())
+	}
+}
+
+func TestTrayIconIsA32pxPNG(t *testing.T) {
+	img, err := png.Decode(bytes.NewReader(trayIcon()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := img.Bounds(); b.Dx() != 32 || b.Dy() != 32 {
+		t.Fatalf("tray icon size %dx%d", b.Dx(), b.Dy())
 	}
 }

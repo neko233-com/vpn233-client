@@ -13,7 +13,9 @@ type mapPalette struct {
 	Faint      ui.Color
 	Accent     ui.Color
 	Land       ui.Color
+	LandAlpha  float32
 	Grid       ui.Color
+	GridAlpha  float32
 	Selection  ui.Color
 	White      ui.Color
 	Unknown    ui.Color
@@ -22,68 +24,92 @@ type mapPalette struct {
 	Slow       ui.Color
 }
 
-func mapColors() mapPalette {
+func mapColors(c *ui.Context) mapPalette {
+	if c.Theme().Dark {
+		return mapPalette{
+			Background: ui.Hex("#000000"),
+			Border:     ui.Hex("#262626"),
+			Text:       ui.Hex("#EDEDED"),
+			Muted:      ui.Hex("#8F8F8F"),
+			LegendText: ui.Hex("#A3A3A3"),
+			Faint:      ui.Hex("#666666"),
+			Accent:     ui.Hex("#EDEDED"),
+			Land:       ui.Hex("#8F8F8F"),
+			LandAlpha:  0.30,
+			Grid:       ui.Hex("#FFFFFF"),
+			GridAlpha:  0.07,
+			Selection:  ui.Hex("#EDEDED"),
+			White:      ui.Hex("#FFFFFF"),
+			Unknown:    ui.Hex("#525252"),
+			Fast:       ui.Hex("#45D483"),
+			Warning:    ui.Hex("#F5A623"),
+			Slow:       ui.Hex("#FF5C5C"),
+		}
+	}
 	return mapPalette{
-		Background: ui.Hex("#0A0D12"),
-		Border:     ui.Hex("#1C2430"),
-		Text:       ui.Hex("#F2F5FA"),
-		Muted:      ui.Hex("#8792A5"),
-		LegendText: ui.Hex("#9AA6B8"),
-		Faint:      ui.Hex("#6F7B8D"),
-		Accent:     ui.Hex("#6EA3FF"),
-		Land:       ui.Hex("#B9C6DA"),
-		Grid:       ui.Hex("#FFFFFF"),
-		Selection:  ui.Hex("#F2F4EC"),
+		Background: ui.Hex("#FFFFFF"),
+		Border:     ui.Hex("#E5E5E5"),
+		Text:       ui.Hex("#0A0A0A"),
+		Muted:      ui.Hex("#666666"),
+		LegendText: ui.Hex("#737373"),
+		Faint:      ui.Hex("#A3A3A3"),
+		Accent:     ui.Hex("#0A0A0A"),
+		Land:       ui.Hex("#525252"),
+		LandAlpha:  0.40,
+		Grid:       ui.Hex("#000000"),
+		GridAlpha:  0.08,
+		Selection:  ui.Hex("#0A0A0A"),
 		White:      ui.Hex("#FFFFFF"),
-		Unknown:    ui.Hex("#7C899C"),
-		Fast:       ui.Hex("#57D98A"),
-		Warning:    ui.Hex("#F5B94A"),
-		Slow:       ui.Hex("#FF6B6B"),
+		Unknown:    ui.Hex("#D4D4D4"),
+		Fast:       ui.Hex("#0F7B3F"),
+		Warning:    ui.Hex("#B45309"),
+		Slow:       ui.Hex("#D93025"),
 	}
 }
 
-// theme returns the app's look: near-black surfaces with a bright blue
-// accent in the dark, cool grey paper and Clash Verge blue in the light.
-// Only theme tokens are overridden, so every widget follows.
+// theme returns the app's look: Vercel-style black and white, crisp
+// neutral borders, no decorative brand blue. Status colors are the only
+// saturated colors, so green/amber/red always mean state, not decoration.
 func theme(c *ui.Context) *ui.Theme {
 	t := *c.Theme()
 	if t.Dark {
-		t.Background = ui.Hex("#0C0D0F")
-		t.Surface = ui.Hex("#15171A")
-		t.SurfaceHover = ui.Hex("#1C1F24")
-		t.SurfacePressed = ui.Hex("#24282E")
-		t.Border = ui.Hex("#272B31")
-		t.Text = ui.Hex("#F3F4F6")
-		t.TextMuted = ui.Hex("#8B929B")
-		t.Accent = ui.Hex("#4C8DFF")
-		t.AccentHover = ui.Hex("#6EA3FF")
-		t.AccentPressed = ui.Hex("#3B7AE0")
-		t.AccentText = ui.Hex("#06111F")
-		t.InactiveAccent = ui.Hex("#1E3A5F")
-		t.Danger = ui.Hex("#FF6B6B")
-		t.Warning = ui.Hex("#F5B94A")
-		t.Success = ui.Hex("#57D98A")
-		t.Inverse = ui.Hex("#F3F4F6")
-		t.InverseText = ui.Hex("#0C0D0F")
+		t.Background = ui.Hex("#000000")
+		t.Surface = ui.Hex("#0A0A0A")
+		t.SurfaceHover = ui.Hex("#141414")
+		t.SurfacePressed = ui.Hex("#1F1F1F")
+		t.Border = ui.Hex("#262626")
+		t.Text = ui.Hex("#EDEDED")
+		t.TextMuted = ui.Hex("#8F8F8F")
+		t.Accent = ui.Hex("#EDEDED")
+		t.AccentHover = ui.Hex("#FFFFFF")
+		t.AccentPressed = ui.Hex("#D4D4D4")
+		t.AccentText = ui.Hex("#000000")
+		t.InactiveAccent = ui.Hex("#333333")
+		t.Danger = ui.Hex("#FF5C5C")
+		t.Warning = ui.Hex("#F5A623")
+		t.Success = ui.Hex("#45D483")
+		t.Inverse = ui.Hex("#EDEDED")
+		t.InverseText = ui.Hex("#000000")
 	} else {
-		t.Background = ui.Hex("#F5F6F8")
+		t.Background = ui.Hex("#FAFAFA")
 		t.Surface = ui.Hex("#FFFFFF")
-		t.SurfaceHover = ui.Hex("#F0F2F5")
-		t.SurfacePressed = ui.Hex("#E7EAF0")
-		t.Border = ui.Hex("#E3E6EB")
-		t.Text = ui.Hex("#1F2329")
-		t.TextMuted = ui.Hex("#6B7280")
-		t.Accent = ui.Hex("#2563EB")
-		t.AccentHover = ui.Hex("#1D4ED8")
-		t.AccentPressed = ui.Hex("#1E40AF")
+		t.SurfaceHover = ui.Hex("#F2F2F2")
+		t.SurfacePressed = ui.Hex("#E5E5E5")
+		t.Border = ui.Hex("#E5E5E5")
+		t.Text = ui.Hex("#0A0A0A")
+		t.TextMuted = ui.Hex("#666666")
+		t.Accent = ui.Hex("#0A0A0A")
+		t.AccentHover = ui.Hex("#333333")
+		t.AccentPressed = ui.Hex("#000000")
 		t.AccentText = ui.Hex("#FFFFFF")
-		t.InactiveAccent = ui.Hex("#BFDBFE")
-		t.Danger = ui.Hex("#D93F3F")
-		t.Warning = ui.Hex("#B47700")
-		t.Success = ui.Hex("#1F8A4C")
-		t.Inverse = ui.Hex("#1F2329")
-		t.InverseText = ui.Hex("#F5F6F8")
+		t.InactiveAccent = ui.Hex("#D4D4D4")
+		t.Danger = ui.Hex("#D93025")
+		t.Warning = ui.Hex("#B45309")
+		t.Success = ui.Hex("#0F7B3F")
+		t.Inverse = ui.Hex("#0A0A0A")
+		t.InverseText = ui.Hex("#FFFFFF")
 	}
-	t.Radius = 8
+	t.Radius = 6
+	t.Spacing = 4
 	return &t
 }

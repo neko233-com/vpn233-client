@@ -67,7 +67,7 @@ func (u *UI) serviceTests(c *ui.Context) {
 		})
 	}
 
-	ui.Grid(c).FillWidth().Columns(3).Gap(12).Children(func() {
+	ui.Grid(c).FillWidth().Columns(u.columns(c, 900, 640)).Gap(12).Children(func() {
 		for _, target := range app.ServiceTargets {
 			s := u.testStates[target.ID]
 			if s == nil {

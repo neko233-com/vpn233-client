@@ -11,6 +11,7 @@ import (
 
 // icons are 24x24 stroke icons; currentColor lets the theme tint them.
 var (
+	iconLogo     = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M3 4h5.2L12 14.1 15.8 4H21l-7 16h-4L3 4z"/></svg>`))
 	iconBolt     = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>`))
 	iconHome     = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg>`))
 	iconNodes    = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.5 6h7M7.2 8.2l3.6 7.6M16.8 8.2l-3.6 7.6"/></svg>`))
@@ -36,6 +37,7 @@ var (
 	iconSignal   = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20v-3M9 20v-6M14 20v-9M19 20V5"/></svg>`))
 	iconPin      = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.4 7-12a7 7 0 1 0-14 0c0 6.6 7 12 7 12z"/><circle cx="12" cy="9" r="2.4"/></svg>`))
 	iconServer   = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>`))
+	iconProcess  = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/><path d="M10 6.5h4a3 3 0 0 1 3 3V14"/><path d="m14 11 3 3 3-3"/></svg>`))
 	iconShield   = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.7 3.2 7.8 7.5 9.5 4.3-1.7 7.5-4.8 7.5-9.5V6L12 3z"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/></svg>`))
 	iconClose    = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>`))
 )
@@ -166,11 +168,11 @@ func shortTime(t time.Time) string {
 	return t.Format("01-02 15:04")
 }
 
-// statTile is one pastel metric tile, in the spirit of Clash Verge's
-// dashboard numbers.
+// statTile is one quiet metric tile: neutral surface, status color only on
+// the icon. Numbers stay high-contrast like Vercel's dashboard cards.
 func statTile(c *ui.Context, icon *ui.SVG, label, value, sub string, color ui.Color) {
 	t := c.Theme()
-	ui.Column(c).Grow(1).Background(color.Alpha(0.07)).Border(1, color.Alpha(0.16)).Radius(9).Padding(10).Gap(2).Children(func() {
+	ui.Column(c).Grow(1).Background(t.SurfaceHover.Alpha(0.55)).Border(1, t.Border).Radius(8).Padding(10).Gap(2).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(5).Children(func() {
 			ui.Icon(c, icon).FontSize(11).TextColor(color)
 			ui.Text(c, label).FontSize(9).TextColor(t.TextMuted)

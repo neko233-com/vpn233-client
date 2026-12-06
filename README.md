@@ -19,6 +19,7 @@
 - **代理**：策略组列表、当前节点、节点测速、节点搜索、切换即时生效。
 - **地图**：按节点名称离线定位城市，世界地图预览节点分布，点两次切换该地区最快节点。
 - **测试**：经当前出口并发测试 Google、ChatGPT、Claude、Gemini、YouTube、GitHub 等服务，显示 HTTP 状态与延迟；403 只要有响应就算可访问。
+- **进程**：显示 VPN233 与 mihomo 的 PID、内存、运行时长；支持结束内核、重启内核、隐藏到托盘与退出应用。
 - **连接**：实时连接表、每连接上下行速度、过滤、单条关闭与全部关闭。
 - **规则**：按类型 / 域名 / 策略搜索，直接看每条请求走哪条路。
 - **日志**：订阅 mihomo 的 `/logs` WebSocket，级别过滤、关键词筛选、自动滚到底。
@@ -75,8 +76,8 @@ task package              # 三平台打包
 
 ## 设计规范与 OpenSpec
 
-- 界面契约在 [DESIGN.md](DESIGN.md)：颜色 token、8pt 间距、组件状态、9 个页面骨架、空状态与反模式。新增页面先读它，再改 `internal/ui/theme.go` 和页面。
-- OpenSpec 入口在 `openspec/`：`openspec list`、`openspec show v03-parallel-delivery`、`openspec validate --all --strict --concurrency 32`。
+- 界面契约在 [DESIGN.md](DESIGN.md)：黑白 token、8pt 间距、组件状态、10 个页面骨架、空状态与反模式。新增页面先读它，再改 `internal/ui/theme.go` 和页面。
+- OpenSpec 入口在 `openspec/`：`openspec list`、`openspec show v04-vercel-ui`、`openspec validate --all --strict --concurrency 32`。
 - 32 并发开发规则在 `.agents/parallel/lanes.md`；一条 lane 只写自己的文件，`L00` 只做合并与最终门禁。
 - 只借鉴 OpenDesign 的 `DESIGN.md` 方法，不引入 Electron/HTML 运行时；评估见 `docs/design/open-design-evaluation.md`。
 
@@ -87,6 +88,7 @@ main.go                    窗口、托盘、单实例、关闭行为
 internal/app/              全局状态与业务（不 import ui），probe.go 做服务连通性测试
 internal/core/             mihomo 下载、启动、REST/WS API、配置改写
 internal/profile/          订阅与本地配置存储
+internal/proc/             Windows 进程工作集读取（其它平台返回 0）
 internal/settings/         settings.json
 internal/sysproxy/         三平台系统代理
 internal/ui/               页面与控件（theme / widgets / dashboard / testing / ...）
@@ -108,8 +110,8 @@ openspec/                  spec-driven 变更与能力规范
 
 ```powershell
 task check
-go tool mygo build -version v0.3.0
-git tag v0.3.0
+go tool mygo build -version v0.4.0
+git tag v0.4.0
 git push origin main --tags
 ```
 
