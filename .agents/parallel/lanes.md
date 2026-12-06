@@ -16,7 +16,7 @@
 | L09 | 设置两栏、启动页、内核信息 | `internal/ui/settings.go` | 设置页截图 |
 | L10 | 图标、卡片头、统计 tile、进度条 | `internal/ui/widgets.go` | `go test ./...` |
 | L11 | 主题 token、深浅色、圆角 | `internal/ui/theme.go` | 深浅色截图 |
-| L12 | 侧边栏、页面路由、header | `internal/ui/ui.go` | 8 页导航测试 |
+| L12 | 侧边栏、页面路由、header | `internal/ui/ui.go` | 9 页导航测试 |
 | L13 | 离线城市/国家定位 | `internal/geo/` | `go test ./internal/geo` |
 | L14 | 业务状态、节点选择、连接速率 | `internal/app/app.go` | `go test ./...` |
 | L15 | mihomo REST/WS 连接 API | `internal/core/api.go` | 连接/关闭集成测试 |

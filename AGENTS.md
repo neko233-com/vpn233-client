@@ -59,7 +59,7 @@ go tool mygo build      # 本机出包
 - 提交前：`gofmt -w .`、`go test ./...`、`go tool mygo vet .`。
 - 版本在 `mygo.json`；tag 用 `vX.Y.Z`。
 - 发布：`go tool mygo build -version vX.Y.Z`，产物在 `build/windows-amd64/`；然后 `gh release create` / `gh release upload`。
-- 官网在 `docs/`（Cloudflare Worker `vpn233` + GitHub Pages），发布用 `cf deploy docs`，域名 `vpn.neko233.com`。改 UI 文案或功能时同步更新 `docs/index.html` 与 README。
+- 官网在 `docs/`（源文件随 GitHub 仓库托管，Cloudflare Worker `vpn233` 发布），发布用 `cf deploy docs`，域名 `vpn.neko233.com`。改 UI 文案或功能时同步更新 `docs/index.html` 与 README。
 
 ## 不要做
 
