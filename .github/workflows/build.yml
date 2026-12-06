@@ -94,6 +94,10 @@ jobs:
             exit 1
           fi
           printf '%s\n' "${files[@]}"
-          (cd dist && sha256sum "${files[@]#dist/}" > checksums.txt)
+          : > dist/checksums.txt
+          for f in "${files[@]}"; do
+            h=$(sha256sum "$f" | awk '{print $1}')
+            printf '%s  %s\n' "$h" "$(basename "$f")" >> dist/checksums.txt
+          done
           gh release upload "$tag" "${files[@]}" dist/checksums.txt \
             --clobber --repo "$GITHUB_REPOSITORY"
