@@ -9,22 +9,22 @@
 | L02 | 策略组 rail 与 2 列节点卡 | `internal/ui/proxies.go` | 节点页截图 + 空状态入口 |
 | L03 | 地图视图、地区列表、出口卡 | `internal/ui/worldmap.go` | 地图页截图 |
 | L04 | 离线地图 bitmask 与城市数据 | `internal/ui/worldmap_data.go` | `go test ./internal/ui` |
-| L05 | 连接表格、过滤、关闭全部 | `internal/ui/connections.go` | 空态 + 真实连接截图 |
+| L05 | 连接表格、过滤、关闭全部、已关闭历史 | `internal/ui/connections.go` | 活跃连接 + 已关闭历史截图 |
 | L06 | 订阅卡、流量进度、到期 | `internal/ui/profiles.go` | 订阅页截图 |
 | L07 | 规则过滤与单行列表 | `internal/ui/rules.go` | 规则页截图 |
-| L08 | 日志级别、搜索、清空 | `internal/ui/logs.go` | 日志页截图 |
+| L08 | 日志级别、搜索、清空、单行详情 | `internal/ui/logs.go` | 日志列表 + 详情弹窗截图 |
 | L09 | 设置两栏、启动页、内核信息 | `internal/ui/settings.go` | 设置页截图 |
 | L10 | 图标、卡片头、统计 tile、进度条 | `internal/ui/widgets.go` | `go test ./...` |
 | L11 | 主题 token、深浅色、圆角 | `internal/ui/theme.go` | 深浅色截图 |
-| L12 | 侧边栏、页面路由、header | `internal/ui/ui.go` | 9 页导航测试 |
+| L12 | 侧边栏、页面路由、header | `internal/ui/ui.go` | 10 页导航测试 + 日志详情弹窗 |
 | L13 | 离线城市/国家定位 | `internal/geo/` | `go test ./internal/geo` |
-| L14 | 业务状态、节点选择、连接速率 | `internal/app/app.go` | `go test ./...` |
+| L14 | 业务状态、节点选择、连接速率、连接历史、日志队列、内核健康 | `internal/app/app.go`、`internal/app/connections.go`、`internal/app/connections_test.go`、`internal/app/logs.go`、`internal/app/logs_test.go`、`internal/app/health.go` | `go test ./...` |
 | L15 | mihomo REST/WS 连接 API | `internal/core/api.go` | 连接/关闭集成测试 |
 | L16 | 运行配置覆写与 DNS | `internal/core/config.go` | `go test ./internal/core` |
 | L17 | 订阅解析、usage、到期 | `internal/profile/` | `go test ./internal/profile` |
 | L18 | 设置默认值、normalize、存储 | `internal/settings/` | 空目录默认值测试 |
 | L19 | 三平台系统代理 | `internal/sysproxy/` | 平台构建 |
-| L20 | 窗口、托盘、单实例、启动页 | `main.go`、`main_test.go` | 导航测试 + 手动冒烟 |
+| L20 | 窗口、托盘、单实例、启动页、开机启动 | `main.go`、`main_test.go`、`internal/startup/` | 导航测试 + 注册表写入/删除冒烟 |
 | L21 | 构建、版本、Taskfile | `Taskfile.yml`、`mygo.json` | `task check` |
 | L22 | GitHub Actions、发布过滤、Cloudflare 配置 | workflow、`package*.json`、`cloudflare.config.ts` | dry-run 资产列表 |
 | L23 | OpenSpec 规范与归档 | `openspec/` | `openspec validate --all --strict` |
