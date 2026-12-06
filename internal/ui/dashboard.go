@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/neko233-com/vpn233-client/internal/app"
 	"github.com/neko233-com/vpn233-client/internal/geo"
 	"github.com/neko233-com/vpn233-client/internal/profile"
 	"github.com/neko233-com/vpn233-client/internal/sysproxy"
@@ -32,6 +33,15 @@ func modeFromIndex(i int) string {
 	default:
 		return "rule"
 	}
+}
+
+func hasTraffic(history []app.TrafficPoint) bool {
+	for _, pt := range history {
+		if pt.Up > 0 || pt.Down > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func (u *UI) dashboard(c *ui.Context) {
@@ -124,7 +134,7 @@ func (u *UI) dashboardContent(c *ui.Context) {
 				ui.Text(c, "上传").FontSize(9).TextColor(t.TextMuted).Width(24).SingleLine()
 			})
 		})
-		if len(a.History) < 2 {
+		if len(a.History) < 2 || !hasTraffic(a.History) {
 			ui.Column(c).FillWidth().Height(76).Background(t.SurfaceHover.Alpha(0.6)).Radius(8).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
 				ui.Text(c, "连接后这里会出现实时曲线").FontSize(10).TextColor(t.TextMuted)
 			})
