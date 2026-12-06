@@ -3,3 +3,7 @@
 mygo_windows_*.syso
 
 /vpn233-client
+
+/.cloudflare/
+/node_modules/
+/reference/

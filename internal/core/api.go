@@ -64,28 +64,34 @@ type Rule struct {
 	Proxy   string `json:"proxy"`
 }
 
-// Connections is the traffic totals and the live connection count.
+// Connection is one live connection as the core reports it.
+type Connection struct {
+	ID       string         `json:"id"`
+	Metadata ConnectionMeta `json:"metadata"`
+	Upload   int64          `json:"upload"`
+	Download int64          `json:"download"`
+	Chains   []string       `json:"chains"`
+	Rule     string         `json:"rule"`
+	RulePay  string         `json:"rulePayload"`
+	Start    string         `json:"start"`
+}
+
+// ConnectionMeta describes where a connection came from and where it goes.
+type ConnectionMeta struct {
+	Host     string `json:"host"`
+	Process  string `json:"process"`
+	Rule     string `json:"rule"`
+	RulePay  string `json:"rulePayload"`
+	Network  string `json:"network"`
+	DestIP   string `json:"destinationIP"`
+	DestPort string `json:"destinationPort"`
+}
+
+// Connections is the traffic totals and the live connection list.
 type Connections struct {
-	DownloadTotal int64 `json:"downloadTotal"`
-	UploadTotal   int64 `json:"uploadTotal"`
-	Connections   []struct {
-		ID       string `json:"id"`
-		Metadata struct {
-			Host     string `json:"host"`
-			Process  string `json:"process"`
-			Rule     string `json:"rule"`
-			RulePay  string `json:"rulePayload"`
-			Network  string `json:"network"`
-			DestIP   string `json:"destinationIP"`
-			DestPort string `json:"destinationPort"`
-		} `json:"metadata"`
-		Upload   int64    `json:"upload"`
-		Download int64    `json:"download"`
-		Chains   []string `json:"chains"`
-		Rule     string   `json:"rule"`
-		RulePay  string   `json:"rulePayload"`
-		Start    string   `json:"start"`
-	} `json:"connections"`
+	DownloadTotal int64        `json:"downloadTotal"`
+	UploadTotal   int64        `json:"uploadTotal"`
+	Connections   []Connection `json:"connections"`
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body any, out any) error {
@@ -158,6 +164,12 @@ func (c *Client) Groups(ctx context.Context) ([]Proxy, error) {
 	if err != nil {
 		return nil, err
 	}
+	return GroupsFrom(all), nil
+}
+
+// GroupsFrom filters a proxy map down to the policy groups, ordered:
+// GLOBAL first, then by name.
+func GroupsFrom(all map[string]Proxy) []Proxy {
 	var groups []Proxy
 	for _, p := range all {
 		if p.IsGroup() {
@@ -173,7 +185,7 @@ func (c *Client) Groups(ctx context.Context) ([]Proxy, error) {
 		}
 		return groups[i].Name < groups[j].Name
 	})
-	return groups, nil
+	return groups
 }
 
 // Select chooses the node of a selector group.
@@ -234,6 +246,16 @@ func (c *Client) Connections(ctx context.Context) (*Connections, error) {
 		return nil, err
 	}
 	return &out, nil
+}
+
+// CloseConnection closes one live connection.
+func (c *Client) CloseConnection(ctx context.Context, id string) error {
+	return c.do(ctx, http.MethodDelete, "/connections/"+url.PathEscape(id), nil, nil)
+}
+
+// CloseAllConnections closes every live connection.
+func (c *Client) CloseAllConnections(ctx context.Context) error {
+	return c.do(ctx, http.MethodDelete, "/connections", nil, nil)
 }
 
 // Log is one log line from the stream.

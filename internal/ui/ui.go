@@ -12,12 +12,14 @@ import (
 
 // Pages of the sidebar.
 const (
-	PageHome     = "home"
-	PageProxies  = "proxies"
-	PageProfiles = "profiles"
-	PageRules    = "rules"
-	PageLogs     = "logs"
-	PageSettings = "settings"
+	PageHome        = "home"
+	PageProxies     = "proxies"
+	PageMap         = "map"
+	PageConnections = "connections"
+	PageProfiles    = "profiles"
+	PageRules       = "rules"
+	PageLogs        = "logs"
+	PageSettings    = "settings"
 )
 
 // UI is the view state that lives between frames: the page, filters,
@@ -31,11 +33,19 @@ type UI struct {
 	nodeList  ui.ListState
 	ruleList  ui.ListState
 	logList   ui.ListState
+	connList  ui.ListState
 	nodeIndex int
 	nodeQuery string
 
 	ruleQuery string
 	logQuery  string
+	logLevel  string
+
+	connQuery string
+	connTab   int
+
+	mapRegion string
+	startPage string
 
 	addOpen  bool
 	addName  string
@@ -55,11 +65,62 @@ type UI struct {
 
 // New makes the view for a.
 func New(a *app.App) *UI {
-	return &UI{A: a, Page: PageHome, nodeIndex: -1, tested: map[string]bool{}}
+	return &UI{A: a, Page: PageHome, nodeIndex: -1, tested: map[string]bool{}, startPage: startPageLabel(a.Settings.StartPage)}
 }
 
 // Attach remembers the window for dialogs.
 func (u *UI) Attach(w *mygo.Window) { u.win = w }
+
+// StartPage returns the configured landing page when it is valid.
+func StartPage(page string) string {
+	switch page {
+	case PageHome, PageProxies, PageMap, PageConnections, PageProfiles, PageRules, PageLogs, PageSettings:
+		return page
+	}
+	return PageHome
+}
+
+func startPageLabel(page string) string {
+	switch page {
+	case PageProxies:
+		return "节点"
+	case PageMap:
+		return "地图"
+	case PageConnections:
+		return "连接"
+	case PageProfiles:
+		return "订阅"
+	case PageRules:
+		return "规则"
+	case PageLogs:
+		return "日志"
+	case PageSettings:
+		return "设置"
+	default:
+		return "首页"
+	}
+}
+
+func startPageValue(label string) string {
+	switch label {
+	case "节点":
+		return PageProxies
+	case "地图":
+		return PageMap
+	case "连接":
+		return PageConnections
+	case "订阅":
+		return PageProfiles
+	case "规则":
+		return PageRules
+	case "日志":
+		return PageLogs
+	case "设置":
+		return PageSettings
+	default:
+		return PageHome
+	}
+}
 
 // View builds the whole window.
 func (u *UI) View(c *ui.Context) {
@@ -79,11 +140,15 @@ func (u *UI) View(c *ui.Context) {
 		ui.Column(c).Grow(1).FillHeight().Children(func() {
 			u.header(c)
 			switch u.Page {
-			case PageProxies, PageRules, PageLogs:
-				ui.Column(c).Grow(1).FillHeight().Padding(24, 28).Children(func() {
+			case PageProxies, PageMap, PageConnections, PageRules, PageLogs:
+				ui.Column(c).Grow(1).FillHeight().Padding(18, 22).Children(func() {
 					switch u.Page {
 					case PageProxies:
 						u.proxies(c)
+					case PageMap:
+						u.worldMap(c)
+					case PageConnections:
+						u.connections(c)
 					case PageRules:
 						u.rules(c)
 					case PageLogs:
@@ -92,7 +157,7 @@ func (u *UI) View(c *ui.Context) {
 				})
 			default:
 				ui.Scroll(c).Grow(1).Children(func() {
-					ui.Column(c).Padding(24, 28).Gap(16).FillWidth().Children(func() {
+					ui.Column(c).Padding(18, 22).Gap(14).FillWidth().Children(func() {
 						switch u.Page {
 						case PageHome:
 							u.dashboard(c)
@@ -111,78 +176,121 @@ func (u *UI) View(c *ui.Context) {
 
 func (u *UI) sidebar(c *ui.Context) {
 	t := c.Theme()
-	ui.Column(c).Width(228).FillHeight().Background(t.Surface).Padding(14, 12).Gap(10).Children(func() {
-		ui.Row(c).Padding(4, 6).Gap(10).AlignItems(ui.Center).Children(func() {
+	ui.Column(c).Width(204).FillHeight().Background(t.Surface).Padding(12, 12).Gap(8).Children(func() {
+		ui.Row(c).Padding(4, 8).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Size(30, 30).Radius(9).Background(t.Accent).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
 				ui.Icon(c, iconBolt).FontSize(18).TextColor(t.AccentText)
 			})
-			ui.Column(c).Gap(0).Children(func() {
-				ui.Text(c, "VPN233").FontSize(16).Bold()
-				ui.Text(c, "MIHOMO CLIENT").FontSize(8).TextColor(t.TextMuted).LetterSpacing(1.2)
+			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, "VPN233").FontSize(15).Bold()
+				version := mygo.App.Version()
+				if version == "" || version == "0.0.0" {
+					version = "dev"
+				}
+				pill(c, "v"+strings.TrimPrefix(version, "v"), t.Accent, t.Accent.Alpha(0.14))
 			})
 		})
-		ui.Divider(c)
-		ui.Sidebar(c, &u.Page, func() {
-			ui.SidebarSection(c, "控制台", nil, func() {
-				ui.SidebarItem(c, PageHome, iconHome, "首页")
-				ui.SidebarItem(c, PageProxies, iconNodes, "节点")
-				ui.SidebarItem(c, PageProfiles, iconLayers, "订阅")
-			})
-			ui.SidebarSection(c, "观察", nil, func() {
-				ui.SidebarItem(c, PageRules, iconRules, "规则")
-				ui.SidebarItem(c, PageLogs, iconLogs, "日志")
-			})
-			ui.SidebarItem(c, PageSettings, iconGear, "设置")
+
+		ui.Column(c).Gap(2).Children(func() {
+			u.navItem(c, PageHome, iconHome, "首页", "")
+			u.navItem(c, PageProxies, iconNodes, "节点", "")
+			u.navItem(c, PageMap, iconGlobe, "地图", "")
+			badge := ""
+			if u.A.Connections > 0 {
+				badge = fmt.Sprintf("%d", u.A.Connections)
+			}
+			u.navItem(c, PageConnections, iconLink, "连接", badge)
+			u.navItem(c, PageProfiles, iconLayers, "订阅", "")
+			u.navItem(c, PageRules, iconRules, "规则", "")
+			u.navItem(c, PageLogs, iconLogs, "日志", "")
+			u.navItem(c, PageSettings, iconGear, "设置", "")
 		}).Grow(1)
 
 		ui.Divider(c)
-		ui.Column(c).FillWidth().Background(t.SurfaceHover).Radius(10).Padding(10).Gap(6).Children(func() {
-			ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
+		miniTraffic(c, u.A.History)
+		ui.Row(c).FillWidth().Gap(10).Children(func() {
+			ui.Column(c).Grow(1).Gap(1).Children(func() {
+				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+					ui.Icon(c, iconUpload).FontSize(10).TextColor(t.Warning)
+					ui.Text(c, formatSpeed(u.A.UpSpeed)).FontSize(11).TextColor(t.Text)
+				})
+				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+					ui.Icon(c, iconDownload).FontSize(10).TextColor(t.Accent)
+					ui.Text(c, formatSpeed(u.A.DownSpeed)).FontSize(11).TextColor(t.Text)
+				})
+			})
+			ui.Column(c).Gap(1).AlignItems(ui.End).Children(func() {
 				state := t.TextMuted
 				label := "未连接"
 				if u.A.Busy {
-					state = t.Warning
-					label = "处理中"
+					state, label = t.Warning, "处理中"
 				} else if u.A.Running {
-					state = t.Success
-					label = "代理中"
+					state, label = t.Success, "代理中"
 				}
-				dot(c, state, 8)
-				ui.Text(c, label).FontSize(12).Bold()
-				ui.Spacer(c).Grow(1)
-				if u.A.Running {
-					ui.Text(c, fmt.Sprintf("%d", u.A.Connections)).FontSize(10).TextColor(t.TextMuted)
-					ui.Text(c, "连接").FontSize(9).TextColor(t.TextMuted)
-				}
+				ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
+					dot(c, state, 6)
+					ui.Text(c, label).FontSize(10).TextColor(t.TextMuted)
+				})
+				ui.Text(c, fmt.Sprintf("%d 连接", u.A.Connections)).FontSize(10).TextColor(t.TextMuted)
 			})
-			ui.Text(c, fmt.Sprintf("↓ %s   ↑ %s", formatSpeed(u.A.DownSpeed), formatSpeed(u.A.UpSpeed))).
-				FontSize(11).TextColor(t.TextMuted).SingleLine()
-			ver := u.A.CoreVersion
-			if ver == "" {
-				ver = "未安装"
-			}
-			ui.Text(c, "内核 "+ver).FontSize(10).TextColor(t.TextMuted).SingleLine()
 		})
 	})
+}
+
+func (u *UI) navItem(c *ui.Context, page string, icon *ui.SVG, label, badge string) {
+	t := c.Theme()
+	active := u.Page == page
+	bg := ui.Transparent
+	fg := t.Text
+	if active {
+		bg = t.Accent.Alpha(0.13)
+		fg = t.Accent
+	}
+	row := ui.Row(c.Key("nav-"+page)).FillWidth().Height(36).Padding(9, 10).Radius(8).Gap(10).AlignItems(ui.Center).Background(bg).Children(func() {
+		ui.Icon(c, icon).FontSize(16).TextColor(fg)
+		ui.Text(c, label).FontSize(12).TextColor(fg)
+		ui.Spacer(c).Grow(1)
+		if badge != "" {
+			pill(c, badge, t.TextMuted, t.SurfaceHover)
+		}
+	})
+	if !active && row.Hovered() {
+		row.Background(t.SurfaceHover)
+	}
+	if row.Clicked() {
+		u.Page = page
+	}
 }
 
 func (u *UI) header(c *ui.Context) {
 	t := c.Theme()
 	title, sub := u.pageTitle()
-	ui.Row(c).FillWidth().Padding(20, 28).Gap(12).AlignItems(ui.Center).Children(func() {
-		ui.Column(c).Gap(2).Children(func() {
+	ui.Row(c).FillWidth().Padding(18, 22).Gap(12).AlignItems(ui.Center).Children(func() {
+		ui.Column(c).Gap(1).Children(func() {
 			ui.Text(c, title).FontSize(22).Bold()
-			ui.Text(c, sub).FontSize(11).TextColor(t.TextMuted)
+			ui.Text(c, sub).FontSize(11).TextColor(t.TextMuted).SingleLine()
 		})
 		ui.Spacer(c).Grow(1)
+		if u.Page == PageHome || u.Page == PageProxies || u.Page == PageMap {
+			mode := modeIndex(u.A.Settings.Mode)
+			if ui.Segmented(c, &mode, "规则", "全局", "直连").Width(186).Changed() {
+				u.A.SetMode(modeFromIndex(mode))
+			}
+		}
 		status := "未连接"
 		color := t.TextMuted
 		bg := t.SurfaceHover
 		if u.A.Running {
 			status = "代理中"
 			color, bg = t.Success, t.Success.Alpha(0.14)
+		} else if u.A.Busy {
+			status = "处理中"
+			color, bg = t.Warning, t.Warning.Alpha(0.14)
 		}
-		pill(c, status, color, bg)
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Padding(4, 9).Radius(20).Background(bg).Children(func() {
+			dot(c, color, 6)
+			ui.Text(c, status).FontSize(10).TextColor(color)
+		})
 		label := "连接"
 		if u.A.Running {
 			label = "断开"
@@ -190,7 +298,7 @@ func (u *UI) header(c *ui.Context) {
 		if u.A.Busy {
 			label = "处理中…"
 		}
-		btn := ui.PrimaryButton(c, label).Width(104).Disabled(u.A.Busy)
+		btn := ui.PrimaryButton(c, label).Width(96).Disabled(u.A.Busy)
 		if btn.Clicked() {
 			if u.A.Running {
 				u.A.Stop()
@@ -205,11 +313,15 @@ func (u *UI) header(c *ui.Context) {
 func (u *UI) pageTitle() (string, string) {
 	switch u.Page {
 	case PageProxies:
-		return "节点", "策略组、出口，以及每次握手的速度"
+		return "节点", "策略组与出口"
+	case PageMap:
+		return "地图", "节点在世界上的大概位置"
+	case PageConnections:
+		return "连接", "当前经过内核的每一条连接"
 	case PageProfiles:
 		return "订阅", "Clash / Mihomo 配置与自动更新"
 	case PageRules:
-		return "规则", "每一个请求走哪条路，由这些规则说了算"
+		return "规则", "每一个请求走哪条路"
 	case PageLogs:
 		return "日志", "内核在说什么"
 	case PageSettings:

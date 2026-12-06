@@ -24,6 +24,7 @@ type Settings struct {
 	UpdateHours    int    `json:"updateHours"`
 	LaunchAtLogin  bool   `json:"launchAtLogin"`
 	Language       string `json:"language"`
+	StartPage      string `json:"startPage"`
 	CorePath       string `json:"corePath"`
 	Secret         string `json:"secret"`
 	ActiveProfile  string `json:"activeProfile"`
@@ -39,6 +40,7 @@ func Default() Settings {
 		AutoUpdate:     true,
 		UpdateHours:    12,
 		Language:       "zh",
+		StartPage:      "home",
 		Secret:         NewSecret(),
 	}
 }
@@ -92,6 +94,11 @@ func (s *Settings) normalize() {
 	}
 	if s.Language != "en" {
 		s.Language = "zh"
+	}
+	switch s.StartPage {
+	case "home", "proxies", "map", "connections", "profiles", "rules", "logs", "settings":
+	default:
+		s.StartPage = d.StartPage
 	}
 	if s.Secret == "" {
 		s.Secret = NewSecret()

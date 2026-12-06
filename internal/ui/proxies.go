@@ -50,31 +50,45 @@ func (u *UI) proxies(c *ui.Context) {
 		group = &groupView{g.Name, g.Type, g.Now, g.All}
 	}
 
-	ui.Row(c).Fill().Gap(14).Children(func() {
-		ui.Column(c).Width(242).FillHeight().Background(t.Surface).Border(1, t.Border).Radius(12).Padding(12).Gap(8).Children(func() {
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "策略组").FontSize(13).Bold()
+	names := make([]string, 0, len(group.All))
+	q := strings.ToLower(strings.TrimSpace(u.nodeQuery))
+	for _, n := range group.All {
+		if q == "" || strings.Contains(strings.ToLower(n), q) {
+			names = append(names, n)
+		}
+	}
+	if a.Running && !u.tested[group.Name] && len(names) > 0 {
+		u.tested[group.Name] = true
+		a.TestGroup(group.Name)
+	}
+
+	ui.Row(c).Fill().Gap(12).Children(func() {
+		ui.Column(c).Width(224).FillHeight().Background(t.Surface).Border(1, t.Border).Radius(10).Padding(10).Gap(6).Children(func() {
+			ui.Row(c).FillWidth().AlignItems(ui.Center).Padding(2, 4).Children(func() {
+				ui.Text(c, "策略组").FontSize(12).Bold()
 				ui.Spacer(c).Grow(1)
-				ui.Text(c, fmt.Sprintf("%d", len(a.Groups))).FontSize(10).TextColor(t.TextMuted)
+				pill(c, fmt.Sprintf("%d", len(a.Groups)), t.TextMuted, t.SurfaceHover)
 			})
 			ui.Scroll(c).Grow(1).Children(func() {
-				ui.Column(c).Gap(3).FillWidth().Children(func() {
+				ui.Column(c).Gap(2).FillWidth().Children(func() {
 					for _, g := range a.Groups {
 						g := g
+						active := g.Name == u.Group
 						bg := ui.Transparent
-						if g.Name == u.Group {
-							bg = t.Accent.Alpha(0.16)
+						if active {
+							bg = t.Accent.Alpha(0.11)
 						}
-						row := ui.Column(c.Key("group-"+g.Name)).FillWidth().Padding(8, 10).Radius(8).Background(bg).Gap(2).Children(func() {
+						row := ui.Column(c.Key("group-"+g.Name)).FillWidth().Padding(7, 8).Radius(7).Background(bg).Gap(2).Children(func() {
 							ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-								ui.Text(c, g.Name).FontSize(12).Bold().SingleLine()
-								ui.Spacer(c).Grow(1)
-								if g.Name == u.Group {
-									ui.Icon(c, iconCheck).FontSize(12).TextColor(t.Accent)
-								}
+								ui.Icon(c, groupIcon(g.Type)).FontSize(12).TextColor(groupTint(c, active))
+								ui.Text(c, g.Name).FontSize(11).Bold().SingleLine().Grow(1)
+								ui.Text(c, fmt.Sprintf("%d", len(g.All))).FontSize(8).TextColor(t.TextMuted)
 							})
-							ui.Text(c, groupType(g.Type)+" · "+firstNonEmpty(g.Now, "未选择")).FontSize(10).TextColor(t.TextMuted).SingleLine()
+							ui.Text(c, groupType(g.Type)+" · "+firstNonEmpty(g.Now, "未选择")).FontSize(8).TextColor(t.TextMuted).SingleLine()
 						})
+						if !active && row.Hovered() {
+							row.Background(t.SurfaceHover)
+						}
 						if row.Clicked() {
 							u.Group = g.Name
 							u.nodeIndex = -1
@@ -84,65 +98,72 @@ func (u *UI) proxies(c *ui.Context) {
 			})
 		})
 
-		ui.Column(c).Grow(1).FillHeight().Background(t.Surface).Border(1, t.Border).Radius(12).Padding(14).Gap(10).Children(func() {
-			ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
+		ui.Column(c).Grow(1).FillHeight().Background(t.Surface).Border(1, t.Border).Radius(10).Padding(12).Gap(9).Children(func() {
+			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Column(c).Gap(1).Children(func() {
-					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, group.Name).FontSize(15).Bold()
+					ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
+						ui.Text(c, group.Name).FontSize(14).Bold()
 						pill(c, groupType(group.Type), t.TextMuted, t.SurfaceHover)
 					})
 					ui.Text(c, fmt.Sprintf("%d 个节点 · 当前 %s", len(group.All), firstNonEmpty(group.Now, "未选择"))).
-						FontSize(10).TextColor(t.TextMuted)
+						FontSize(9).TextColor(t.TextMuted)
 				})
 				ui.Spacer(c).Grow(1)
-				ui.TextInput(c, &u.nodeQuery).Label("搜索节点").Placeholder("搜索节点").Width(170)
-				if ui.Button(c, "测速").Clicked() {
+				ui.TextInput(c, &u.nodeQuery).Label("搜索节点").Placeholder("搜索节点").Width(168)
+				if ui.Button(c, "测速全部").Clicked() {
+					a.TestAll()
+				}
+				if ui.Button(c, "测速本组").Clicked() {
 					a.TestGroup(group.Name)
 				}
 			})
 			ui.Divider(c)
-
-			names := make([]string, 0, len(group.All))
-			q := strings.ToLower(strings.TrimSpace(u.nodeQuery))
-			for _, n := range group.All {
-				if q == "" || strings.Contains(strings.ToLower(n), q) {
-					names = append(names, n)
-				}
+			if len(names) == 0 {
+				ui.Column(c).Fill().Center().Children(func() {
+					ui.Text(c, "没有匹配的节点").FontSize(11).TextColor(t.TextMuted)
+				})
+				return
 			}
-			u.nodeIndex = -1
-			for i, n := range names {
-				if n == group.Now {
-					u.nodeIndex = i
-					break
-				}
-			}
-			if a.Running && !u.tested[group.Name] && len(names) > 0 {
-				u.tested[group.Name] = true
-				a.TestGroup(group.Name)
-			}
-			u.nodeList.Key = func(i int) any { return names[i] }
-			ui.List(c, &u.nodeList, len(names), func(i int) {
+			ui.GridView(c, nil, len(names), 236, 56, func(i int) {
 				name := names[i]
 				delay := a.Delays[name]
-				bg := ui.Transparent
-				if i == u.nodeIndex {
-					bg = t.Accent.Alpha(0.14)
+				current := name == group.Now
+				bg := t.SurfaceHover.Alpha(0.35)
+				border := t.Border
+				if current {
+					bg = t.Accent.Alpha(0.10)
+					border = t.Accent.Alpha(0.55)
 				}
-				row := ui.Row(c).FillWidth().Padding(7, 9).Radius(8).Gap(10).AlignItems(ui.Center).Background(bg).Children(func() {
-					dot(c, delayColor(c, delay), 8)
-					ui.Text(c, name).FontSize(12).Grow(1).SingleLine()
-					if name == group.Now {
-						pill(c, "当前", t.AccentText, t.Accent)
-					}
-					ui.Text(c, delayText(delay)).FontSize(11).TextColor(delayColor(c, delay)).Width(62).TextAlign(ui.End)
+				card := ui.Column(c.Key("node-"+group.Name+"-"+name)).FillWidth().Height(56).Background(bg).Border(1, border).Radius(8).Padding(8, 9).Gap(3).Children(func() {
+					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(7).Children(func() {
+						dot(c, delayColor(c, delay), 7)
+						ui.Text(c, name).FontSize(11).Bold().SingleLine().Grow(1)
+						if current {
+							pill(c, "当前", t.AccentText, t.Accent)
+						}
+						ui.Text(c, delayText(delay)).FontSize(10).Bold().TextColor(delayColor(c, delay)).Width(48).TextAlign(ui.End)
+					})
+					ui.Row(c).FillWidth().Gap(5).AlignItems(ui.Center).Children(func() {
+						typ := "Proxy"
+						udp := false
+						if p, ok := a.Proxies[name]; ok {
+							if p.Type != "" {
+								typ = p.Type
+							}
+							udp = p.UDP
+						}
+						pill(c, protoLabel(typ), t.TextMuted, t.SurfaceHover)
+						if udp {
+							pill(c, "UDP", t.Success, t.Success.Alpha(0.12))
+						}
+						ui.Spacer(c).Grow(1)
+						ui.Icon(c, iconSignal).FontSize(9).TextColor(delayColor(c, delay))
+					})
 				})
-				if row.Clicked() {
+				if card.Clicked() {
 					a.SelectNode(group.Name, name)
 				}
 			}).Grow(1)
-			if len(names) == 0 {
-				ui.Text(c, "没有匹配的节点").FontSize(11).TextColor(t.TextMuted)
-			}
 		})
 	})
 }
@@ -166,4 +187,56 @@ func groupType(t string) string {
 	default:
 		return t
 	}
+}
+
+func protoLabel(t string) string {
+	switch strings.ToLower(t) {
+	case "socks5":
+		return "SOCKS5"
+	case "shadowsocks", "ss":
+		return "SS"
+	case "vmess":
+		return "VMess"
+	case "vless":
+		return "VLESS"
+	case "trojan":
+		return "Trojan"
+	case "hysteria":
+		return "Hysteria"
+	case "hysteria2":
+		return "Hysteria2"
+	case "tuic":
+		return "TUIC"
+	case "http":
+		return "HTTP"
+	case "direct":
+		return "DIRECT"
+	case "reject":
+		return "REJECT"
+	default:
+		return strings.ToUpper(t)
+	}
+}
+
+func groupIcon(t string) *ui.SVG {
+	switch t {
+	case "URLTest", "Fallback":
+		return iconRefresh
+	case "LoadBalance":
+		return iconSignal
+	case "Direct":
+		return iconBolt
+	case "Reject":
+		return iconClose
+	default:
+		return iconNodes
+	}
+}
+
+func groupTint(c *ui.Context, active bool) ui.Color {
+	t := c.Theme()
+	if active {
+		return t.Accent
+	}
+	return t.TextMuted
 }

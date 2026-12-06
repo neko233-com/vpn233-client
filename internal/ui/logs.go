@@ -11,42 +11,57 @@ import (
 func (u *UI) logs(c *ui.Context) {
 	t := c.Theme()
 	a := u.A
+	if u.logLevel == "" {
+		u.logLevel = "ALL"
+	}
 
 	q := strings.ToLower(strings.TrimSpace(u.logQuery))
 	lines := make([]app.LogEntry, 0, len(a.Logs))
 	for _, l := range a.Logs {
+		level := levelLabel(l.Level)
+		if u.logLevel != "ALL" && level != u.logLevel {
+			continue
+		}
 		if q == "" || strings.Contains(strings.ToLower(l.Message), q) {
 			lines = append(lines, l)
 		}
 	}
 
-	ui.Column(c).Fill().Gap(12).Children(func() {
+	ui.Column(c).Fill().Gap(10).Children(func() {
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, fmt.Sprintf("%d 行", len(a.Logs))).FontSize(13).Bold()
-			ui.Spacer(c).Grow(1)
-			ui.TextInput(c, &u.logQuery).Label("筛选日志").Placeholder("筛选日志").Width(220)
+			ui.Select(c, &u.logLevel, []string{"ALL", "INFO", "WARNING", "ERROR", "DEBUG"}).Width(110)
+			ui.TextInput(c, &u.logQuery).Label("过滤日志").Placeholder("过滤日志内容").Grow(1)
+			ui.Text(c, fmt.Sprintf("%d 行", len(a.Logs))).FontSize(9).TextColor(t.TextMuted).Width(54).TextAlign(ui.End)
 			if ui.Button(c, "清空").Clicked() {
 				a.ClearLogs()
 			}
 		})
-		ui.Column(c).Grow(1).FillHeight().Background(t.Surface).Border(1, t.Border).Radius(12).Padding(8).Children(func() {
+		ui.Column(c).Grow(1).FillHeight().Background(t.Surface).Border(1, t.Border).Radius(10).Clip().Children(func() {
 			if len(lines) == 0 {
 				ui.Column(c).Fill().Center().Children(func() {
 					msg := "连接后这里会滚动内核日志"
 					if !a.Running {
 						msg = "未连接"
 					}
-					ui.Text(c, msg).FontSize(12).TextColor(t.TextMuted)
+					ui.Text(c, msg).FontSize(11).TextColor(t.TextMuted)
 				})
 				return
 			}
 			u.logList.FollowEnd = true
+			u.logList.RowHeight = 28
 			ui.List(c, &u.logList, len(lines), func(i int) {
 				l := lines[i]
-				ui.Row(c).FillWidth().Padding(3, 8).Gap(10).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, l.Time.Format("15:04:05")).FontSize(10).TextColor(t.TextMuted).Width(64)
-					ui.Text(c, levelLabel(l.Level)).FontSize(10).TextColor(levelColor(c, l.Level)).Width(62)
-					ui.Text(c, l.Message).FontSize(11).TextColor(t.Text).Grow(1)
+				level := levelLabel(l.Level)
+				bg := ui.Transparent
+				if level == "ERROR" {
+					bg = t.Danger.Alpha(0.04)
+				} else if level == "WARNING" {
+					bg = t.Warning.Alpha(0.035)
+				}
+				ui.Row(c).FillWidth().Padding(4, 11).Gap(9).AlignItems(ui.Center).Background(bg).Children(func() {
+					ui.Text(c, l.Time.Format("01-02 15:04:05")).FontSize(8).TextColor(t.TextMuted).Width(78)
+					ui.Text(c, level).FontSize(8).Bold().TextColor(levelColor(c, l.Level)).Width(54)
+					ui.Text(c, l.Message).FontSize(10).TextColor(t.Text).Grow(1)
 				})
 			}).Grow(1)
 		})
@@ -58,7 +73,7 @@ func levelLabel(l string) string {
 	case "error":
 		return "ERROR"
 	case "warning", "warn":
-		return "WARN"
+		return "WARNING"
 	case "debug":
 		return "DEBUG"
 	case "core":

@@ -25,8 +25,14 @@ func TestWindowRendersAndNavigates(t *testing.T) {
 	if err := tt.Click("连接"); err != nil {
 		t.Fatal(err)
 	}
-	if !tt.HasText("先添加一个订阅或配置文件") {
-		t.Fatalf("missing empty-profile warning, texts %q", tt.Texts())
+	if !tt.HasText("连接后这里会列出实时连接") {
+		t.Fatalf("connections page did not render: %q", tt.Texts())
+	}
+	if err := tt.Click("订阅"); err != nil {
+		t.Fatal(err)
+	}
+	if !tt.HasText("把订阅链接粘进来") {
+		t.Fatalf("empty profile hint missing: %q", tt.Texts())
 	}
 	if err := tt.Click("设置"); err != nil {
 		t.Fatal(err)

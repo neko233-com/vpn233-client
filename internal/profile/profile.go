@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -28,7 +29,21 @@ type Profile struct {
 	AutoUpdate    bool      `json:"autoUpdate"`
 	IntervalHours int       `json:"intervalHours"`
 	Traffic       string    `json:"traffic,omitempty"`
+	Upload        int64     `json:"upload,omitempty"`
+	Download      int64     `json:"download,omitempty"`
+	Total         int64     `json:"total,omitempty"`
 	Expire        int64     `json:"expire,omitempty"`
+}
+
+// Used is the traffic counted by the provider, when it reports usage.
+func (p Profile) Used() int64 { return p.Upload + p.Download }
+
+// Usage is the Subscription-Userinfo header some providers send.
+type Usage struct {
+	Upload   int64
+	Download int64
+	Total    int64
+	Expire   int64
 }
 
 // Store is the directory of profiles and their metadata.
@@ -82,7 +97,7 @@ func (s *Store) Get(id string) (Profile, bool) {
 
 // AddRemote downloads a subscription and stores it under name.
 func (s *Store) AddRemote(name, url string) (Profile, error) {
-	body, err := fetch(url)
+	body, usage, err := fetch(url)
 	if err != nil {
 		return Profile{}, err
 	}
@@ -97,6 +112,7 @@ func (s *Store) AddRemote(name, url string) (Profile, error) {
 		ID: id, Name: name, URL: url, Kind: "remote",
 		Path: filepath.Join(s.dir, id+".yaml"), Updated: time.Now(),
 		AutoUpdate: true, IntervalHours: 24,
+		Upload: usage.Upload, Download: usage.Download, Total: usage.Total, Expire: usage.Expire,
 	}
 	if err := os.WriteFile(p.Path, body, 0o644); err != nil {
 		return Profile{}, err
@@ -152,7 +168,7 @@ func (s *Store) Update(id string) (Profile, error) {
 	if p.Kind != "remote" || p.URL == "" {
 		return *p, errors.New("local profile has no URL to update from")
 	}
-	body, err := fetch(p.URL)
+	body, usage, err := fetch(p.URL)
 	if err != nil {
 		return *p, err
 	}
@@ -163,6 +179,7 @@ func (s *Store) Update(id string) (Profile, error) {
 		return *p, err
 	}
 	p.Updated = time.Now()
+	p.Upload, p.Download, p.Total, p.Expire = usage.Upload, usage.Download, usage.Total, usage.Expire
 	s.mu.Lock()
 	err = s.saveLocked()
 	out := *p
@@ -209,30 +226,54 @@ func (s *Store) saveLocked() error {
 	return os.Rename(tmp, filepath.Join(s.dir, "profiles.json"))
 }
 
-func fetch(url string) ([]byte, error) {
+func fetch(url string) ([]byte, Usage, error) {
+	var usage Usage
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
-		return nil, err
+		return nil, usage, err
 	}
 	req.Header.Set("User-Agent", "vpn233/0.1 (clash.meta)")
 	client := &http.Client{Timeout: 45 * time.Second}
 	res, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, usage, err
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("subscription returned %s", res.Status)
+		return nil, usage, fmt.Errorf("subscription returned %s", res.Status)
 	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, 16<<20))
 	if err != nil {
-		return nil, err
+		return nil, usage, err
 	}
-	if res.Header.Get("Subscription-Userinfo") != "" {
-		// Kept for the UI later; the header is optional.
-		_ = res.Header.Get("Subscription-Userinfo")
+	usage = parseUserinfo(res.Header.Get("Subscription-Userinfo"))
+	return body, usage, nil
+}
+
+// parseUserinfo reads "upload=1; download=2; total=3; expire=4".
+func parseUserinfo(s string) Usage {
+	var u Usage
+	for _, part := range strings.Split(s, ";") {
+		kv := strings.SplitN(strings.TrimSpace(part), "=", 2)
+		if len(kv) != 2 {
+			continue
+		}
+		v, err := strconv.ParseInt(strings.TrimSpace(kv[1]), 10, 64)
+		if err != nil {
+			continue
+		}
+		switch strings.ToLower(strings.TrimSpace(kv[0])) {
+		case "upload":
+			u.Upload = v
+		case "download":
+			u.Download = v
+		case "total":
+			u.Total = v
+		case "expire":
+			u.Expire = v
+		}
 	}
-	return body, nil
+	return u
 }
 
 func validateYAML(body []byte) error {

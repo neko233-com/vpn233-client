@@ -32,6 +32,21 @@ type TrafficPoint struct {
 	Down int64
 }
 
+// NodeInfo is one real node from the active configuration.
+type NodeInfo struct {
+	Name    string
+	Type    string
+	UDP     bool
+	Delay   int
+	Current bool
+}
+
+// ConnRate is the current speed of one connection, in bytes per second.
+type ConnRate struct {
+	Up   int64
+	Down int64
+}
+
 // App is the whole application state. Its fields are read by the view on
 // the main thread; background work publishes changes through Post.
 type App struct {
@@ -53,6 +68,7 @@ type App struct {
 	LastError       string
 
 	Groups       []core.Proxy
+	Proxies      map[string]core.Proxy
 	PrimaryGroup string
 	Rules        []core.Rule
 	RulesLoaded  bool
@@ -69,6 +85,9 @@ type App struct {
 	Connections  int
 	Delays       map[string]int
 	History      []TrafficPoint
+
+	ActiveConnections []core.Connection
+	ConnRates         map[string]ConnRate
 
 	// Toast is the last one-line message; ToastSeq lets the view show each
 	// message once.
@@ -87,6 +106,9 @@ type App struct {
 	lastUp   int64
 	lastDown int64
 	lastAt   time.Time
+
+	connPrev   map[string]core.Connection
+	connPrevAt time.Time
 }
 
 // New loads settings and profiles from dataDir.
@@ -104,11 +126,13 @@ func New(dataDir string) (*App, error) {
 		bin = filepath.Join(dataDir, "core", exeName())
 	}
 	a := &App{
-		DataDir:  dataDir,
-		Settings: s,
-		Store:    store,
-		Profiles: store.List(),
-		Delays:   map[string]int{},
+		DataDir:   dataDir,
+		Settings:  s,
+		Store:     store,
+		Profiles:  store.List(),
+		Delays:    map[string]int{},
+		Proxies:   map[string]core.Proxy{},
+		ConnRates: map[string]ConnRate{},
 	}
 	// Persist generated defaults (the controller secret in particular).
 	_ = s.Save(dataDir)
@@ -320,6 +344,10 @@ func (a *App) Stop() {
 			a.UpSpeed, a.DownSpeed = 0, 0
 			a.Connections = 0
 			a.NodeDelay = 0
+			a.ActiveConnections = nil
+			a.ConnRates = map[string]ConnRate{}
+			a.connPrev = nil
+			a.connPrevAt = time.Time{}
 		})
 	}()
 }
@@ -850,6 +878,34 @@ func (a *App) startPolling() {
 				a.UpTotal = conn.UploadTotal
 				a.DownTotal = conn.DownloadTotal
 				a.Connections = len(conn.Connections)
+				rates := make(map[string]ConnRate, len(conn.Connections))
+				if !a.connPrevAt.IsZero() {
+					dt := now.Sub(a.connPrevAt).Seconds()
+					if dt > 0.2 {
+						for _, c := range conn.Connections {
+							prev, ok := a.connPrev[c.ID]
+							if !ok {
+								continue
+							}
+							up := int64(float64(c.Upload-prev.Upload) / dt)
+							down := int64(float64(c.Download-prev.Download) / dt)
+							if up < 0 {
+								up = 0
+							}
+							if down < 0 {
+								down = 0
+							}
+							rates[c.ID] = ConnRate{Up: up, Down: down}
+						}
+					}
+				}
+				a.ConnRates = rates
+				a.ActiveConnections = conn.Connections
+				a.connPrev = make(map[string]core.Connection, len(conn.Connections))
+				for _, c := range conn.Connections {
+					a.connPrev[c.ID] = c
+				}
+				a.connPrevAt = now
 				if !a.lastAt.IsZero() {
 					dt := now.Sub(a.lastAt).Seconds()
 					if dt > 0.2 {
@@ -888,12 +944,14 @@ func (a *App) startPolling() {
 			case <-t.C:
 			}
 			gctx, gcancel := context.WithTimeout(ctx, 4*time.Second)
-			groups, err := c.Groups(gctx)
+			all, err := c.Proxies(gctx)
 			gcancel()
 			if err != nil {
 				continue
 			}
+			groups := core.GroupsFrom(all)
 			a.post(func() {
+				a.Proxies = all
 				a.Groups = groups
 				if g, ok := primaryGroup(groups); ok {
 					a.PrimaryGroup = g.Name
@@ -1008,6 +1066,118 @@ func NodesByDelay(names []string, delays map[string]int) []string {
 		out[i] = it.name
 	}
 	return out
+}
+
+// SelectNextNode cycles the current node in the primary selector group.
+func (a *App) SelectNextNode() {
+	for _, g := range a.Groups {
+		if g.Name != a.PrimaryGroup || g.Type != "Selector" || len(g.All) == 0 {
+			continue
+		}
+		next := g.All[0]
+		for i, n := range g.All {
+			if n == g.Now {
+				next = g.All[(i+1)%len(g.All)]
+				break
+			}
+		}
+		a.SelectNode(g.Name, next)
+		return
+	}
+	a.Notify("当前策略组不支持手动切换")
+}
+
+// SelectNodeAnywhere chooses node in the best selector that contains it.
+func (a *App) SelectNodeAnywhere(node string) {
+	has := func(g core.Proxy) bool {
+		for _, n := range g.All {
+			if n == node {
+				return true
+			}
+		}
+		return false
+	}
+	for _, g := range a.Groups {
+		if g.Name == a.PrimaryGroup && g.Type == "Selector" && has(g) {
+			a.SelectNode(g.Name, node)
+			return
+		}
+	}
+	for _, g := range a.Groups {
+		if g.Type == "Selector" && g.Name != "GLOBAL" && has(g) {
+			a.SelectNode(g.Name, node)
+			return
+		}
+	}
+	a.Notify("这个节点不在可手动切换的策略组里")
+}
+
+// Nodes returns every real node once, with its protocol and current state.
+func (a *App) Nodes() []NodeInfo {
+	groups := make(map[string]bool, len(a.Groups))
+	for _, g := range a.Groups {
+		groups[g.Name] = true
+	}
+	seen := map[string]bool{}
+	var out []NodeInfo
+	for _, g := range a.Groups {
+		for _, name := range g.All {
+			if seen[name] || groups[name] {
+				continue
+			}
+			seen[name] = true
+			p := a.Proxies[name]
+			if p.IsGroup() {
+				continue
+			}
+			typ := p.Type
+			if typ == "" {
+				typ = "Proxy"
+			}
+			out = append(out, NodeInfo{
+				Name:    name,
+				Type:    typ,
+				UDP:     p.UDP,
+				Delay:   a.Delays[name],
+				Current: name == a.Node,
+			})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
+// CloseConnection closes one live connection in the core.
+func (a *App) CloseConnection(id string) {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		err := a.client().CloseConnection(ctx, id)
+		a.post(func() {
+			if err != nil {
+				a.Notify("关闭连接失败：" + firstLine(err.Error()))
+			}
+		})
+	}()
+}
+
+// CloseAllConnections closes every live connection in the core.
+func (a *App) CloseAllConnections() {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		err := a.client().CloseAllConnections(ctx)
+		a.post(func() {
+			if err != nil {
+				a.Notify("关闭连接失败：" + firstLine(err.Error()))
+				return
+			}
+			a.ActiveConnections = nil
+			a.ConnRates = map[string]ConnRate{}
+			a.connPrev = nil
+			a.connPrevAt = time.Time{}
+		})
+	}()
 }
 
 // primaryGroup picks the group the dashboard shows: the usual proxy group

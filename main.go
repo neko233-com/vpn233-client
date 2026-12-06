@@ -32,10 +32,11 @@ func main() {
 		log.Fatal(err)
 	}
 	u := appui.New(a)
+	u.Page = appui.StartPage(a.Settings.StartPage)
 	if mygo.IsDev() {
 		// Handy when developing visual changes: start on another page.
 		if p := os.Getenv("VPN233_PAGE"); p != "" {
-			u.Page = p
+			u.Page = appui.StartPage(p)
 		}
 	}
 

@@ -17,12 +17,14 @@
 
 - **订阅**：远程订阅、本地 YAML、自动更新、手动更新、流量与到期字段读取。
 - **代理**：策略组列表、当前节点、节点测速、节点搜索、切换即时生效。
+- **地图**：按节点名称离线定位城市，世界地图预览节点分布，点两次切换该地区最快节点。
+- **连接**：实时连接表、每连接上下行速度、过滤、单条关闭与全部关闭。
 - **规则**：按类型 / 域名 / 策略搜索，直接看每条请求走哪条路。
 - **日志**：订阅 mihomo 的 `/logs` WebSocket，级别过滤、关键词筛选、自动滚到底。
 - **接管**：系统代理（Windows 注册表 / macOS networksetup / Linux gsettings），TUN（需管理员）。
 - **桌面**：托盘常驻、关闭到托盘、单实例、开机启动、启动即连接。
 - **内核**：固定 mihomo `v1.19.34`，首次连接自动下载对应平台内核，也支持自定义路径。
-- **界面**：浅色 / 深色跟随系统，手写 MyGo 主题 token，无 WebView。
+- **界面**：Clash Verge 风格侧边栏与卡片，浅色 / 深色跟随系统，无 WebView。
 
 ## 下载
 
@@ -30,11 +32,11 @@
 
 | 平台 | 文件 |
 | --- | --- |
-| Windows x64 | `vpn233-setup-0.1.0-amd64.exe`（NSIS 安装包）/ `VPN233.exe`（免安装） |
+| Windows x64 | `vpn233-setup-0.2.0-amd64.exe`（NSIS 安装包）/ `VPN233.exe`（免安装） |
 | macOS | CI 构建产物（Apple Silicon / Intel） |
 | Linux | CI 构建产物（amd64 / arm64、deb / rpm） |
 
-> v0.1.0 没有代码签名。Windows SmartScreen 可能提示“未知发布者”，选择“更多信息 → 仍要运行”。
+> v0.2.0 没有代码签名。Windows SmartScreen 可能提示“未知发布者”，选择“更多信息 → 仍要运行”。
 
 ## 快速开始
 
@@ -93,8 +95,8 @@ docs/                      GitHub Pages 下载站
 
 ```powershell
 task check
-go tool mygo build -version v0.1.0
-git tag v0.1.0
+go tool mygo build -version v0.2.0
+git tag v0.2.0
 git push origin main --tags
 ```
 
@@ -106,7 +108,7 @@ git push origin main --tags
 - macOS / Linux 已做交叉编译检查，但还没有在真机上完整回归。
 - TUN 不会自动提权；普通权限下开关会保持关闭并提示。
 - 系统代理关闭时不会恢复用户原先的手动代理设置，只清空 VPN233 写入的值。
-- 订阅的流量 / 到期字段已解析，界面尚未展示。
+- 地图位置按节点名称离线推断，名称不含城市或国家时会显示“未定位”，不会请求 GeoIP 服务。
 
 ## 致谢
 

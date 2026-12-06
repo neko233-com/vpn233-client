@@ -2,9 +2,14 @@ package ui
 
 import (
 	"fmt"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/neko233-com/vpn233-client/internal/geo"
+	"github.com/neko233-com/vpn233-client/internal/profile"
+	"github.com/neko233-com/vpn233-client/internal/sysproxy"
 )
 
 func modeIndex(m string) int {
@@ -30,69 +35,66 @@ func modeFromIndex(i int) string {
 }
 
 func (u *UI) dashboard(c *ui.Context) {
+	ui.Scroll(c).FillHeight().Children(func() {
+		ui.Column(c).FillWidth().Gap(14).Children(func() {
+			u.dashboardContent(c)
+		})
+	})
+}
+
+func (u *UI) dashboardContent(c *ui.Context) {
 	t := c.Theme()
 	a := u.A
 
-	card(c, func() {
-		ui.Row(c).FillWidth().Gap(24).AlignItems(ui.Center).Children(func() {
-			bg := t.SurfaceHover
-			fg := t.Text
-			if a.Running {
-				bg, fg = t.Accent, t.AccentText
-			} else if a.Busy {
-				bg, fg = t.Warning.Alpha(0.18), t.Warning
-			}
-			orb := ui.Column(c).Size(108, 108).Radius(54).Background(bg).AlignItems(ui.Center).Justify(ui.Center).
-				Children(func() {
-					ui.Icon(c, iconPower).FontSize(38).TextColor(fg)
-				})
-			if orb.Clicked() && !a.Busy {
-				if a.Running {
-					a.Stop()
-				} else {
-					a.Start()
-				}
-			}
+	ui.Row(c).FillWidth().Gap(14).Children(func() {
+		ui.Column(c).Grow(1.35).Children(func() {
+			u.profileCard(c)
+		})
+		ui.Column(c).Grow(1).Children(func() {
+			u.currentNodeCard(c)
+		})
+	})
 
-			ui.Column(c).Grow(1).Gap(7).Children(func() {
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					color := t.TextMuted
-					label := "未连接"
-					if a.Running {
-						color, label = t.Success, "已连接"
+	ui.Row(c).FillWidth().Gap(14).Children(func() {
+		ui.Column(c).Grow(1).Children(func() {
+			card(c, func() {
+				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
+					cardHeader(c, iconShield, "网络接管", "哪些流量会经过 VPN233")
+					ui.Spacer(c).Grow(1)
+					if a.Settings.SystemProxy || a.Settings.Tun {
+						pill(c, "已接管", t.Success, t.Success.Alpha(0.13))
 					}
-					dot(c, color, 9)
-					ui.Text(c, label).FontSize(22).Bold()
 				})
-				name := a.ActiveName
-				if name == "" {
-					name = "还没有订阅"
-				}
-				ui.Text(c, name).FontSize(12).TextColor(t.TextMuted).SingleLine()
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "出口").FontSize(11).TextColor(t.TextMuted)
-					node := a.Node
-					if node == "" {
-						node = "—"
-					}
-					ui.Text(c, node).FontSize(13).Bold().SingleLine()
-					ui.Text(c, delayText(a.NodeDelay)).FontSize(11).TextColor(delayColor(c, a.NodeDelay))
+				ui.Row(c).FillWidth().Gap(9).Children(func() {
+					u.takeoverButton(c, iconServer, "系统代理", "跟随系统设置", a.Settings.SystemProxy, func() {
+						a.SetSystemProxy(!a.Settings.SystemProxy)
+					})
+					u.takeoverButton(c, iconBolt, "TUN 模式", "接管全部流量", a.Settings.Tun, func() {
+						if !a.Settings.Tun && !sysproxy.IsElevated() {
+							a.Notify("TUN 需要管理员权限，请以管理员身份重新打开 VPN233")
+							return
+						}
+						a.Settings.Tun = !a.Settings.Tun
+						a.SetNetwork()
+					})
 				})
-
-				mode := modeIndex(a.Settings.Mode)
-				if ui.Segmented(c, &mode, "规则", "全局", "直连").Width(230).Changed() {
-					a.SetMode(modeFromIndex(mode))
-				}
+				ui.Text(c, "系统代理只影响遵循系统设置的软件；TUN 在内核层接管全部 TCP/UDP。").
+					FontSize(9).TextColor(t.TextMuted)
 			})
-
-			ui.Column(c).Gap(10).AlignItems(ui.End).Children(func() {
-				ui.Column(c).Gap(0).AlignItems(ui.End).Children(func() {
-					ui.Text(c, formatSpeed(a.DownSpeed)).FontSize(24).Bold().TextColor(t.Accent).SingleLine()
-					ui.Text(c, "下载").FontSize(10).TextColor(t.TextMuted)
-				})
-				ui.Column(c).Gap(0).AlignItems(ui.End).Children(func() {
-					ui.Text(c, formatSpeed(a.UpSpeed)).FontSize(18).Bold().SingleLine()
-					ui.Text(c, "上传").FontSize(10).TextColor(t.TextMuted)
+		})
+		ui.Column(c).Grow(1).Children(func() {
+			card(c, func() {
+				cardHeader(c, iconGlobe, "代理模式", "流量怎么选路")
+				idx := modeIndex(a.Settings.Mode)
+				if ui.Segmented(c, &idx, "规则", "全局", "直连").FillWidth().Changed() {
+					a.SetMode(modeFromIndex(idx))
+				}
+				ui.Text(c, modeHint(a.Settings.Mode)).FontSize(10).TextColor(t.TextMuted)
+				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(5).Children(func() {
+					ui.Icon(c, iconPin).FontSize(10).TextColor(t.TextMuted)
+					ui.Text(c, "当前出口").FontSize(9).TextColor(t.TextMuted)
+					ui.Text(c, firstNonEmpty(a.Node, "未选择")).FontSize(10).TextColor(t.Text).SingleLine().Grow(1)
+					ui.Text(c, delayText(a.NodeDelay)).FontSize(10).TextColor(delayColor(c, a.NodeDelay))
 				})
 			})
 		})
@@ -100,102 +102,256 @@ func (u *UI) dashboard(c *ui.Context) {
 
 	card(c, func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "实时流量").FontSize(13).Bold()
+			cardHeader(c, iconSignal, "流量统计", "最近两分钟")
 			ui.Spacer(c).Grow(1)
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				dot(c, t.Accent, 7)
-				ui.Text(c, "下载").FontSize(10).TextColor(t.TextMuted)
-				ui.Spacer(c).Width(8)
-				dot(c, t.TextMuted, 7)
-				ui.Text(c, "上传").FontSize(10).TextColor(t.TextMuted)
+				dot(c, t.Accent, 6)
+				ui.Text(c, "下载").FontSize(9).TextColor(t.TextMuted)
+				ui.Spacer(c).Width(6)
+				dot(c, t.Warning, 6)
+				ui.Text(c, "上传").FontSize(9).TextColor(t.TextMuted)
 			})
 		})
 		if len(a.History) < 2 {
-			ui.Column(c).FillWidth().Height(72).Background(t.SurfaceHover).Radius(8).AlignItems(ui.Center).Justify(ui.Center).
-				Children(func() {
-					ui.Text(c, "连接后这里会出现曲线").FontSize(11).TextColor(t.TextMuted)
-				})
+			ui.Column(c).FillWidth().Height(76).Background(t.SurfaceHover.Alpha(0.6)).Radius(8).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+				ui.Text(c, "连接后这里会出现实时曲线").FontSize(10).TextColor(t.TextMuted)
+			})
 		} else {
 			sparklineChart(c, a.History)
 		}
-	})
-
-	ui.Row(c).FillWidth().Gap(12).Children(func() {
-		statCard(c, "本次下载", formatBytes(a.SessionDown), "累计流量", t.Accent)
-		statCard(c, "本次上传", formatBytes(a.SessionUp), "累计流量", t.Text)
-		statCard(c, "活动连接", fmt.Sprintf("%d", a.Connections), "当前会话", t.Text)
-		if a.Running {
-			statCard(c, "在线时长", formatDuration(time.Since(a.StartedAt)), "本次连接", t.Text)
-		} else {
-			statCard(c, "在线时长", "—", "本次连接", t.Text)
-		}
-	})
-
-	ui.Row(c).FillWidth().Gap(12).Children(func() {
-		ui.Column(c).Grow(1).Children(func() {
-			card(c, func() {
-				panelTitle(c, "网络接管", "哪些流量会经过 VPN233")
-				sys := a.Settings.SystemProxy
-				settingRow(c, "系统代理", "浏览器和大多数桌面应用跟随系统设置", func() {
-					if ui.Switch(c, &sys).Changed() {
-						a.SetSystemProxy(sys)
-					}
-				})
-				tun := a.Settings.Tun
-				settingRow(c, "TUN 模式", "接管所有流量；首次启用需要管理员权限", func() {
-					if ui.Switch(c, &tun).Changed() {
-						a.Settings.Tun = tun
-						a.SetNetwork()
-					}
-				})
-			})
+		ui.Row(c).FillWidth().Gap(8).Children(func() {
+			statTile(c, iconUpload, "上传速度", formatSpeed(a.UpSpeed), "实时", t.Warning)
+			statTile(c, iconDownload, "下载速度", formatSpeed(a.DownSpeed), "实时", t.Accent)
+			statTile(c, iconLink, "活跃连接", fmt.Sprintf("%d", a.Connections), "当前会话", t.Success)
 		})
-		ui.Column(c).Grow(1).Children(func() {
-			card(c, func() {
-				panelTitle(c, "当前出口", "默认策略组")
-				ui.Text(c, firstNonEmpty(a.Node, "尚未选择节点")).FontSize(20).Bold().SingleLine()
-				rowNodeInfo(c, "延迟", delayText(a.NodeDelay), delayColor(c, a.NodeDelay))
-				rowNodeInfo(c, "模式", modeLabel(a.Settings.Mode), t.Text)
-				if ui.Button(c, "管理节点").Clicked() {
-					u.Page = PageProxies
+		ui.Row(c).FillWidth().Gap(8).Children(func() {
+			statTile(c, iconUpload, "上传量", formatBytes(a.SessionUp), "本次连接", t.TextMuted)
+			statTile(c, iconDownload, "下载量", formatBytes(a.SessionDown), "本次连接", t.TextMuted)
+			dur := "—"
+			if a.Running {
+				dur = formatDuration(time.Since(a.StartedAt))
+			}
+			statTile(c, iconClock, "在线时长", dur, "本次连接", t.TextMuted)
+		})
+	})
+
+	ui.Row(c).FillWidth().Gap(12).Children(func() {
+		u.quickCard(c, iconGlobe, "世界地图", "看看节点都落在哪些城市", func() { u.Page = PageMap })
+		u.quickCard(c, iconRules, "规则", "检查某个请求为什么走这条路", func() { u.Page = PageRules })
+		u.quickCard(c, iconLogs, "日志", "内核正在处理什么", func() { u.Page = PageLogs })
+	})
+}
+
+func (u *UI) profileCard(c *ui.Context) {
+	t := c.Theme()
+	a := u.A
+	var active profile.Profile
+	found := false
+	for _, p := range a.Profiles {
+		if p.ID == a.ActiveID {
+			active, found = p, true
+			break
+		}
+	}
+
+	card(c, func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
+			cardHeader(c, iconLayers, "当前订阅", "配置与机场流量")
+			ui.Spacer(c).Grow(1)
+			if ui.Button(c, "管理").Clicked() {
+				u.Page = PageProfiles
+			}
+		})
+		if !found {
+			ui.Column(c).FillWidth().Center().Padding(14, 0).Gap(6).Children(func() {
+				ui.Text(c, "还没有订阅").FontSize(15).Bold()
+				ui.Text(c, "添加 Clash / Mihomo 订阅后，这里会显示流量与到期时间").FontSize(10).TextColor(t.TextMuted)
+				if ui.PrimaryButton(c, "添加订阅").Clicked() {
+					u.addOpen = true
+					u.addError = ""
 				}
 			})
+			return
+		}
+
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
+			ui.Text(c, active.Name).FontSize(16).Bold().SingleLine()
+			pill(c, "使用中", t.AccentText, t.Accent)
+			if active.Kind == "remote" {
+				pill(c, "订阅", t.TextMuted, t.SurfaceHover)
+			} else {
+				pill(c, "本地", t.TextMuted, t.SurfaceHover)
+			}
+		})
+		kvRow(c, "来源", profileSource(active))
+		kvRow(c, "更新时间", shortTime(active.Updated))
+		if active.Total > 0 {
+			used := active.Used()
+			kvRow(c, "已用 / 总量", fmt.Sprintf("%s / %s", formatBytes(used), formatBytes(active.Total)))
+			progressBar(c, float64(used)/float64(active.Total))
+			ui.Row(c).FillWidth().Children(func() {
+				ui.Text(c, fmt.Sprintf("%.1f%% 已使用", float64(used)/float64(active.Total)*100)).FontSize(9).TextColor(t.TextMuted)
+				ui.Spacer(c).Grow(1)
+				ui.Text(c, expireText(active.Expire)).FontSize(9).TextColor(expireColor(c, active.Expire))
+			})
+		} else {
+			kvRow(c, "流量", "机场未上报")
+			kvRow(c, "到期", expireText(active.Expire))
+		}
+		ui.Row(c).FillWidth().Gap(7).Children(func() {
+			if active.Kind == "remote" {
+				if ui.Button(c, "更新订阅").Clicked() {
+					a.UpdateProfile(active.ID)
+				}
+			}
+			if ui.Button(c, "复制链接").Disabled(active.URL == "").Clicked() {
+				c.WriteClipboard(active.URL)
+				a.Notify("订阅地址已复制")
+			}
+			ui.Spacer(c).Grow(1)
+			ui.Text(c, fmt.Sprintf("%d 个订阅", len(a.Profiles))).FontSize(9).TextColor(t.TextMuted)
 		})
 	})
 }
 
-func statCard(c *ui.Context, label, value, sub string, color ui.Color) {
+// profileSource is a short source label without query tokens.
+func profileSource(p profile.Profile) string {
+	if p.URL == "" {
+		return "本地配置 · " + filepath.Base(p.Path)
+	}
+	s := p.URL
+	if i := strings.Index(s, "://"); i >= 0 {
+		s = s[i+3:]
+	}
+	if i := strings.IndexAny(s, "/?#"); i >= 0 {
+		s = s[:i]
+	}
+	return trim(s, 42)
+}
+
+func (u *UI) currentNodeCard(c *ui.Context) {
 	t := c.Theme()
-	ui.Column(c).Grow(1).Background(t.Surface).Border(1, t.Border).Radius(12).Padding(14).Gap(2).Children(func() {
-		ui.Text(c, label).FontSize(10).TextColor(t.TextMuted)
-		ui.Text(c, value).FontSize(20).Bold().TextColor(color).SingleLine()
-		ui.Text(c, sub).FontSize(9).TextColor(t.TextMuted)
+	a := u.A
+	loc, located := geo.Locate(a.Node)
+	card(c, func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
+			cardHeader(c, iconPin, "当前节点", "默认策略组")
+			ui.Spacer(c).Grow(1)
+			if ui.Button(c, "管理").Clicked() {
+				u.Page = PageProxies
+			}
+		})
+		if a.Node == "" {
+			ui.Column(c).FillWidth().Padding(12, 0).Gap(4).Children(func() {
+				ui.Text(c, "尚未选择节点").FontSize(15).Bold()
+				ui.Text(c, "连接后会自动选择策略组里的第一个节点").FontSize(10).TextColor(t.TextMuted)
+			})
+			return
+		}
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
+			ui.Text(c, a.Node).FontSize(17).Bold().SingleLine().Grow(1)
+			ui.Text(c, delayText(a.NodeDelay)).FontSize(12).Bold().TextColor(delayColor(c, a.NodeDelay))
+		})
+		ui.Row(c).FillWidth().Gap(6).Children(func() {
+			if located {
+				pill(c, loc.City, t.Accent, t.Accent.Alpha(0.13))
+			}
+			if u.A.PrimaryGroup != "" {
+				pill(c, u.A.PrimaryGroup, t.TextMuted, t.SurfaceHover)
+			}
+			if p, ok := a.Proxies[a.Node]; ok && p.Type != "" {
+				pill(c, protoLabel(p.Type), t.TextMuted, t.SurfaceHover)
+			}
+			if p, ok := a.Proxies[a.Node]; ok && p.UDP {
+				pill(c, "UDP", t.Success, t.Success.Alpha(0.12))
+			}
+		})
+		ui.Divider(c)
+		ui.Row(c).FillWidth().Gap(7).Children(func() {
+			if ui.Button(c, "测速").Clicked() {
+				a.TestGroup(a.PrimaryGroup)
+			}
+			if ui.Button(c, "换一个").Clicked() {
+				a.SelectNextNode()
+			}
+			ui.Spacer(c).Grow(1)
+			ui.Text(c, "当前出口").FontSize(9).TextColor(t.TextMuted)
+		})
 	})
 }
 
-func rowNodeInfo(c *ui.Context, label, value string, color ui.Color) {
+func (u *UI) takeoverButton(c *ui.Context, icon *ui.SVG, title, sub string, active bool, click func()) {
 	t := c.Theme()
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-		ui.Text(c, label).FontSize(11).TextColor(t.TextMuted).Width(50)
-		ui.Text(c, value).FontSize(12).TextColor(color).SingleLine()
-		ui.Spacer(c).Grow(1)
+	bg := t.SurfaceHover.Alpha(0.7)
+	border := t.Border
+	fg := t.Text
+	if active {
+		bg = t.Accent.Alpha(0.10)
+		border = t.Accent.Alpha(0.45)
+		fg = t.Accent
+	}
+	btn := ui.Column(c).Grow(1).Background(bg).Border(1, border).Radius(9).Padding(10).Gap(3).Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
+			ui.Icon(c, icon).FontSize(13).TextColor(fg)
+			ui.Text(c, title).FontSize(11).Bold().TextColor(fg)
+			ui.Spacer(c).Grow(1)
+			if active {
+				pill(c, "开启", t.AccentText, t.Accent)
+			} else {
+				pill(c, "关闭", t.TextMuted, t.Surface)
+			}
+		})
+		ui.Text(c, sub).FontSize(9).TextColor(t.TextMuted).SingleLine()
 	})
+	if btn.Clicked() {
+		click()
+	}
 }
 
-func modeLabel(m string) string {
-	switch m {
+func (u *UI) quickCard(c *ui.Context, icon *ui.SVG, title, sub string, open func()) {
+	t := c.Theme()
+	item := ui.Column(c).Grow(1).Background(t.Surface).Border(1, t.Border).Radius(10).Padding(12).Gap(3).Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(7).Children(func() {
+			ui.Icon(c, icon).FontSize(14).TextColor(t.Accent)
+			ui.Text(c, title).FontSize(12).Bold()
+			ui.Spacer(c).Grow(1)
+			ui.Icon(c, iconChevron).FontSize(11).TextColor(t.TextMuted)
+		})
+		ui.Text(c, sub).FontSize(9).TextColor(t.TextMuted).SingleLine()
+	})
+	if item.Clicked() {
+		open()
+	}
+}
+
+func expireText(unix int64) string {
+	if unix <= 0 {
+		return "未提供"
+	}
+	return time.Unix(unix, 0).Format("2006-01-02")
+}
+
+func expireColor(c *ui.Context, unix int64) ui.Color {
+	t := c.Theme()
+	if unix <= 0 {
+		return t.TextMuted
+	}
+	if time.Now().After(time.Unix(unix, 0)) {
+		return t.Danger
+	}
+	if time.Until(time.Unix(unix, 0)) < 7*24*time.Hour {
+		return t.Warning
+	}
+	return t.TextMuted
+}
+
+func modeHint(mode string) string {
+	switch mode {
 	case "global":
-		return "全局"
+		return "所有请求都走当前选中的节点。"
 	case "direct":
-		return "直连"
+		return "全部直连，等同于暂时关掉代理。"
 	default:
-		return "规则"
+		return "按订阅里的规则分流，国内直连、国外走代理。"
 	}
-}
-
-func firstNonEmpty(v, fallback string) string {
-	if v == "" {
-		return fallback
-	}
-	return v
 }
