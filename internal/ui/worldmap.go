@@ -9,12 +9,7 @@ import (
 	"github.com/neko233-com/vpn233-client/internal/geo"
 )
 
-const (
-	mapCols   = 120
-	mapRows   = 47
-	mapLatTop = 82.5
-	mapLatBot = -55.5
-)
+const mapGlobeDefaultYaw = 105.0
 
 type mapCluster struct {
 	Place   geo.Place
@@ -86,6 +81,19 @@ func (u *UI) worldMap(c *ui.Context) {
 	if u.mapRegion == "" && len(clusters) > 0 {
 		u.mapRegion = clusters[0].Place.Key
 	}
+	if !u.mapYawSet && len(clusters) > 0 {
+		u.mapYaw = clusters[0].Place.Lon
+		for _, cl := range clusters {
+			if cl.Current {
+				u.mapYaw = cl.Place.Lon
+				break
+			}
+		}
+		u.mapYawSet = true
+	}
+	if !u.mapYawSet {
+		u.mapYaw = mapGlobeDefaultYaw
+	}
 	var selected *mapCluster
 	for i := range clusters {
 		if clusters[i].Place.Key == u.mapRegion {
@@ -100,19 +108,36 @@ func (u *UI) worldMap(c *ui.Context) {
 				ui.Row(c).FillWidth().Padding(14, 12).Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Column(c).Gap(0).Children(func() {
 						ui.Text(c, "全球节点").FontSize(13).Bold().TextColor(m.Text)
-						ui.Text(c, "节点位置按名称与地区编码解析，未识别的节点归入其他").FontSize(9).TextColor(m.Muted)
+						ui.Text(c, "拖动地球旋转 · 节点按城市聚合，颜色表示该地区最低延迟").FontSize(9).TextColor(m.Muted)
 					})
 					ui.Spacer(c).Grow(1)
 					darkPill(c, fmt.Sprintf("%d 个地区", len(clusters)), m.Accent)
 					darkPill(c, fmt.Sprintf("%d 个节点", located), m.Text)
 				})
-				ui.Column(c).Grow(1).FillWidth().Draw(func(p *ui.Painter, r ui.Rect) {
-					drawWorld(p, r, clusters, u.mapRegion, m)
+				globe := ui.Column(c).Grow(1).FillWidth().Cursor(ui.CursorGrab).Clip().Draw(func(p *ui.Painter, r ui.Rect) {
+					drawGlobe(p, r, clusters, u.mapRegion, m, u.mapYaw)
 				})
+				dx, _, held := globe.Dragged()
+				if held {
+					globe.Cursor(ui.CursorGrabbing)
+				}
+				if dx != 0 {
+					w := globe.Bounds().W
+					if w < 1 {
+						w = 640
+					}
+					u.mapYaw = wrapYaw(u.mapYaw - float64(dx)/float64(w)*220)
+					u.mapYawSet = true
+				}
+				if globe.DoubleClicked() {
+					u.mapYaw = mapFocusYaw(clusters, u.mapRegion)
+					u.mapYawSet = true
+				}
 				ui.Row(c).FillWidth().Padding(14, 10).Gap(12).AlignItems(ui.Center).Children(func() {
 					mapLegend(c, m)
 					ui.Spacer(c).Grow(1)
-					ui.Text(c, "再次点击地区切换最快节点").FontSize(8).TextColor(m.Faint)
+					ui.Text(c, yawLabel(u.mapYaw)).FontSize(8).TextColor(m.Faint)
+					ui.Text(c, "拖动旋转 · 双击复位").FontSize(8).TextColor(m.Faint)
 				})
 			})
 			mapCard.Grow(1)
@@ -176,6 +201,8 @@ func (u *UI) worldMap(c *ui.Context) {
 								row.Background(t.SurfaceHover)
 							}
 							if row.Clicked() {
+								u.mapYaw = cl.Place.Lon
+								u.mapYawSet = true
 								if u.mapRegion == cl.Place.Key && len(cl.Nodes) > 0 {
 									a.SelectNodeAnywhere(cl.bestNode().Name)
 								} else {
@@ -246,85 +273,19 @@ func mapLegend(c *ui.Context, m mapPalette) {
 	}
 }
 
-func drawWorld(p *ui.Painter, r ui.Rect, clusters []mapCluster, selectedKey string, m mapPalette) {
-	grid := m.Grid.Alpha(m.GridAlpha)
-	for lon := -150.0; lon < 180; lon += 30 {
-		x := mapX(r, lon)
-		p.Line(x, r.Y, x, r.Y+r.H, 1, grid)
-	}
-	for lat := -30.0; lat <= 60; lat += 30 {
-		y := mapY(r, lat)
-		p.Line(r.X, y, r.X+r.W, y, 1, grid)
-	}
-
-	// Land dots.
-	base := m.Land.Alpha(m.LandAlpha)
-	cellW := r.W / mapCols
-	cellH := r.H / mapRows
-	radius := cellW * 0.20
-	if cellH*0.20 < radius {
-		radius = cellH * 0.20
-	}
-	if radius < 1 {
-		radius = 1
-	}
-	for row := 0; row < mapRows && row < len(worldLand); row++ {
-		for col := 0; col < mapCols; col++ {
-			word := 0
-			if col >= 64 {
-				word = 1
-			}
-			if worldLand[row][word]&(1<<uint(col%64)) == 0 {
-				continue
-			}
-			x := r.X + (float32(col)+0.5)*cellW
-			y := r.Y + (float32(row)+0.5)*cellH
-			p.Fill(ui.Rect{X: x - radius, Y: y - radius, W: radius * 2, H: radius * 2}, base, radius)
-		}
-	}
-
-	// Markers, one per city.
+func mapFocusYaw(clusters []mapCluster, selected string) float64 {
 	for _, cl := range clusters {
-		x := mapX(r, cl.Place.Lon)
-		y := mapY(r, cl.Place.Lat)
-		col := delayForMap(cl.Best, m)
-		active := cl.Place.Key == selectedKey
-		if active {
-			p.Fill(ui.Rect{X: x - 16, Y: y - 16, W: 32, H: 32}, col.Alpha(0.07), 16)
-			p.Fill(ui.Rect{X: x - 10, Y: y - 10, W: 20, H: 20}, col.Alpha(0.12), 10)
-			p.Stroke(ui.Rect{X: x - 13, Y: y - 13, W: 26, H: 26}, m.Selection.Alpha(0.55), 13, 1)
+		if cl.Place.Key == selected {
+			return cl.Place.Lon
 		}
+	}
+	for _, cl := range clusters {
 		if cl.Current {
-			p.Fill(ui.Rect{X: x - 9, Y: y - 9, W: 18, H: 18}, col.Alpha(0.15), 9)
-			p.Stroke(ui.Rect{X: x - 8, Y: y - 8, W: 16, H: 16}, m.White.Alpha(0.85), 8, 1.2)
-		}
-		p.Fill(ui.Rect{X: x - 3.4, Y: y - 3.4, W: 6.8, H: 6.8}, col, 3.4)
-		if len(cl.Nodes) > 1 {
-			p.Text(x+6, y-6, fmt.Sprintf("%d", len(cl.Nodes)), 8, m.White.Alpha(0.55))
-		}
-		if active {
-			p.Text(x+8, y+12, cl.Place.City, 9, m.Selection)
+			return cl.Place.Lon
 		}
 	}
-}
-
-func delayForMap(ms int, m mapPalette) ui.Color {
-	switch {
-	case ms <= 0:
-		return m.Unknown
-	case ms < 150:
-		return m.Fast
-	case ms < 350:
-		return m.Warning
-	default:
-		return m.Slow
+	if len(clusters) > 0 {
+		return clusters[0].Place.Lon
 	}
-}
-
-func mapX(r ui.Rect, lon float64) float32 {
-	return r.X + float32((lon+180)/360)*r.W
-}
-
-func mapY(r ui.Rect, lat float64) float32 {
-	return r.Y + float32((mapLatTop-lat)/(mapLatTop-mapLatBot))*r.H
+	return mapGlobeDefaultYaw
 }

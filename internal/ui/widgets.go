@@ -201,7 +201,9 @@ func progressBar(c *ui.Context, fraction float64) {
 	})
 }
 
-// miniTraffic is the small live chart in the sidebar footer.
+// miniTraffic is the small live chart in the sidebar footer. Like the home
+// chart, it draws one polyline per direction: Painter.Line cannot draw a
+// slanted segment and turned this into a row of disconnected bars.
 func miniTraffic(c *ui.Context, history []app.TrafficPoint) {
 	t := c.Theme()
 	ui.Column(c).FillWidth().Height(30).Draw(func(p *ui.Painter, r ui.Rect) {
@@ -209,6 +211,11 @@ func miniTraffic(c *ui.Context, history []app.TrafficPoint) {
 		if len(history) < 2 {
 			p.Line(r.X+2, r.Y+r.H*0.55, r.X+r.W-2, r.Y+r.H*0.55, 1.2, t.TextMuted.Alpha(0.45))
 			return
+		}
+		n := len(history)
+		if n > 40 {
+			history = history[n-40:]
+			n = 40
 		}
 		var maxV int64 = 1
 		for _, pt := range history {
@@ -219,21 +226,33 @@ func miniTraffic(c *ui.Context, history []app.TrafficPoint) {
 				maxV = pt.Up
 			}
 		}
-		n := len(history)
-		if n > 40 {
-			history = history[n-40:]
-			n = 40
+		scale := float64(maxV) * 1.10
+		xAt := func(i int) float32 { return r.X + r.W*float32(i)/float32(n-1) }
+		yAt := func(v int64) float32 {
+			return r.Y + r.H - float32(float64(v)/scale)*r.H*0.92
 		}
-		step := r.W / float32(n-1)
-		for i := 1; i < n; i++ {
-			x0, x1 := r.X+step*float32(i-1), r.X+step*float32(i)
-			y0 := r.Y + r.H - float32(float64(history[i-1].Down)/float64(maxV))*r.H*0.9
-			y1 := r.Y + r.H - float32(float64(history[i].Down)/float64(maxV))*r.H*0.9
-			p.Line(x0, y0, x1, y1, 1.3, t.Accent)
-			u0 := r.Y + r.H - float32(float64(history[i-1].Up)/float64(maxV))*r.H*0.9
-			u1 := r.Y + r.H - float32(float64(history[i].Up)/float64(maxV))*r.H*0.9
-			p.Line(x0, u0, x1, u1, 1, t.Warning.Alpha(0.8))
+		down := make([][2]float32, n)
+		up := make([][2]float32, n)
+		for i, pt := range history {
+			down[i] = [2]float32{xAt(i), yAt(pt.Down)}
+			up[i] = [2]float32{xAt(i), yAt(pt.Up)}
 		}
+		area := &ui.Path{}
+		area.MoveTo(down[0][0], r.Y+r.H)
+		for _, pt := range down {
+			area.LineTo(pt[0], pt[1])
+		}
+		area.LineTo(down[n-1][0], r.Y+r.H)
+		area.Close()
+		p.FillPathGradient(area, ui.LinearGradient{
+			Angle: 90,
+			Stops: []ui.GradientStop{
+				{Color: t.Accent.Alpha(0.12), At: 0},
+				{Color: t.Accent.Alpha(0), At: 1},
+			},
+		})
+		p.StrokePolyline(up, 1, t.Warning.Alpha(0.8))
+		p.StrokePolyline(down, 1.3, t.Accent)
 	})
 }
 
@@ -252,15 +271,32 @@ func connectionAge(start string) string {
 	return formatDuration(time.Since(t))
 }
 
-// sparklineChart draws the last two minutes of throughput.
+// sparklineChart draws the last two minutes of throughput. It uses one
+// polyline per direction: Painter.Line only draws axis-aligned segments, so
+// drawing a chart segment-by-segment with it made the curve look broken.
 func sparklineChart(c *ui.Context, history []app.TrafficPoint) {
 	t := c.Theme()
-	ui.Column(c).FillWidth().Height(72).Draw(func(p *ui.Painter, r ui.Rect) {
-		// Baseline grid.
-		p.Line(r.X, r.Y+r.H-0.5, r.X+r.W, r.Y+r.H-0.5, 1, t.Border)
-		if len(history) < 2 {
+	ui.Column(c).FillWidth().Height(96).Draw(func(p *ui.Painter, r ui.Rect) {
+		plot := ui.Rect{X: r.X, Y: r.Y + 10, W: r.W, H: r.H - 24}
+		for i := 1; i <= 3; i++ {
+			y := plot.Y + plot.H*float32(i)/3
+			p.Line(plot.X, y, plot.X+plot.W, y, 1, t.Border.Alpha(0.55))
+		}
+		p.Line(plot.X, plot.Y+plot.H, plot.X+plot.W, plot.Y+plot.H, 1, t.Border)
+
+		p.Text(r.X, r.Y+r.H-11, "2 分钟前", 8, t.TextMuted)
+		nowW, _ := p.MeasureText(0, ui.Span{Text: "现在", Size: 8})
+		p.Text(r.X+r.W-nowW, r.Y+r.H-11, "现在", 8, t.TextMuted)
+
+		const slots = 120
+		if len(history) > slots {
+			history = history[len(history)-slots:]
+		}
+		n := len(history)
+		if n < 2 {
 			return
 		}
+
 		var maxV int64 = 1
 		for _, pt := range history {
 			if pt.Down > maxV {
@@ -270,24 +306,59 @@ func sparklineChart(c *ui.Context, history []app.TrafficPoint) {
 				maxV = pt.Up
 			}
 		}
-		step := r.W / float32(len(history)-1)
-		line := func(values []int64, col ui.Color) {
-			for i := 1; i < len(values); i++ {
-				x0 := r.X + step*float32(i-1)
-				x1 := r.X + step*float32(i)
-				y0 := r.Y + r.H - float32(float64(values[i-1])/float64(maxV))*r.H
-				y1 := r.Y + r.H - float32(float64(values[i])/float64(maxV))*r.H
-				p.Line(x0, y0, x1, y1, 1.6, col)
+		peak := formatSpeed(maxV)
+		peakW, _ := p.MeasureText(0, ui.Span{Text: peak, Size: 8})
+		p.Text(r.X+r.W-peakW, r.Y, peak, 8, t.TextMuted)
+
+		// Use the whole card for a short history: a right-anchored 120-slot
+		// window left the first half minute as an empty rectangle, which read
+		// as a broken chart. A full history still fills the same width, one
+		// sample per second.
+		scale := float64(maxV) * 1.18
+		if scale < 1 {
+			scale = 1
+		}
+		xAt := func(i int) float32 {
+			return plot.X + plot.W*float32(i)/float32(n-1)
+		}
+		yAt := func(v int64) float32 {
+			y := plot.Y + plot.H - float32(float64(v)/scale)*plot.H
+			if y < plot.Y {
+				return plot.Y
 			}
+			if y > plot.Y+plot.H {
+				return plot.Y + plot.H
+			}
+			return y
 		}
-		down := make([]int64, len(history))
-		up := make([]int64, len(history))
+
+		down := make([][2]float32, n)
+		up := make([][2]float32, n)
 		for i, pt := range history {
-			down[i] = pt.Down
-			up[i] = pt.Up
+			down[i] = [2]float32{xAt(i), yAt(pt.Down)}
+			up[i] = [2]float32{xAt(i), yAt(pt.Up)}
 		}
-		line(down, t.Accent)
-		line(up, t.TextMuted)
+
+		area := &ui.Path{}
+		area.MoveTo(down[0][0], plot.Y+plot.H)
+		for _, pt := range down {
+			area.LineTo(pt[0], pt[1])
+		}
+		area.LineTo(down[n-1][0], plot.Y+plot.H)
+		area.Close()
+		p.FillPathGradient(area, ui.LinearGradient{
+			Angle: 90,
+			Stops: []ui.GradientStop{
+				{Color: t.Accent.Alpha(0.14), At: 0},
+				{Color: t.Accent.Alpha(0), At: 1},
+			},
+		})
+
+		p.StrokePolyline(up, 1.5, t.Warning)
+		p.StrokePolyline(down, 5, t.Accent.Alpha(0.07))
+		p.StrokePolyline(down, 2.2, t.Accent)
+		p.Fill(ui.Rect{X: down[n-1][0] - 2.4, Y: down[n-1][1] - 2.4, W: 4.8, H: 4.8}, t.Accent, 2.4)
+		p.Fill(ui.Rect{X: up[n-1][0] - 1.9, Y: up[n-1][1] - 1.9, W: 3.8, H: 3.8}, t.Warning, 1.9)
 	})
 }
 

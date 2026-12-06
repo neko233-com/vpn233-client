@@ -7,8 +7,8 @@
 | L00 | 集成、冲突解决、最终门禁 | 任意（只合并） | `task check` + `openspec validate --all --strict` |
 | L01 | 首页卡片、空状态、快捷入口 | `internal/ui/dashboard.go` | 视图测试 / 空订阅截图 |
 | L02 | 策略组 rail 与 2 列节点卡 | `internal/ui/proxies.go` | 节点页截图 + 空状态入口 |
-| L03 | 地图视图、地区列表、出口卡 | `internal/ui/worldmap.go` | 地图页截图 |
-| L04 | 离线地图 bitmask 与城市数据 | `internal/ui/worldmap_data.go` | `go test ./internal/ui` |
+| L03 | 地球仪视图、拖动旋转、地区列表、出口卡 | `internal/ui/worldmap.go`、`internal/ui/worldglobe.go` | 地图页截图 + 拖动回归 |
+| L04 | 离线海岸线数据 | `internal/ui/worldmap_data.go` | `go test ./internal/ui` |
 | L05 | 连接表格、过滤、关闭全部、已关闭历史 | `internal/ui/connections.go` | 活跃连接 + 已关闭历史截图 |
 | L06 | 订阅卡、流量进度、到期 | `internal/ui/profiles.go` | 订阅页截图 |
 | L07 | 规则过滤与单行列表 | `internal/ui/rules.go` | 规则页截图 |

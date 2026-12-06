@@ -51,6 +51,8 @@ type UI struct {
 	connTab   int
 
 	mapRegion string
+	mapYaw    float64
+	mapYawSet bool
 	startPage string
 
 	addOpen  bool

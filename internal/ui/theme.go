@@ -14,6 +14,9 @@ type mapPalette struct {
 	Accent     ui.Color
 	Land       ui.Color
 	LandAlpha  float32
+	OceanNear  ui.Color
+	OceanFar   ui.Color
+	Rim        ui.Color
 	Grid       ui.Color
 	GridAlpha  float32
 	Selection  ui.Color
@@ -36,6 +39,9 @@ func mapColors(c *ui.Context) mapPalette {
 			Accent:     ui.Hex("#EDEDED"),
 			Land:       ui.Hex("#8F8F8F"),
 			LandAlpha:  0.30,
+			OceanNear:  ui.Hex("#111111"),
+			OceanFar:   ui.Hex("#040404"),
+			Rim:        ui.Hex("#3A3A3A"),
 			Grid:       ui.Hex("#FFFFFF"),
 			GridAlpha:  0.07,
 			Selection:  ui.Hex("#EDEDED"),
@@ -56,6 +62,9 @@ func mapColors(c *ui.Context) mapPalette {
 		Accent:     ui.Hex("#0A0A0A"),
 		Land:       ui.Hex("#525252"),
 		LandAlpha:  0.40,
+		OceanNear:  ui.Hex("#FFFFFF"),
+		OceanFar:   ui.Hex("#F1F1F1"),
+		Rim:        ui.Hex("#D4D4D4"),
 		Grid:       ui.Hex("#000000"),
 		GridAlpha:  0.08,
 		Selection:  ui.Hex("#0A0A0A"),

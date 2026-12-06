@@ -4,7 +4,7 @@
     {"id":"L00","name":"integration","owns":["*"],"mode":"merge-only","note":"只做合并、冲突解决和最终门禁；不直接实现页面。"},
     {"id":"L01","name":"dashboard","owns":["internal/ui/dashboard.go"],"mode":"write"},
     {"id":"L02","name":"proxies","owns":["internal/ui/proxies.go"],"mode":"write"},
-    {"id":"L03","name":"map-view","owns":["internal/ui/worldmap.go"],"mode":"write"},
+    {"id":"L03","name":"map-view","owns":["internal/ui/worldmap.go","internal/ui/worldglobe.go"],"mode":"write"},
     {"id":"L04","name":"map-data","owns":["internal/ui/worldmap_data.go"],"mode":"write"},
     {"id":"L05","name":"connections","owns":["internal/ui/connections.go"],"mode":"write"},
     {"id":"L06","name":"profiles","owns":["internal/ui/profiles.go"],"mode":"write"},

@@ -17,7 +17,7 @@
 
 - **订阅**：远程订阅、本地 YAML、自动更新、手动更新、流量与到期字段读取；每个远程订阅可单独开关自动更新，并选择 6 小时到 7 天的间隔。
 - **代理**：策略组列表、当前节点、节点测速、节点搜索、切换即时生效。
-- **地图**：按节点名称离线定位城市，世界地图预览节点分布，点两次切换该地区最快节点。
+- **地图**：正射投影地球仪，按住左右拖动旋转，双击复位；按节点名称离线定位城市，点两次切换该地区最快节点。
 - **测试**：经当前出口并发测试 Google、ChatGPT、Claude、Gemini、YouTube、GitHub 等服务，读取轻量 `robots.txt` / `generate_204` 端点，显示 HTTP 状态、延迟与真实错误分类；4xx 显示「有响应」，5xx/超时/DNS/TLS/拒连分别标注。
 - **进程**：显示 VPN233 与 mihomo 的 PID、内存、运行时长；支持结束内核、重启内核、隐藏到托盘与退出应用。
 - **连接**：实时连接表、每连接上下行速度、过滤、单条关闭与全部关闭；关闭后保留最近 300 条历史、关闭时间与最终流量，可切到「已关闭」查看或清空。
@@ -34,13 +34,13 @@
 
 | 平台 | 文件 |
 | --- | --- |
-| Windows x64 | `vpn233-setup-0.5.0-amd64.exe`（NSIS 安装包）/ `VPN233.exe`（免安装） |
-| macOS Universal | `vpn233-0.5.0.dmg`（实验性） |
-| Linux amd64 | `vpn233_0.5.0_amd64.deb` / `vpn233-0.5.0-1.x86_64.rpm` / `vpn233-0.5.0-linux-amd64.tar.gz`（实验性） |
+| Windows x64 | `vpn233-setup-0.6.0-amd64.exe`（NSIS 安装包）/ `VPN233.exe`（免安装） |
+| macOS Universal | `vpn233-0.6.0.dmg`（实验性） |
+| Linux amd64 | `vpn233_0.6.0_amd64.deb` / `vpn233-0.6.0-1.x86_64.rpm` / `vpn233-0.6.0-linux-amd64.tar.gz`（实验性） |
 
 每个安装包的 SHA-256 在 Release 的 `checksums.txt`。
 
-> v0.5.0 没有代码签名。Windows SmartScreen 可能提示“未知发布者”，选择“更多信息 → 仍要运行”。
+> v0.6.0 没有代码签名。Windows SmartScreen 可能提示“未知发布者”，选择“更多信息 → 仍要运行”。
 > 安装后没有演示订阅或假流量；首次启动从空订阅开始，这点和 Clash Verge 一致。
 
 ## 快速开始
@@ -110,8 +110,8 @@ openspec/                  spec-driven 变更与能力规范
 
 ```powershell
 task check
-go tool mygo build -version v0.5.0
-git tag v0.5.0
+go tool mygo build -version v0.6.0
+git tag v0.6.0
 git push origin main --tags
 ```
 
@@ -123,7 +123,7 @@ git push origin main --tags
 - macOS / Linux 已做交叉编译检查，但还没有在真机上完整回归。
 - TUN 不会自动提权；普通权限下开关会保持关闭并提示。
 - 系统代理关闭时不会恢复用户原先的手动代理设置，只清空 VPN233 写入的值。
-- 地图位置按节点名称离线推断，名称不含城市或国家时会显示“未定位”，不会请求 GeoIP 服务。
+- 地图位置按节点名称离线推断，名称不含城市或国家时会显示“未定位”，不会请求 GeoIP 服务；地球仪只展示正射投影可见半球，拖动可转到另一侧。
 
 ## 致谢
 
