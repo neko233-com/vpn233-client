@@ -81,6 +81,7 @@ func (u *UI) mapClusters() ([]mapCluster, int, int) {
 func (u *UI) worldMap(c *ui.Context) {
 	t := c.Theme()
 	a := u.A
+	m := mapColors()
 	clusters, located, unknown := u.mapClusters()
 	if u.mapRegion == "" && len(clusters) > 0 {
 		u.mapRegion = clusters[0].Place.Key
@@ -95,23 +96,23 @@ func (u *UI) worldMap(c *ui.Context) {
 
 	ui.Row(c).Fill().Gap(14).Children(func() {
 		ui.Column(c).Grow(1).FillHeight().Gap(10).Children(func() {
-			mapCard := ui.Column(c).Grow(1).FillWidth().Background(ui.Hex("#0A0D12")).Border(1, ui.Hex("#1C2430")).Radius(10).Clip().Children(func() {
+			mapCard := ui.Column(c).Grow(1).FillWidth().Background(m.Background).Border(1, m.Border).Radius(10).Clip().Children(func() {
 				ui.Row(c).FillWidth().Padding(14, 12).Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Column(c).Gap(0).Children(func() {
-						ui.Text(c, "全球节点").FontSize(13).Bold().TextColor(ui.Hex("#F2F5FA"))
-						ui.Text(c, "位置按节点名称推断，仅用于预览").FontSize(9).TextColor(ui.Hex("#8792A5"))
+						ui.Text(c, "全球节点").FontSize(13).Bold().TextColor(m.Text)
+						ui.Text(c, "位置按节点名称推断，仅用于预览").FontSize(9).TextColor(m.Muted)
 					})
 					ui.Spacer(c).Grow(1)
-					darkPill(c, fmt.Sprintf("%d 个地区", len(clusters)), ui.Hex("#6EA3FF"))
-					darkPill(c, fmt.Sprintf("%d 个节点", located), ui.Hex("#F2F5FA"))
+					darkPill(c, fmt.Sprintf("%d 个地区", len(clusters)), m.Accent)
+					darkPill(c, fmt.Sprintf("%d 个节点", located), m.Text)
 				})
 				ui.Column(c).Grow(1).FillWidth().Draw(func(p *ui.Painter, r ui.Rect) {
-					drawWorld(p, r, clusters, u.mapRegion)
+					drawWorld(p, r, clusters, u.mapRegion, m)
 				})
 				ui.Row(c).FillWidth().Padding(14, 10).Gap(12).AlignItems(ui.Center).Children(func() {
-					mapLegend(c)
+					mapLegend(c, m)
 					ui.Spacer(c).Grow(1)
-					ui.Text(c, "再次点击地区切换最快节点").FontSize(8).TextColor(ui.Hex("#6F7B8D"))
+					ui.Text(c, "再次点击地区切换最快节点").FontSize(8).TextColor(m.Faint)
 				})
 			})
 			mapCard.Grow(1)
@@ -139,6 +140,9 @@ func (u *UI) worldMap(c *ui.Context) {
 						ui.Icon(c, iconGlobe).FontSize(28).TextColor(t.TextMuted)
 						ui.Text(c, "还没有可定位的节点").FontSize(11).Bold()
 						ui.Text(c, "连接后，名称里带城市或国家的节点会出现在这里").FontSize(9).TextColor(t.TextMuted)
+						if ui.PrimaryButton(c, "去添加订阅").Clicked() {
+							u.Page = PageProfiles
+						}
 					})
 					return
 				}
@@ -224,26 +228,26 @@ func darkPill(c *ui.Context, label string, color ui.Color) {
 	ui.Text(c, label).FontSize(9).TextColor(color).Background(color.Alpha(0.12)).Padding(3, 8).Radius(20).SingleLine()
 }
 
-func mapLegend(c *ui.Context) {
+func mapLegend(c *ui.Context, m mapPalette) {
 	items := []struct {
 		label string
 		color ui.Color
 	}{
-		{"<150ms", ui.Hex("#57D98A")},
-		{"<350ms", ui.Hex("#F5B94A")},
-		{">350ms", ui.Hex("#FF6B6B")},
-		{"未测速", ui.Hex("#7C899C")},
+		{"<150ms", m.Fast},
+		{"<350ms", m.Warning},
+		{">350ms", m.Slow},
+		{"未测速", m.Unknown},
 	}
 	for _, it := range items {
 		ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
 			dot(c, it.color, 5)
-			ui.Text(c, it.label).FontSize(8).TextColor(ui.Hex("#9AA6B8"))
+			ui.Text(c, it.label).FontSize(8).TextColor(m.LegendText)
 		})
 	}
 }
 
-func drawWorld(p *ui.Painter, r ui.Rect, clusters []mapCluster, selectedKey string) {
-	grid := ui.Hex("#FFFFFF").Alpha(0.05)
+func drawWorld(p *ui.Painter, r ui.Rect, clusters []mapCluster, selectedKey string, m mapPalette) {
+	grid := m.Grid.Alpha(0.05)
 	for lon := -150.0; lon < 180; lon += 30 {
 		x := mapX(r, lon)
 		p.Line(x, r.Y, x, r.Y+r.H, 1, grid)
@@ -254,7 +258,7 @@ func drawWorld(p *ui.Painter, r ui.Rect, clusters []mapCluster, selectedKey stri
 	}
 
 	// Land dots.
-	base := ui.Hex("#B9C6DA").Alpha(0.24)
+	base := m.Land.Alpha(0.24)
 	cellW := r.W / mapCols
 	cellH := r.H / mapRows
 	radius := cellW * 0.20
@@ -283,37 +287,37 @@ func drawWorld(p *ui.Painter, r ui.Rect, clusters []mapCluster, selectedKey stri
 	for _, cl := range clusters {
 		x := mapX(r, cl.Place.Lon)
 		y := mapY(r, cl.Place.Lat)
-		col := delayForMap(cl.Best)
+		col := delayForMap(cl.Best, m)
 		active := cl.Place.Key == selectedKey
 		if active {
 			p.Fill(ui.Rect{X: x - 16, Y: y - 16, W: 32, H: 32}, col.Alpha(0.07), 16)
 			p.Fill(ui.Rect{X: x - 10, Y: y - 10, W: 20, H: 20}, col.Alpha(0.12), 10)
-			p.Stroke(ui.Rect{X: x - 13, Y: y - 13, W: 26, H: 26}, ui.Hex("#F2F4EC").Alpha(0.55), 13, 1)
+			p.Stroke(ui.Rect{X: x - 13, Y: y - 13, W: 26, H: 26}, m.Selection.Alpha(0.55), 13, 1)
 		}
 		if cl.Current {
 			p.Fill(ui.Rect{X: x - 9, Y: y - 9, W: 18, H: 18}, col.Alpha(0.15), 9)
-			p.Stroke(ui.Rect{X: x - 8, Y: y - 8, W: 16, H: 16}, ui.Hex("#FFFFFF").Alpha(0.85), 8, 1.2)
+			p.Stroke(ui.Rect{X: x - 8, Y: y - 8, W: 16, H: 16}, m.White.Alpha(0.85), 8, 1.2)
 		}
 		p.Fill(ui.Rect{X: x - 3.4, Y: y - 3.4, W: 6.8, H: 6.8}, col, 3.4)
 		if len(cl.Nodes) > 1 {
-			p.Text(x+6, y-6, fmt.Sprintf("%d", len(cl.Nodes)), 8, ui.Hex("#FFFFFF").Alpha(0.55))
+			p.Text(x+6, y-6, fmt.Sprintf("%d", len(cl.Nodes)), 8, m.White.Alpha(0.55))
 		}
 		if active {
-			p.Text(x+8, y+12, cl.Place.City, 9, ui.Hex("#F2F4EC"))
+			p.Text(x+8, y+12, cl.Place.City, 9, m.Selection)
 		}
 	}
 }
 
-func delayForMap(ms int) ui.Color {
+func delayForMap(ms int, m mapPalette) ui.Color {
 	switch {
 	case ms <= 0:
-		return ui.Hex("#7C899C")
+		return m.Unknown
 	case ms < 150:
-		return ui.Hex("#57D98A")
+		return m.Fast
 	case ms < 350:
-		return ui.Hex("#F5B94A")
+		return m.Warning
 	default:
-		return ui.Hex("#FF6B6B")
+		return m.Slow
 	}
 }
 

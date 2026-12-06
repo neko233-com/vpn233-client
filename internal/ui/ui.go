@@ -19,6 +19,7 @@ const (
 	PageProfiles    = "profiles"
 	PageRules       = "rules"
 	PageLogs        = "logs"
+	PageTests       = "tests"
 	PageSettings    = "settings"
 )
 
@@ -60,12 +61,23 @@ type UI struct {
 	tested     map[string]bool
 	rulesAsked bool
 
+	testStates  map[string]*serviceState
+	testingAll  bool
+	testStarted bool
+
 	win *mygo.Window
 }
 
 // New makes the view for a.
 func New(a *app.App) *UI {
-	return &UI{A: a, Page: PageHome, nodeIndex: -1, tested: map[string]bool{}, startPage: startPageLabel(a.Settings.StartPage)}
+	return &UI{
+		A:          a,
+		Page:       PageHome,
+		nodeIndex:  -1,
+		tested:     map[string]bool{},
+		testStates: newServiceStates(),
+		startPage:  startPageLabel(a.Settings.StartPage),
+	}
 }
 
 // Attach remembers the window for dialogs.
@@ -74,7 +86,7 @@ func (u *UI) Attach(w *mygo.Window) { u.win = w }
 // StartPage returns the configured landing page when it is valid.
 func StartPage(page string) string {
 	switch page {
-	case PageHome, PageProxies, PageMap, PageConnections, PageProfiles, PageRules, PageLogs, PageSettings:
+	case PageHome, PageProxies, PageMap, PageConnections, PageProfiles, PageRules, PageLogs, PageTests, PageSettings:
 		return page
 	}
 	return PageHome
@@ -94,6 +106,8 @@ func startPageLabel(page string) string {
 		return "规则"
 	case PageLogs:
 		return "日志"
+	case PageTests:
+		return "测试"
 	case PageSettings:
 		return "设置"
 	default:
@@ -115,6 +129,8 @@ func startPageValue(label string) string {
 		return PageRules
 	case "日志":
 		return PageLogs
+	case "测试":
+		return PageTests
 	case "设置":
 		return PageSettings
 	default:
@@ -163,6 +179,8 @@ func (u *UI) View(c *ui.Context) {
 							u.dashboard(c)
 						case PageProfiles:
 							u.profiles(c)
+						case PageTests:
+							u.serviceTests(c)
 						case PageSettings:
 							u.settings(c)
 						}
@@ -203,6 +221,7 @@ func (u *UI) sidebar(c *ui.Context) {
 			u.navItem(c, PageProfiles, iconLayers, "订阅", "")
 			u.navItem(c, PageRules, iconRules, "规则", "")
 			u.navItem(c, PageLogs, iconLogs, "日志", "")
+			u.navItem(c, PageTests, iconTest, "测试", "")
 			u.navItem(c, PageSettings, iconGear, "设置", "")
 		}).Grow(1)
 
@@ -324,6 +343,8 @@ func (u *UI) pageTitle() (string, string) {
 		return "规则", "每一个请求走哪条路"
 	case PageLogs:
 		return "日志", "内核在说什么"
+	case PageTests:
+		return "测试", "当前出口能访问哪些常用服务"
 	case PageSettings:
 		return "设置", "端口、接管方式与内核"
 	default:

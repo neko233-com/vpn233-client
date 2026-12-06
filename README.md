@@ -18,6 +18,7 @@
 - **订阅**：远程订阅、本地 YAML、自动更新、手动更新、流量与到期字段读取。
 - **代理**：策略组列表、当前节点、节点测速、节点搜索、切换即时生效。
 - **地图**：按节点名称离线定位城市，世界地图预览节点分布，点两次切换该地区最快节点。
+- **测试**：经当前出口并发测试 Google、ChatGPT、Claude、Gemini、YouTube、GitHub 等服务，显示 HTTP 状态与延迟；403 只要有响应就算可访问。
 - **连接**：实时连接表、每连接上下行速度、过滤、单条关闭与全部关闭。
 - **规则**：按类型 / 域名 / 策略搜索，直接看每条请求走哪条路。
 - **日志**：订阅 mihomo 的 `/logs` WebSocket，级别过滤、关键词筛选、自动滚到底。
@@ -32,11 +33,14 @@
 
 | 平台 | 文件 |
 | --- | --- |
-| Windows x64 | `vpn233-setup-0.2.0-amd64.exe`（NSIS 安装包）/ `VPN233.exe`（免安装） |
-| macOS | CI 构建产物（Apple Silicon / Intel） |
-| Linux | CI 构建产物（amd64 / arm64、deb / rpm） |
+| Windows x64 | `vpn233-setup-0.3.0-amd64.exe`（NSIS 安装包）/ `VPN233.exe`（免安装） |
+| macOS Universal | `vpn233-0.3.0.dmg`（实验性） |
+| Linux amd64 | `vpn233_0.3.0_amd64.deb` / `vpn233-0.3.0-1.x86_64.rpm` / `vpn233-0.3.0-linux-amd64.tar.gz`（实验性） |
 
-> v0.2.0 没有代码签名。Windows SmartScreen 可能提示“未知发布者”，选择“更多信息 → 仍要运行”。
+每个安装包的 SHA-256 在 Release 的 `checksums.txt`。
+
+> v0.3.0 没有代码签名。Windows SmartScreen 可能提示“未知发布者”，选择“更多信息 → 仍要运行”。
+> 安装后没有演示订阅或假流量；首次启动从空订阅开始，这点和 Clash Verge 一致。
 
 ## 快速开始
 
@@ -64,22 +68,31 @@ go tool mygo build        # 本机出包，产物在 build/<os>-<arch>/
 也可以用 [go-task](https://taskfile.dev)：
 
 ```powershell
-task check                # test + vet
+task check                # test + vet + OpenSpec
 task build                # 本机打包
 task package              # 三平台打包
 ```
+
+## 设计规范与 OpenSpec
+
+- 界面契约在 [DESIGN.md](DESIGN.md)：颜色 token、8pt 间距、组件状态、9 个页面骨架、空状态与反模式。新增页面先读它，再改 `internal/ui/theme.go` 和页面。
+- OpenSpec 入口在 `openspec/`：`openspec list`、`openspec show v03-parallel-delivery`、`openspec validate --all --strict --concurrency 32`。
+- 32 并发开发规则在 `.agents/parallel/lanes.md`；一条 lane 只写自己的文件，`L00` 只做合并与最终门禁。
+- 只借鉴 OpenDesign 的 `DESIGN.md` 方法，不引入 Electron/HTML 运行时；评估见 `docs/design/open-design-evaluation.md`。
 
 ## 结构
 
 ```
 main.go                    窗口、托盘、单实例、关闭行为
-internal/app/              全局状态与业务（不 import ui）
+internal/app/              全局状态与业务（不 import ui），probe.go 做服务连通性测试
 internal/core/             mihomo 下载、启动、REST/WS API、配置改写
 internal/profile/          订阅与本地配置存储
 internal/settings/         settings.json
 internal/sysproxy/         三平台系统代理
-internal/ui/               页面与控件（theme / widgets / dashboard / ...）
-docs/                      GitHub Pages 下载站
+internal/ui/               页面与控件（theme / widgets / dashboard / testing / ...）
+docs/                      下载站源文件（Cloudflare Worker vpn233）
+openspec/                  spec-driven 变更与能力规范
+.agents/parallel/          32-lane 文件所有权与合并规则
 ```
 
 几条硬规则：
@@ -95,8 +108,8 @@ docs/                      GitHub Pages 下载站
 
 ```powershell
 task check
-go tool mygo build -version v0.2.0
-git tag v0.2.0
+go tool mygo build -version v0.3.0
+git tag v0.3.0
 git push origin main --tags
 ```
 

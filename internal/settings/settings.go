@@ -96,7 +96,7 @@ func (s *Settings) normalize() {
 		s.Language = "zh"
 	}
 	switch s.StartPage {
-	case "home", "proxies", "map", "connections", "profiles", "rules", "logs", "settings":
+	case "home", "proxies", "map", "connections", "profiles", "rules", "logs", "tests", "settings":
 	default:
 		s.StartPage = d.StartPage
 	}

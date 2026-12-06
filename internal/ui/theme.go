@@ -2,6 +2,46 @@ package ui
 
 import "github.com/egoist/mygo/ui"
 
+// mapPalette keeps the world map dark in both themes. The map is a data
+// surface, not a page surface, so it owns a separate semantic palette.
+type mapPalette struct {
+	Background ui.Color
+	Border     ui.Color
+	Text       ui.Color
+	Muted      ui.Color
+	LegendText ui.Color
+	Faint      ui.Color
+	Accent     ui.Color
+	Land       ui.Color
+	Grid       ui.Color
+	Selection  ui.Color
+	White      ui.Color
+	Unknown    ui.Color
+	Fast       ui.Color
+	Warning    ui.Color
+	Slow       ui.Color
+}
+
+func mapColors() mapPalette {
+	return mapPalette{
+		Background: ui.Hex("#0A0D12"),
+		Border:     ui.Hex("#1C2430"),
+		Text:       ui.Hex("#F2F5FA"),
+		Muted:      ui.Hex("#8792A5"),
+		LegendText: ui.Hex("#9AA6B8"),
+		Faint:      ui.Hex("#6F7B8D"),
+		Accent:     ui.Hex("#6EA3FF"),
+		Land:       ui.Hex("#B9C6DA"),
+		Grid:       ui.Hex("#FFFFFF"),
+		Selection:  ui.Hex("#F2F4EC"),
+		White:      ui.Hex("#FFFFFF"),
+		Unknown:    ui.Hex("#7C899C"),
+		Fast:       ui.Hex("#57D98A"),
+		Warning:    ui.Hex("#F5B94A"),
+		Slow:       ui.Hex("#FF6B6B"),
+	}
+}
+
 // theme returns the app's look: near-black surfaces with a bright blue
 // accent in the dark, cool grey paper and Clash Verge blue in the light.
 // Only theme tokens are overridden, so every widget follows.

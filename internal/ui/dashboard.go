@@ -106,10 +106,10 @@ func (u *UI) dashboardContent(c *ui.Context) {
 			ui.Spacer(c).Grow(1)
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				dot(c, t.Accent, 6)
-				ui.Text(c, "下载").FontSize(9).TextColor(t.TextMuted)
+				ui.Text(c, "下载").FontSize(9).TextColor(t.TextMuted).Width(24).SingleLine()
 				ui.Spacer(c).Width(6)
 				dot(c, t.Warning, 6)
-				ui.Text(c, "上传").FontSize(9).TextColor(t.TextMuted)
+				ui.Text(c, "上传").FontSize(9).TextColor(t.TextMuted).Width(24).SingleLine()
 			})
 		})
 		if len(a.History) < 2 {

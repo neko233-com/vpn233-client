@@ -4,6 +4,7 @@ VPN233 是一个 Go + MyGo（native UI）的 mihomo 桌面客户端。动手前�
 
 - `.agents/skills/mygo-maintenance/SKILL.md` —— 元素生命周期、Handle、Tester、vet。
 - `.agents/skills/mygo-native-modules/SKILL.md` —— 只有要写原生模块时才需要。
+- `DESIGN.md` —— 颜色 token、间距、组件、9 个页面骨架；新增页面先读。
 
 ## 命令
 
@@ -11,7 +12,8 @@ VPN233 是一个 Go + MyGo（native UI）的 mihomo 桌面客户端。动手前�
 go tool mygo dev        # 热重载
 go test ./...           # 必须全绿
 go tool mygo vet .      # 必须无输出
-task check              # 提交前门禁（test + vet）
+task check              # 提交前门禁（test + vet + OpenSpec）
+openspec validate --all --strict --concurrency 32
 go tool mygo build      # 本机出包
 ```
 
@@ -25,7 +27,16 @@ go tool mygo build      # 本机出包
 - `internal/app` 不能 import `internal/ui`；业务与视图保持单向依赖。
 - 列表项加 key；页面切换时给父容器换 key，避免子键串页。
 - 视图里不要做阻塞 IO；下载、请求、重启内核都开 goroutine，结果回主线程。
-- 颜色只用 `internal/ui/theme.go` 的 token，不硬编码。
+- 颜色只用 `internal/ui/theme.go` 的 token，不硬编码；地图色在 `mapColors()`。
+
+## OpenSpec 与 32 并发
+
+- 行为变更先写 `openspec/changes/<change>/`：proposal → specs → design → tasks；完成后 `openspec archive`。
+- 校验：`openspec validate --all --strict --concurrency 32`；批量并发上限 32。
+- 并行 lane 见 `.agents/parallel/lanes.md` 与 `lanes.json`；一条 lane 只写自己的文件，`L00` 只做合并与最终门禁。
+- 新建 lane：`.\scripts\new-lane.ps1 -Lane L03 -Slug map-view`；检查：`.\scripts\parallel-check.ps1 -Lane L03`。
+- 共享文件（`ui.go`、`theme.go`、`widgets.go`、`main.go`、`mygo.json`、workflow）只由 owner lane 修改。
+- 服务测试页在 `internal/ui/testing.go` + `internal/app/probe.go`；只允许固定 HTTPS URL，结果不落盘。
 
 ## 内核
 
@@ -41,14 +52,14 @@ go tool mygo build      # 本机出包
 - macOS: `~/Library/Application Support/VPN233`
 - Linux: `~/.local/share/VPN233`
 
-其中 `settings.json`、`profiles/profiles.json`、`profiles/<id>.yaml`、`profiles/runtime.yaml`、`core/`、`logs/`。不要把这些提交进仓库。
+其中 `settings.json`、`profiles/profiles.json`、`profiles/<id>.yaml`、`profiles/runtime.yaml`、`core/`、`logs/`。不要把这些提交进仓库。安装包不含任何订阅或演示设置；首次启动只创建默认 `settings.json` 与空 `profiles/`。
 
 ## 提交与发布
 
 - 提交前：`gofmt -w .`、`go test ./...`、`go tool mygo vet .`。
 - 版本在 `mygo.json`；tag 用 `vX.Y.Z`。
 - 发布：`go tool mygo build -version vX.Y.Z`，产物在 `build/windows-amd64/`；然后 `gh release create` / `gh release upload`。
-- 官网在 `docs/`（GitHub Pages + Cloudflare Pages）。改 UI 文案或功能时同步更新 `docs/index.html` 与 README。
+- 官网在 `docs/`（Cloudflare Worker `vpn233` + GitHub Pages），发布用 `cf deploy docs`，域名 `vpn.neko233.com`。改 UI 文案或功能时同步更新 `docs/index.html` 与 README。
 
 ## 不要做
 

@@ -1,7 +1,7 @@
 version: '3'
 
 vars:
-  VERSION: v0.1.0
+  VERSION: v0.3.0
 
 tasks:
   dev:
@@ -19,6 +19,11 @@ tasks:
     cmds:
       - go tool mygo vet .
 
+  spec:
+    desc: OpenSpec 全量严格校验（32 并发）
+    cmds:
+      - openspec validate --all --strict --concurrency 32
+
   fmt:
     desc: 格式化
     cmds:
@@ -29,6 +34,7 @@ tasks:
     cmds:
       - task: test
       - task: vet
+      - task: spec
 
   build:
     desc: 本机打包

@@ -127,7 +127,7 @@ func (u *UI) settingsContent(c *ui.Context) {
 						ui.Text(c, "启动页").FontSize(11).Bold()
 						ui.Text(c, "下次打开 VPN233 停在哪个页面").FontSize(9).TextColor(t.TextMuted)
 					})
-					ui.Select(c, &u.startPage, []string{"首页", "节点", "地图", "连接", "订阅", "规则", "日志", "设置"}).Width(124).OnChange(func() {
+					ui.Select(c, &u.startPage, []string{"首页", "节点", "地图", "连接", "订阅", "规则", "日志", "测试", "设置"}).Width(124).OnChange(func() {
 						a.Settings.StartPage = startPageValue(u.startPage)
 						a.Save()
 					})

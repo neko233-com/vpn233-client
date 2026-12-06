@@ -66,9 +66,8 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           path: dist
-          merge-multiple: true
 
-      - name: Upload to the GitHub release
+      - name: Upload installers to the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -78,7 +77,22 @@ jobs:
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
               --title "VPN233 $tag" --generate-notes
           fi
-          find dist -type f -print0 | while IFS= read -r -d '' file; do
-            echo "uploading $file"
-            gh release upload "$tag" "$file" --clobber --repo "$GITHUB_REPOSITORY"
-          done
+
+          # The mac .app bundle and Linux package tree contain many internal
+          # files. Only publish files a user can install or run.
+          shopt -s nullglob
+          files=(
+            dist/windows-amd64/*.exe
+            dist/darwin-universal/*.dmg
+            dist/linux-amd64/*.deb
+            dist/linux-amd64/*.rpm
+            dist/linux-amd64/*.tar.gz
+          )
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "no installers matched" >&2
+            exit 1
+          fi
+          printf '%s\n' "${files[@]}"
+          (cd dist && sha256sum "${files[@]#dist/}" > checksums.txt)
+          gh release upload "$tag" "${files[@]}" dist/checksums.txt \
+            --clobber --repo "$GITHUB_REPOSITORY"

@@ -34,6 +34,14 @@ func TestWindowRendersAndNavigates(t *testing.T) {
 	if !tt.HasText("把订阅链接粘进来") {
 		t.Fatalf("empty profile hint missing: %q", tt.Texts())
 	}
+	if err := tt.Click("测试"); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Google", "ChatGPT", "Claude", "Gemini"} {
+		if !tt.HasText(name) {
+			t.Fatalf("test page missing %s: %q", name, tt.Texts())
+		}
+	}
 	if err := tt.Click("设置"); err != nil {
 		t.Fatal(err)
 	}

@@ -26,6 +26,9 @@ func (u *UI) proxies(c *ui.Context) {
 			if a.LastError == "" {
 				ui.Text(c, "连接后，订阅里的节点和策略组会出现在这里").FontSize(11).TextColor(t.TextMuted)
 			}
+			if ui.PrimaryButton(c, "去添加订阅").Clicked() {
+				u.Page = PageProfiles
+			}
 		})
 		return
 	}
