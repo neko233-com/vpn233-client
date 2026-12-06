@@ -78,15 +78,16 @@ jobs:
               --title "VPN233 $tag" --generate-notes
           fi
 
-          # The mac .app bundle and Linux package tree contain many internal
-          # files. Only publish files a user can install or run.
+          # actions/download-artifact puts each artifact in its own
+          # directory, and the uploaded build/* keeps the platform dir.
+          # So the real layout is dist/<artifact>/<platform>/*.
           shopt -s nullglob
           files=(
-            dist/windows-amd64/*.exe
-            dist/darwin-universal/*.dmg
-            dist/linux-amd64/*.deb
-            dist/linux-amd64/*.rpm
-            dist/linux-amd64/*.tar.gz
+            dist/*/windows-amd64/*.exe
+            dist/*/darwin-universal/*.dmg
+            dist/*/linux-amd64/*.deb
+            dist/*/linux-amd64/*.rpm
+            dist/*/linux-amd64/*.tar.gz
           )
           if [ ${#files[@]} -eq 0 ]; then
             echo "no installers matched" >&2
