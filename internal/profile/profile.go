@@ -1,0 +1,264 @@
+// Package profile stores proxy profiles: remote Clash/Mihomo YAML
+// subscriptions and local configuration files.
+package profile
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Profile is one subscription or local config the user imported.
+type Profile struct {
+	ID            string    `json:"id"`
+	Name          string    `json:"name"`
+	URL           string    `json:"url,omitempty"`
+	Path          string    `json:"path"`
+	Kind          string    `json:"kind"` // "remote" or "local"
+	Updated       time.Time `json:"updated"`
+	AutoUpdate    bool      `json:"autoUpdate"`
+	IntervalHours int       `json:"intervalHours"`
+	Traffic       string    `json:"traffic,omitempty"`
+	Expire        int64     `json:"expire,omitempty"`
+}
+
+// Store is the directory of profiles and their metadata.
+type Store struct {
+	dir   string
+	mu    sync.Mutex
+	items []Profile
+}
+
+// Open loads the profiles in dir (creating it when missing).
+func Open(dir string) (*Store, error) {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	s := &Store{dir: dir}
+	data, err := os.ReadFile(filepath.Join(dir, "profiles.json"))
+	if err == nil {
+		_ = json.Unmarshal(data, &s.items)
+	}
+	for i := range s.items {
+		if s.items[i].Path == "" {
+			s.items[i].Path = filepath.Join(dir, s.items[i].ID+".yaml")
+		}
+	}
+	return s, nil
+}
+
+// Dir is where the profiles live.
+func (s *Store) Dir() string { return s.dir }
+
+// List returns a copy of the profiles.
+func (s *Store) List() []Profile {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]Profile, len(s.items))
+	copy(out, s.items)
+	return out
+}
+
+// Get finds a profile by ID.
+func (s *Store) Get(id string) (Profile, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, p := range s.items {
+		if p.ID == id {
+			return p, true
+		}
+	}
+	return Profile{}, false
+}
+
+// AddRemote downloads a subscription and stores it under name.
+func (s *Store) AddRemote(name, url string) (Profile, error) {
+	body, err := fetch(url)
+	if err != nil {
+		return Profile{}, err
+	}
+	if err := validateYAML(body); err != nil {
+		return Profile{}, err
+	}
+	if strings.TrimSpace(name) == "" {
+		name = hostName(url)
+	}
+	id := newID()
+	p := Profile{
+		ID: id, Name: name, URL: url, Kind: "remote",
+		Path: filepath.Join(s.dir, id+".yaml"), Updated: time.Now(),
+		AutoUpdate: true, IntervalHours: 24,
+	}
+	if err := os.WriteFile(p.Path, body, 0o644); err != nil {
+		return Profile{}, err
+	}
+	s.mu.Lock()
+	s.items = append(s.items, p)
+	err = s.saveLocked()
+	s.mu.Unlock()
+	return p, err
+}
+
+// AddLocal copies a local YAML file into the store.
+func (s *Store) AddLocal(name, path string) (Profile, error) {
+	body, err := os.ReadFile(path)
+	if err != nil {
+		return Profile{}, err
+	}
+	if err := validateYAML(body); err != nil {
+		return Profile{}, err
+	}
+	if strings.TrimSpace(name) == "" {
+		name = strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	}
+	id := newID()
+	p := Profile{
+		ID: id, Name: name, Kind: "local",
+		Path: filepath.Join(s.dir, id+".yaml"), Updated: time.Now(),
+	}
+	if err := os.WriteFile(p.Path, body, 0o644); err != nil {
+		return Profile{}, err
+	}
+	s.mu.Lock()
+	s.items = append(s.items, p)
+	err = s.saveLocked()
+	s.mu.Unlock()
+	return p, err
+}
+
+// Update re-downloads a remote profile.
+func (s *Store) Update(id string) (Profile, error) {
+	s.mu.Lock()
+	var p *Profile
+	for i := range s.items {
+		if s.items[i].ID == id {
+			p = &s.items[i]
+			break
+		}
+	}
+	s.mu.Unlock()
+	if p == nil {
+		return Profile{}, errors.New("profile not found")
+	}
+	if p.Kind != "remote" || p.URL == "" {
+		return *p, errors.New("local profile has no URL to update from")
+	}
+	body, err := fetch(p.URL)
+	if err != nil {
+		return *p, err
+	}
+	if err := validateYAML(body); err != nil {
+		return *p, err
+	}
+	if err := os.WriteFile(p.Path, body, 0o644); err != nil {
+		return *p, err
+	}
+	p.Updated = time.Now()
+	s.mu.Lock()
+	err = s.saveLocked()
+	out := *p
+	s.mu.Unlock()
+	return out, err
+}
+
+// Remove deletes a profile and its file.
+func (s *Store) Remove(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, p := range s.items {
+		if p.ID == id {
+			s.items = append(s.items[:i], s.items[i+1:]...)
+			_ = os.Remove(p.Path)
+			return s.saveLocked()
+		}
+	}
+	return errors.New("profile not found")
+}
+
+// Rename changes the display name of a profile.
+func (s *Store) Rename(id, name string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.items {
+		if s.items[i].ID == id {
+			s.items[i].Name = name
+			return s.saveLocked()
+		}
+	}
+	return errors.New("profile not found")
+}
+
+func (s *Store) saveLocked() error {
+	data, err := json.MarshalIndent(s.items, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := filepath.Join(s.dir, "profiles.json.tmp")
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, filepath.Join(s.dir, "profiles.json"))
+}
+
+func fetch(url string) ([]byte, error) {
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "vpn233/0.1 (clash.meta)")
+	client := &http.Client{Timeout: 45 * time.Second}
+	res, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("subscription returned %s", res.Status)
+	}
+	body, err := io.ReadAll(io.LimitReader(res.Body, 16<<20))
+	if err != nil {
+		return nil, err
+	}
+	if res.Header.Get("Subscription-Userinfo") != "" {
+		// Kept for the UI later; the header is optional.
+		_ = res.Header.Get("Subscription-Userinfo")
+	}
+	return body, nil
+}
+
+func validateYAML(body []byte) error {
+	text := string(body)
+	if strings.Contains(text, "proxies:") || strings.Contains(text, "proxy-groups:") || strings.Contains(text, "proxy-providers:") {
+		return nil
+	}
+	return errors.New("not a Clash/Mihomo YAML profile (no proxies, proxy-groups or proxy-providers)")
+}
+
+func hostName(raw string) string {
+	s := raw
+	if i := strings.Index(s, "://"); i >= 0 {
+		s = s[i+3:]
+	}
+	if i := strings.IndexAny(s, "/?#"); i >= 0 {
+		s = s[:i]
+	}
+	if s == "" {
+		return "订阅"
+	}
+	return s
+}
+
+func newID() string {
+	b := make([]byte, 6)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}

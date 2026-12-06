@@ -1,0 +1,1042 @@
+// Package app is the state and behaviour of VPN233: the core process,
+// profiles, polling and the actions the interface triggers.
+package app
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/neko233-com/vpn233-client/internal/core"
+	"github.com/neko233-com/vpn233-client/internal/profile"
+	"github.com/neko233-com/vpn233-client/internal/settings"
+	"github.com/neko233-com/vpn233-client/internal/sysproxy"
+)
+
+// LogEntry is one line shown on the logs page.
+type LogEntry struct {
+	Time    time.Time
+	Level   string
+	Message string
+}
+
+// TrafficPoint is one second of throughput for the dashboard chart.
+type TrafficPoint struct {
+	Up   int64
+	Down int64
+}
+
+// App is the whole application state. Its fields are read by the view on
+// the main thread; background work publishes changes through Post.
+type App struct {
+	DataDir  string
+	Settings settings.Settings
+	Store    *profile.Store
+	Core     *core.Manager
+
+	Profiles   []profile.Profile
+	ActiveID   string
+	ActiveName string
+
+	Running         bool
+	Busy            bool
+	CoreInstalled   bool
+	CoreVersion     string
+	Installing      bool
+	InstallProgress float64
+	LastError       string
+
+	Groups       []core.Proxy
+	PrimaryGroup string
+	Rules        []core.Rule
+	RulesLoaded  bool
+	Logs         []LogEntry
+	UpSpeed      int64
+	DownSpeed    int64
+	UpTotal      int64
+	DownTotal    int64
+	SessionUp    int64
+	SessionDown  int64
+	StartedAt    time.Time
+	Node         string
+	NodeDelay    int
+	Connections  int
+	Delays       map[string]int
+	History      []TrafficPoint
+
+	// Toast is the last one-line message; ToastSeq lets the view show each
+	// message once.
+	Toast    string
+	ToastSeq int
+
+	// Post runs fn on the main thread, through Window.Update. It is set by
+	// main once the window exists.
+	Post func(func())
+
+	mu       sync.Mutex
+	pollStop context.CancelFunc
+	logStop  context.CancelFunc
+	closed   bool
+	proxySet bool
+	lastUp   int64
+	lastDown int64
+	lastAt   time.Time
+}
+
+// New loads settings and profiles from dataDir.
+func New(dataDir string) (*App, error) {
+	s, err := settings.Load(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	store, err := profile.Open(filepath.Join(dataDir, "profiles"))
+	if err != nil {
+		return nil, err
+	}
+	bin := s.CorePath
+	if bin == "" {
+		bin = filepath.Join(dataDir, "core", exeName())
+	}
+	a := &App{
+		DataDir:  dataDir,
+		Settings: s,
+		Store:    store,
+		Profiles: store.List(),
+		Delays:   map[string]int{},
+	}
+	// Persist generated defaults (the controller secret in particular).
+	_ = s.Save(dataDir)
+	a.ActiveID = s.ActiveProfile
+	a.Core = core.New(filepath.Join(dataDir, "core"), filepath.Join(dataDir, "logs"), bin)
+	if a.ActiveID == "" && len(a.Profiles) > 0 {
+		a.ActiveID = a.Profiles[0].ID
+	}
+	a.ActiveName = a.activeName()
+	a.CoreInstalled = a.Core.BinExists()
+	a.Core.OnLine(func(line string) {
+		a.post(func() { a.appendLog("core", line) })
+	})
+	go func() {
+		v, err := a.Core.Version()
+		if err == nil {
+			a.post(func() { a.CoreVersion = cleanVersion(v); a.CoreInstalled = true })
+		}
+	}()
+	return a, nil
+}
+
+func exeName() string {
+	if filepath.Separator == '\\' {
+		return "mihomo.exe"
+	}
+	return "mihomo"
+}
+
+func cleanVersion(v string) string {
+	v = strings.TrimSpace(v)
+	v = strings.TrimPrefix(v, "Mihomo ")
+	v = strings.TrimPrefix(v, "mihomo ")
+	return v
+}
+
+func (a *App) post(fn func()) {
+	a.mu.Lock()
+	closed := a.closed
+	a.mu.Unlock()
+	if closed || a.Post == nil {
+		return
+	}
+	a.Post(fn)
+}
+
+// Notify shows a toast, on the main thread.
+func (a *App) Notify(msg string) {
+	a.Toast = msg
+	a.ToastSeq++
+}
+
+func (a *App) activeName() string {
+	for _, p := range a.Profiles {
+		if p.ID == a.ActiveID {
+			return p.Name
+		}
+	}
+	return ""
+}
+
+func (a *App) activeProfile() (profile.Profile, bool) {
+	for _, p := range a.Profiles {
+		if p.ID == a.ActiveID {
+			return p, true
+		}
+	}
+	return profile.Profile{}, false
+}
+
+func (a *App) client() *core.Client {
+	return core.NewClient(fmt.Sprintf("127.0.0.1:%d", a.Settings.ControllerPort), a.Settings.Secret)
+}
+
+func (a *App) configOptions() core.ConfigOptions {
+	return core.ConfigOptions{
+		MixedPort:      a.Settings.MixedPort,
+		ControllerAddr: fmt.Sprintf("127.0.0.1:%d", a.Settings.ControllerPort),
+		Secret:         a.Settings.Secret,
+		Mode:           a.Settings.Mode,
+		LogLevel:       a.Settings.LogLevel,
+		AllowLAN:       a.Settings.AllowLAN,
+		IPv6:           a.Settings.IPv6,
+		Tun:            a.Settings.Tun,
+	}
+}
+
+// saveSettings writes the settings and remembers the active profile.
+func (a *App) saveSettings() {
+	a.Settings.ActiveProfile = a.ActiveID
+	if err := a.Settings.Save(a.DataDir); err != nil {
+		a.Notify("保存设置失败：" + err.Error())
+	}
+}
+
+// Start launches the core with the active profile.
+func (a *App) Start() {
+	if a.Running || a.Busy {
+		return
+	}
+	p, ok := a.activeProfile()
+	if !ok {
+		a.Notify("先添加一个订阅或配置文件")
+		return
+	}
+	if !a.Core.BinExists() {
+		a.Notify("内核未安装，请到设置里安装")
+		return
+	}
+	s := a.Settings
+	a.Busy = true
+	a.LastError = ""
+	go func() {
+		version, err := a.bootCore(s, p)
+		a.post(func() {
+			a.Busy = false
+			if err != nil {
+				a.LastError = err.Error()
+				a.Notify("启动失败：" + firstLine(err.Error()))
+				return
+			}
+			a.Running = true
+			a.CoreVersion = version
+			a.StartedAt = time.Now()
+			a.UpTotal, a.DownTotal = 0, 0
+			a.SessionUp, a.SessionDown = 0, 0
+			a.Rules, a.RulesLoaded = nil, false
+			a.lastUp, a.lastDown, a.lastAt = 0, 0, time.Now()
+			a.startPolling()
+		})
+	}()
+}
+
+// bootCore prepares the runtime config and starts the process, waiting for
+// its API. It runs off the main thread and touches no UI state.
+func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
+	body, err := os.ReadFile(p.Path)
+	if err != nil {
+		return "", fmt.Errorf("读取配置：%w", err)
+	}
+	opts := core.ConfigOptions{
+		MixedPort:      s.MixedPort,
+		ControllerAddr: fmt.Sprintf("127.0.0.1:%d", s.ControllerPort),
+		Secret:         s.Secret,
+		Mode:           s.Mode,
+		LogLevel:       s.LogLevel,
+		AllowLAN:       s.AllowLAN,
+		IPv6:           s.IPv6,
+		Tun:            s.Tun,
+	}
+	patched, err := core.PatchConfig(body, opts)
+	if err != nil {
+		return "", err
+	}
+	runtimePath := filepath.Join(a.Store.Dir(), "runtime.yaml")
+	if err := os.WriteFile(runtimePath, patched, 0o600); err != nil {
+		return "", err
+	}
+	if err := a.Core.Start(context.Background(), runtimePath); err != nil {
+		return "", err
+	}
+	c := core.NewClient(fmt.Sprintf("127.0.0.1:%d", s.ControllerPort), s.Secret)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	var version string
+	for {
+		v, err := c.Version(ctx)
+		if err == nil {
+			version = cleanVersion(v)
+			break
+		}
+		if ctx.Err() != nil {
+			_ = a.Core.Stop()
+			return "", fmt.Errorf("内核没有响应：%w", err)
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	if s.SystemProxy {
+		if err := sysproxy.Enable(s.MixedPort); err != nil {
+			a.Core.Stop()
+			return "", fmt.Errorf("设置系统代理：%w", err)
+		}
+		a.mu.Lock()
+		a.proxySet = true
+		a.mu.Unlock()
+	}
+	return version, nil
+}
+
+// Stop stops the core and turns off the system proxy.
+func (a *App) Stop() {
+	if !a.Running && !a.Busy {
+		return
+	}
+	a.stopPolling()
+	a.Busy = true
+	go func() {
+		_ = a.Core.Stop()
+		a.mu.Lock()
+		hadProxy := a.proxySet
+		a.proxySet = false
+		a.mu.Unlock()
+		if hadProxy {
+			_ = sysproxy.Disable()
+		}
+		a.post(func() {
+			a.Busy = false
+			a.Running = false
+			a.UpSpeed, a.DownSpeed = 0, 0
+			a.Connections = 0
+			a.NodeDelay = 0
+		})
+	}()
+}
+
+// Restart restarts the core, e.g. after network settings changed.
+func (a *App) Restart() {
+	wasRunning := a.Running
+	a.stopPolling()
+	a.Busy = true
+	go func() {
+		_ = a.Core.Stop()
+		a.mu.Lock()
+		proxySet := a.proxySet
+		a.proxySet = false
+		a.mu.Unlock()
+		if proxySet {
+			_ = sysproxy.Disable()
+		}
+		if !wasRunning {
+			a.post(func() { a.Busy = false; a.Running = false })
+			return
+		}
+		p, ok := a.activeProfile()
+		if !ok {
+			a.post(func() { a.Busy = false; a.Running = false })
+			return
+		}
+		s := a.Settings
+		version, err := a.bootCore(s, p)
+		a.post(func() {
+			a.Busy = false
+			if err != nil {
+				a.Running = false
+				a.LastError = err.Error()
+				a.Notify("重启失败：" + firstLine(err.Error()))
+				return
+			}
+			a.Running = true
+			a.CoreVersion = version
+			a.startPolling()
+		})
+	}()
+}
+
+// InstallCore downloads the pinned mihomo build.
+func (a *App) InstallCore() {
+	if a.Installing {
+		return
+	}
+	a.Installing = true
+	a.InstallProgress = 0
+	wasRunning := a.Running
+	if wasRunning {
+		a.Stop()
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
+		defer cancel()
+		err := a.Core.Install(ctx, func(f float64) {
+			a.post(func() { a.InstallProgress = f })
+		})
+		a.post(func() {
+			a.Installing = false
+			if err != nil {
+				a.Notify("安装内核失败：" + firstLine(err.Error()))
+				return
+			}
+			a.CoreInstalled = true
+			a.Notify("内核已安装")
+		})
+		if err == nil {
+			if v, verr := a.Core.Version(); verr == nil {
+				a.post(func() { a.CoreVersion = cleanVersion(v) })
+			}
+		}
+	}()
+}
+
+// SetStartup remembers the launch-at-login choice.
+func (a *App) SetStartup(on bool) {
+	a.Settings.LaunchAtLogin = on
+	a.saveSettings()
+}
+
+// Save writes the settings as they are.
+func (a *App) Save() { a.saveSettings() }
+
+// SetSystemProxy turns the system proxy on or off now.
+func (a *App) SetSystemProxy(on bool) {
+	a.Settings.SystemProxy = on
+	a.saveSettings()
+	go func() {
+		var err error
+		if on {
+			if !a.Running {
+				a.post(func() { a.Notify("连接后系统代理会自动打开") })
+				return
+			}
+			err = sysproxy.Enable(a.Settings.MixedPort)
+			a.mu.Lock()
+			a.proxySet = err == nil
+			a.mu.Unlock()
+		} else {
+			err = sysproxy.Disable()
+			a.mu.Lock()
+			a.proxySet = false
+			a.mu.Unlock()
+		}
+		a.post(func() {
+			if err != nil {
+				a.Notify("系统代理设置失败：" + firstLine(err.Error()))
+			}
+		})
+	}()
+}
+
+// SetMode switches the routing mode and keeps it for next launch.
+func (a *App) SetMode(mode string) {
+	if a.Settings.Mode == mode {
+		return
+	}
+	a.Settings.Mode = mode
+	a.saveSettings()
+	if !a.Running {
+		return
+	}
+	c := a.client()
+	go func() {
+		err := c.SetMode(context.Background(), mode)
+		a.post(func() {
+			if err != nil {
+				a.Notify("切换模式失败：" + firstLine(err.Error()))
+			}
+		})
+	}()
+}
+
+// SetNetwork applies port, LAN, IPv6 and TUN changes, restarting the core
+// when it runs.
+func (a *App) SetNetwork() {
+	a.saveSettings()
+	if a.Running {
+		a.Notify("网络设置已保存，正在重启内核")
+		a.Restart()
+	}
+}
+
+// SetLogLevel changes the core log level; the API applies it live.
+func (a *App) SetLogLevel(level string) {
+	a.Settings.LogLevel = level
+	a.saveSettings()
+	if a.Running {
+		a.restartLogs()
+	}
+}
+
+// SelectNode picks a node in a group.
+func (a *App) SelectNode(group, node string) {
+	c := a.client()
+	go func() {
+		err := c.Select(context.Background(), group, node)
+		a.post(func() {
+			if err != nil {
+				a.Notify("切换节点失败：" + firstLine(err.Error()))
+				return
+			}
+			for i := range a.Groups {
+				if a.Groups[i].Name == group {
+					a.Groups[i].Now = node
+				}
+			}
+			if group == "GLOBAL" || a.Node == "" {
+				a.Node = node
+			}
+			a.NodeDelay = a.Delays[node]
+		})
+	}()
+}
+
+// TestGroup measures every node of a group.
+func (a *App) TestGroup(group string) {
+	c := a.client()
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+		defer cancel()
+		delays, err := c.GroupDelay(ctx, group, 4*time.Second)
+		a.post(func() {
+			if err != nil {
+				a.Notify("测速失败：" + firstLine(err.Error()))
+				return
+			}
+			for k, v := range delays {
+				if v > 0 {
+					a.Delays[k] = v
+				}
+			}
+			a.refreshNodeDelay()
+		})
+	}()
+}
+
+// TestAll measures every group in turn.
+func (a *App) TestAll() {
+	a.Notify("开始测速…")
+	c := a.client()
+	copies := make([]core.Proxy, len(a.Groups))
+	copy(copies, a.Groups)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		merged := map[string]int{}
+		for _, g := range copies {
+			delays, err := c.GroupDelay(ctx, g.Name, 4*time.Second)
+			if err != nil {
+				continue
+			}
+			for k, v := range delays {
+				if v > 0 {
+					merged[k] = v
+				}
+			}
+		}
+		a.post(func() {
+			for k, v := range merged {
+				a.Delays[k] = v
+			}
+			a.refreshNodeDelay()
+			a.Notify(fmt.Sprintf("测速完成 · %d 个节点", len(merged)))
+		})
+	}()
+}
+
+// AddProfile imports a subscription URL.
+func (a *App) AddProfile(name, url string) {
+	url = strings.TrimSpace(url)
+	if url == "" {
+		a.Notify("订阅地址不能为空")
+		return
+	}
+	a.Notify("正在下载订阅…")
+	go func() {
+		p, err := a.Store.AddRemote(name, url)
+		a.post(func() {
+			if err != nil {
+				a.Notify("导入失败：" + firstLine(err.Error()))
+				return
+			}
+			a.reloadProfiles()
+			if a.ActiveID == "" {
+				a.useProfile(p.ID)
+			}
+			a.Notify("已导入 " + p.Name)
+		})
+	}()
+}
+
+// ImportFile copies a local YAML profile into the store.
+func (a *App) ImportFile(path string) {
+	go func() {
+		p, err := a.Store.AddLocal("", path)
+		a.post(func() {
+			if err != nil {
+				a.Notify("导入失败：" + firstLine(err.Error()))
+				return
+			}
+			a.reloadProfiles()
+			if a.ActiveID == "" {
+				a.useProfile(p.ID)
+			}
+			a.Notify("已导入 " + p.Name)
+		})
+	}()
+}
+
+// UpdateProfile re-downloads one remote profile.
+func (a *App) UpdateProfile(id string) {
+	a.Notify("正在更新订阅…")
+	go func() {
+		p, err := a.Store.Update(id)
+		a.post(func() {
+			if err != nil {
+				a.Notify("更新失败：" + firstLine(err.Error()))
+				return
+			}
+			a.reloadProfiles()
+			if id == a.ActiveID && a.Running {
+				a.reloadActive()
+			}
+			a.Notify(p.Name + " 已更新")
+		})
+	}()
+}
+
+// UpdateAll updates every remote profile.
+func (a *App) UpdateAll() {
+	items := a.Profiles
+	go func() {
+		var failed int
+		for _, p := range items {
+			if p.Kind != "remote" {
+				continue
+			}
+			if _, err := a.Store.Update(p.ID); err != nil {
+				failed++
+			}
+		}
+		a.post(func() {
+			a.reloadProfiles()
+			if a.Running {
+				a.reloadActive()
+			}
+			if failed > 0 {
+				a.Notify(fmt.Sprintf("更新完成，%d 个失败", failed))
+			} else {
+				a.Notify("全部订阅已更新")
+			}
+		})
+	}()
+}
+
+// DeleteProfile removes a profile.
+func (a *App) DeleteProfile(id string) {
+	go func() {
+		err := a.Store.Remove(id)
+		a.post(func() {
+			if err != nil {
+				a.Notify("删除失败：" + firstLine(err.Error()))
+				return
+			}
+			if a.ActiveID == id {
+				a.ActiveID = ""
+				a.saveSettings()
+				if a.Running {
+					a.Stop()
+				}
+			}
+			a.reloadProfiles()
+		})
+	}()
+}
+
+// UseProfile makes a profile active, restarting the core if needed.
+func (a *App) UseProfile(id string) {
+	if a.ActiveID == id {
+		return
+	}
+	a.ActiveID = id
+	a.ActiveName = a.activeName()
+	a.saveSettings()
+	if a.Running || a.Busy {
+		a.Restart()
+	}
+}
+
+func (a *App) useProfile(id string) {
+	a.ActiveID = id
+	a.ActiveName = a.activeName()
+	a.saveSettings()
+	if a.Running {
+		a.Restart()
+	}
+}
+
+func (a *App) reloadProfiles() {
+	a.Profiles = a.Store.List()
+	a.ActiveName = a.activeName()
+}
+
+// reloadActive swaps the running config for the updated active profile.
+func (a *App) reloadActive() {
+	p, ok := a.activeProfile()
+	if !ok {
+		return
+	}
+	body, err := os.ReadFile(p.Path)
+	if err != nil {
+		return
+	}
+	patched, err := core.PatchConfig(body, a.configOptions())
+	if err != nil {
+		a.Notify("配置无法加载：" + firstLine(err.Error()))
+		return
+	}
+	runtimePath := filepath.Join(a.Store.Dir(), "runtime.yaml")
+	if err := os.WriteFile(runtimePath, patched, 0o600); err != nil {
+		return
+	}
+	c := a.client()
+	path := runtimePath
+	go func() {
+		err := c.Reload(context.Background(), path)
+		a.post(func() {
+			if err != nil {
+				a.Notify("热重载失败，正在重启内核")
+				a.Restart()
+			}
+		})
+	}()
+}
+
+// RefreshRules loads the rule list.
+func (a *App) RefreshRules() {
+	c := a.client()
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		rules, err := c.Rules(ctx)
+		a.post(func() {
+			if err != nil {
+				a.Notify("读取规则失败：" + firstLine(err.Error()))
+				return
+			}
+			a.Rules = rules
+			a.RulesLoaded = true
+		})
+	}()
+}
+
+// ScheduleUpdates checks subscriptions every twenty minutes on the main
+// thread, so it reads settings without a lock.
+func (a *App) ScheduleUpdates() {
+	time.AfterFunc(20*time.Minute, func() {
+		a.post(func() {
+			a.checkUpdates()
+			a.ScheduleUpdates()
+		})
+	})
+}
+
+func (a *App) checkUpdates() {
+	if !a.Settings.AutoUpdate || len(a.Profiles) == 0 {
+		return
+	}
+	due := time.Duration(a.Settings.UpdateHours) * time.Hour
+	for _, p := range a.Profiles {
+		if p.Kind == "remote" && time.Since(p.Updated) > due {
+			a.UpdateAll()
+			return
+		}
+	}
+}
+
+// ClearLogs empties the log view.
+func (a *App) ClearLogs() { a.Logs = nil }
+
+func (a *App) appendLog(level, msg string) {
+	if level == "core" {
+		e := parseCoreLine(msg)
+		a.Logs = append(a.Logs, e)
+	} else {
+		a.Logs = append(a.Logs, LogEntry{Time: time.Now(), Level: strings.ToUpper(level), Message: msg})
+	}
+	if len(a.Logs) > 800 {
+		a.Logs = a.Logs[len(a.Logs)-800:]
+	}
+}
+
+var (
+	logLevelRe = regexp.MustCompile(`level=(\w+)`)
+	logMsgRe   = regexp.MustCompile(`msg="((?:[^"\\]|\\.)*)"`)
+	logTimeRe  = regexp.MustCompile(`time="([^"]+)"`)
+)
+
+// parseCoreLine turns mihomo's logfmt payload into something readable.
+func parseCoreLine(line string) LogEntry {
+	e := LogEntry{Time: time.Now(), Level: "INFO", Message: line}
+	if m := logMsgRe.FindStringSubmatch(line); len(m) == 2 {
+		e.Message = unescapeLog(m[1])
+	}
+	if m := logLevelRe.FindStringSubmatch(line); len(m) == 2 {
+		e.Level = strings.ToUpper(m[1])
+	}
+	if m := logTimeRe.FindStringSubmatch(line); len(m) == 2 {
+		if t, err := time.Parse(time.RFC3339Nano, m[1]); err == nil {
+			e.Time = t
+		}
+	}
+	return e
+}
+
+func unescapeLog(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\\' && i+1 < len(s) {
+			i++
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
+
+func (a *App) refreshNodeDelay() {
+	if a.Node == "" {
+		return
+	}
+	if d, ok := a.Delays[a.Node]; ok {
+		a.NodeDelay = d
+	}
+}
+
+// startPolling starts the traffic, proxy and log loops. Call on the main
+// thread.
+func (a *App) startPolling() {
+	a.stopPolling()
+	ctx, cancel := context.WithCancel(context.Background())
+	a.mu.Lock()
+	a.pollStop = cancel
+	a.mu.Unlock()
+
+	c := a.client()
+	go func() {
+		t := time.NewTicker(time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+			cctx, ccancel := context.WithTimeout(ctx, 3*time.Second)
+			conn, err := c.Connections(cctx)
+			ccancel()
+			if err != nil {
+				continue
+			}
+			now := time.Now()
+			a.post(func() {
+				a.UpTotal = conn.UploadTotal
+				a.DownTotal = conn.DownloadTotal
+				a.Connections = len(conn.Connections)
+				if !a.lastAt.IsZero() {
+					dt := now.Sub(a.lastAt).Seconds()
+					if dt > 0.2 {
+						a.UpSpeed = int64(float64(conn.UploadTotal-a.lastUp) / dt)
+						a.DownSpeed = int64(float64(conn.DownloadTotal-a.lastDown) / dt)
+						if a.UpSpeed < 0 {
+							a.UpSpeed = 0
+						}
+						if a.DownSpeed < 0 {
+							a.DownSpeed = 0
+						}
+						if du := conn.DownloadTotal - a.lastDown; du > 0 {
+							a.SessionDown += du
+						}
+						if du := conn.UploadTotal - a.lastUp; du > 0 {
+							a.SessionUp += du
+						}
+					}
+				}
+				a.History = append(a.History, TrafficPoint{Up: a.UpSpeed, Down: a.DownSpeed})
+				if len(a.History) > 120 {
+					a.History = a.History[len(a.History)-120:]
+				}
+				a.lastUp, a.lastDown, a.lastAt = conn.UploadTotal, conn.DownloadTotal, now
+			})
+		}
+	}()
+
+	go func() {
+		t := time.NewTicker(2 * time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+			gctx, gcancel := context.WithTimeout(ctx, 4*time.Second)
+			groups, err := c.Groups(gctx)
+			gcancel()
+			if err != nil {
+				continue
+			}
+			a.post(func() {
+				a.Groups = groups
+				if g, ok := primaryGroup(groups); ok {
+					a.PrimaryGroup = g.Name
+					if g.Now != "" {
+						a.Node = g.Now
+					}
+				}
+				a.refreshNodeDelay()
+			})
+		}
+	}()
+
+	a.restartLogs()
+}
+
+func (a *App) restartLogs() {
+	a.mu.Lock()
+	if a.logStop != nil {
+		a.logStop()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.logStop = cancel
+	a.mu.Unlock()
+
+	c := a.client()
+	level := a.Settings.LogLevel
+	go func() {
+		for {
+			if ctx.Err() != nil {
+				return
+			}
+			err := c.Logs(ctx, level, func(l core.Log) {
+				a.post(func() { a.appendLog(l.Type, l.Payload) })
+			})
+			if ctx.Err() != nil {
+				return
+			}
+			if err != nil {
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(2 * time.Second):
+				}
+			}
+		}
+	}()
+}
+
+func (a *App) stopPolling() {
+	a.mu.Lock()
+	if a.pollStop != nil {
+		a.pollStop()
+		a.pollStop = nil
+	}
+	if a.logStop != nil {
+		a.logStop()
+		a.logStop = nil
+	}
+	a.mu.Unlock()
+}
+
+// Shutdown stops everything before the app quits.
+func (a *App) Shutdown() {
+	a.stopPolling()
+	a.mu.Lock()
+	a.closed = true
+	proxySet := a.proxySet
+	a.proxySet = false
+	a.mu.Unlock()
+	_ = a.Core.Stop()
+	if proxySet {
+		_ = sysproxy.Disable()
+	}
+	if a.Settings.SystemProxy && sysproxy.Enabled() {
+		_ = sysproxy.Disable()
+	}
+}
+
+// SortedNodes returns a group's nodes with measured delays, keeping the
+// group's order.
+func (a *App) SortedNodes(group string) []string {
+	for _, g := range a.Groups {
+		if g.Name == group {
+			return g.All
+		}
+	}
+	return nil
+}
+
+// NodesByDelay sorts names by delay for the node list.
+func NodesByDelay(names []string, delays map[string]int) []string {
+	type item struct {
+		name  string
+		delay int
+	}
+	items := make([]item, 0, len(names))
+	for _, n := range names {
+		items = append(items, item{n, delays[n]})
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		di, dj := items[i].delay, items[j].delay
+		if di == 0 {
+			di = 1 << 30
+		}
+		if dj == 0 {
+			dj = 1 << 30
+		}
+		return di < dj
+	})
+	out := make([]string, len(items))
+	for i, it := range items {
+		out[i] = it.name
+	}
+	return out
+}
+
+// primaryGroup picks the group the dashboard shows: the usual proxy group
+// first, then any selector but GLOBAL, then whatever the core lists first.
+func primaryGroup(groups []core.Proxy) (core.Proxy, bool) {
+	for _, name := range []string{"Proxy", "PROXY", "节点选择", "手动切换", "默认"} {
+		for _, g := range groups {
+			if g.Name == name {
+				return g, true
+			}
+		}
+	}
+	for _, g := range groups {
+		if g.Type == "Selector" && g.Name != "GLOBAL" {
+			return g, true
+		}
+	}
+	if len(groups) > 0 {
+		return groups[0], true
+	}
+	return core.Proxy{}, false
+}
+
+func firstLine(s string) string {
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		return s[:i]
+	}
+	if len(s) > 240 {
+		return s[:240]
+	}
+	return s
+}

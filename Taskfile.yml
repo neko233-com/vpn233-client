@@ -1,0 +1,50 @@
+version: '3'
+
+vars:
+  VERSION: v0.1.0
+
+tasks:
+  dev:
+    desc: 热重载开发
+    cmds:
+      - go tool mygo dev
+
+  test:
+    desc: 跑全部 Go 测试（含 ui.NewTester 视图测试）
+    cmds:
+      - go test ./...
+
+  vet:
+    desc: go vet + MyGo 元素生命周期检查
+    cmds:
+      - go tool mygo vet .
+
+  fmt:
+    desc: 格式化
+    cmds:
+      - gofmt -w .
+
+  check:
+    desc: 提交前门禁
+    cmds:
+      - task: test
+      - task: vet
+
+  build:
+    desc: 本机打包
+    deps: [check]
+    cmds:
+      - go tool mygo build -version {{.VERSION}}
+
+  package:
+    desc: 三平台打包
+    deps: [check]
+    cmds:
+      - go tool mygo build -version {{.VERSION}} -platform windows/amd64,darwin/universal,linux/amd64
+
+  release:
+    desc: 本地出包（tag 与上传需自己确认）
+    deps: [check]
+    cmds:
+      - go tool mygo build -version {{.VERSION}}
+      - echo "产物在 build/windows-amd64，发布前先 git tag {{.VERSION}} 并 push"

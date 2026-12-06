@@ -1,0 +1,368 @@
+// Package core runs the mihomo proxy core and talks to its local API.
+package core
+
+import (
+	"archive/zip"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+)
+
+// PinnedCoreVersion is the mihomo release the app installs. A pinned
+// version keeps the download URL stable without calling the GitHub API,
+// which rate limits unauthenticated clients.
+const PinnedCoreVersion = "v1.19.34"
+
+// Manager owns the core binary, its home directory and the process.
+type Manager struct {
+	Dir      string // core home: cache, geo files, providers
+	BinPath  string // executable
+	LogDir   string
+	mu       sync.Mutex
+	cmd      *exec.Cmd
+	running  bool
+	lastErr  string
+	onLine   func(string)
+	logFile  *os.File
+	stopping bool
+}
+
+// New creates a manager rooted at dir.
+func New(dir, logDir, binPath string) *Manager {
+	if binPath == "" {
+		binPath = filepath.Join(dir, exeName())
+	}
+	return &Manager{Dir: dir, BinPath: binPath, LogDir: logDir}
+}
+
+func exeName() string {
+	if runtime.GOOS == "windows" {
+		return "mihomo.exe"
+	}
+	return "mihomo"
+}
+
+// OnLine receives each line the core writes.
+func (m *Manager) OnLine(fn func(string)) {
+	m.mu.Lock()
+	m.onLine = fn
+	m.mu.Unlock()
+}
+
+// Running reports whether the process is alive.
+func (m *Manager) Running() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.running
+}
+
+// BinExists reports whether a core executable is present.
+func (m *Manager) BinExists() bool {
+	st, err := os.Stat(m.BinPath)
+	return err == nil && !st.IsDir()
+}
+
+// Version runs `mihomo -v` and returns its version line.
+func (m *Manager) Version() (string, error) {
+	if !m.BinExists() {
+		return "", errors.New("core is not installed")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, m.BinPath, "-v").CombinedOutput()
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+// Install downloads the pinned mihomo build for this platform, replacing
+// any existing core. progress gets 0..1 as the download advances.
+func (m *Manager) Install(ctx context.Context, progress func(float64)) error {
+	asset, kind, err := assetName()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(m.Dir, 0o755); err != nil {
+		return err
+	}
+	url := fmt.Sprintf("https://github.com/MetaCubeX/mihomo/releases/download/%s/%s", PinnedCoreVersion, asset)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", "vpn233/0.1")
+	client := &http.Client{Timeout: 15 * time.Minute}
+	res, err := client.Do(req)
+	if err != nil {
+		return fmt.Errorf("download core: %w", err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("download core: %s", res.Status)
+	}
+
+	tmp := m.BinPath + ".download"
+	if err := download(res.Body, res.ContentLength, tmp, kind, progress); err != nil {
+		return err
+	}
+	_ = os.Remove(m.BinPath)
+	if err := os.Rename(tmp, m.BinPath); err != nil {
+		return err
+	}
+	if runtime.GOOS != "windows" {
+		_ = os.Chmod(m.BinPath, 0o755)
+	}
+	return nil
+}
+
+func download(body io.Reader, total int64, dest, kind string, progress func(float64)) error {
+	var src io.Reader = body
+	if kind == "gz" {
+		gz, err := gzip.NewReader(body)
+		if err != nil {
+			return err
+		}
+		defer gz.Close()
+		src = gz
+	} else {
+		// The zip holds one executable; buffer it, since zip needs random
+		// access anyway.
+		data, err := io.ReadAll(io.LimitReader(body, 200<<20))
+		if err != nil {
+			return err
+		}
+		zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+		if err != nil {
+			return err
+		}
+		var found *zip.File
+		for _, f := range zr.File {
+			if strings.HasSuffix(strings.ToLower(f.Name), ".exe") || strings.HasSuffix(strings.ToLower(f.Name), "/mihomo") {
+				found = f
+				break
+			}
+		}
+		if found == nil && len(zr.File) > 0 {
+			found = zr.File[0]
+		}
+		if found == nil {
+			return errors.New("core archive is empty")
+		}
+		rc, err := found.Open()
+		if err != nil {
+			return err
+		}
+		defer rc.Close()
+		src = rc
+		if total <= 0 {
+			total = int64(found.UncompressedSize64)
+		}
+	}
+
+	out, err := os.Create(dest)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+	var done int64
+	last := time.Now()
+	buf := make([]byte, 64*1024)
+	for {
+		n, rerr := src.Read(buf)
+		if n > 0 {
+			if _, err := out.Write(buf[:n]); err != nil {
+				return err
+			}
+			done += int64(n)
+			if progress != nil && time.Since(last) > 120*time.Millisecond {
+				last = time.Now()
+				if total > 0 {
+					progress(float64(done) / float64(total))
+				}
+			}
+		}
+		if rerr == io.EOF {
+			break
+		}
+		if rerr != nil {
+			return rerr
+		}
+	}
+	if progress != nil {
+		progress(1)
+	}
+	return nil
+}
+
+func assetName() (string, string, error) {
+	v := PinnedCoreVersion
+	switch runtime.GOOS {
+	case "windows":
+		switch runtime.GOARCH {
+		case "amd64":
+			return "mihomo-windows-amd64-compatible-" + v + ".zip", "zip", nil
+		case "arm64":
+			return "mihomo-windows-arm64-" + v + ".zip", "zip", nil
+		}
+	case "darwin":
+		switch runtime.GOARCH {
+		case "arm64":
+			return "mihomo-darwin-arm64-" + v + ".gz", "gz", nil
+		case "amd64":
+			return "mihomo-darwin-amd64-compatible-" + v + ".gz", "gz", nil
+		}
+	case "linux":
+		switch runtime.GOARCH {
+		case "amd64":
+			return "mihomo-linux-amd64-" + v + ".gz", "gz", nil
+		case "arm64":
+			return "mihomo-linux-arm64-" + v + ".gz", "gz", nil
+		}
+	}
+	return "", "", fmt.Errorf("no mihomo build for %s/%s", runtime.GOOS, runtime.GOARCH)
+}
+
+// Start launches the core with config. It waits until the API answers.
+func (m *Manager) Start(ctx context.Context, configPath string) error {
+	m.mu.Lock()
+	if m.running {
+		m.mu.Unlock()
+		return nil
+	}
+	m.stopping = false
+	m.mu.Unlock()
+
+	if !m.BinExists() {
+		return errors.New("core is not installed")
+	}
+	if err := os.MkdirAll(m.Dir, 0o755); err != nil {
+		return err
+	}
+	_ = os.MkdirAll(m.LogDir, 0o755)
+	logPath := filepath.Join(m.LogDir, "core.log")
+	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+	if err != nil {
+		return err
+	}
+
+	cmd := exec.Command(m.BinPath, "-d", m.Dir, "-f", configPath)
+	cmd.Dir = m.Dir
+	cmd.Stdout = f
+	cmd.Stderr = f
+	hideWindow(cmd)
+	if err := cmd.Start(); err != nil {
+		f.Close()
+		return fmt.Errorf("start core: %w", err)
+	}
+
+	m.mu.Lock()
+	m.cmd = cmd
+	m.logFile = f
+	m.running = true
+	m.lastErr = ""
+	m.mu.Unlock()
+
+	go m.tailLog(logPath)
+	go func() {
+		err := cmd.Wait()
+		m.mu.Lock()
+		m.running = false
+		if err != nil && !m.stopping {
+			m.lastErr = err.Error()
+		}
+		m.mu.Unlock()
+		f.Close()
+	}()
+
+	return nil
+}
+
+// tailLog forwards new core log lines to OnLine while the process runs.
+func (m *Manager) tailLog(path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	var buf strings.Builder
+	chunk := make([]byte, 4096)
+	for {
+		m.mu.Lock()
+		running := m.running
+		cb := m.onLine
+		m.mu.Unlock()
+		if !running {
+			break
+		}
+		n, err := f.Read(chunk)
+		if n > 0 {
+			buf.Write(chunk[:n])
+			for {
+				s := buf.String()
+				i := strings.IndexByte(s, '\n')
+				if i < 0 {
+					buf.Reset()
+					buf.WriteString(s)
+					break
+				}
+				line := strings.TrimRight(s[:i], "\r")
+				buf.Reset()
+				buf.WriteString(s[i+1:])
+				if line != "" && cb != nil {
+					cb(line)
+				}
+			}
+		}
+		if err != nil {
+			time.Sleep(300 * time.Millisecond)
+		}
+	}
+}
+
+// Stop terminates the core.
+func (m *Manager) Stop() error {
+	m.mu.Lock()
+	cmd := m.cmd
+	if cmd == nil || !m.running {
+		m.mu.Unlock()
+		return nil
+	}
+	m.stopping = true
+	m.mu.Unlock()
+	if cmd.Process != nil {
+		err := cmd.Process.Kill()
+		// Wait reaps the process; the waiter goroutine also calls Wait, so
+		// ignore "already finished" errors.
+		_ = err
+	}
+	deadline := time.Now().Add(4 * time.Second)
+	for time.Now().Before(deadline) {
+		m.mu.Lock()
+		done := !m.running
+		m.mu.Unlock()
+		if done {
+			return nil
+		}
+		time.Sleep(80 * time.Millisecond)
+	}
+	return errors.New("core did not stop")
+}
+
+// LastError is the exit error of the core, if it died on its own.
+func (m *Manager) LastError() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.lastErr
+}

@@ -1,0 +1,37 @@
+package main
+
+import (
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/neko233-com/vpn233-client/internal/app"
+	appui "github.com/neko233-com/vpn233-client/internal/ui"
+)
+
+func TestWindowRendersAndNavigates(t *testing.T) {
+	a, err := app.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := appui.New(a)
+	tt := ui.NewTester(u.View, 1160, 780)
+
+	if !tt.HasText("VPN233") {
+		t.Fatalf("brand missing from %q", tt.Texts())
+	}
+	if !tt.HasText("未连接") {
+		t.Fatalf("connection state missing from %q", tt.Texts())
+	}
+	if err := tt.Click("连接"); err != nil {
+		t.Fatal(err)
+	}
+	if !tt.HasText("先添加一个订阅或配置文件") {
+		t.Fatalf("missing empty-profile warning, texts %q", tt.Texts())
+	}
+	if err := tt.Click("设置"); err != nil {
+		t.Fatal(err)
+	}
+	if !tt.HasText("网络") || !tt.HasText("内核") {
+		t.Fatalf("settings page did not render: %q", tt.Texts())
+	}
+}

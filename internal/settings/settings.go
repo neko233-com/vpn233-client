@@ -1,0 +1,115 @@
+// Package settings keeps the user's preferences on disk.
+package settings
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"os"
+	"path/filepath"
+)
+
+// Settings is everything the app remembers between runs.
+type Settings struct {
+	MixedPort      int    `json:"mixedPort"`
+	ControllerPort int    `json:"controllerPort"`
+	AllowLAN       bool   `json:"allowLan"`
+	IPv6           bool   `json:"ipv6"`
+	Mode           string `json:"mode"`
+	LogLevel       string `json:"logLevel"`
+	Tun            bool   `json:"tun"`
+	SystemProxy    bool   `json:"systemProxy"`
+	AutoConnect    bool   `json:"autoConnect"`
+	AutoUpdate     bool   `json:"autoUpdate"`
+	UpdateHours    int    `json:"updateHours"`
+	LaunchAtLogin  bool   `json:"launchAtLogin"`
+	Language       string `json:"language"`
+	CorePath       string `json:"corePath"`
+	Secret         string `json:"secret"`
+	ActiveProfile  string `json:"activeProfile"`
+}
+
+// Default returns the settings of a fresh install.
+func Default() Settings {
+	return Settings{
+		MixedPort:      7890,
+		ControllerPort: 9097,
+		Mode:           "rule",
+		LogLevel:       "info",
+		AutoUpdate:     true,
+		UpdateHours:    12,
+		Language:       "zh",
+		Secret:         NewSecret(),
+	}
+}
+
+// NewSecret makes the random password of the local controller.
+func NewSecret() string {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "vpn233"
+	}
+	return hex.EncodeToString(b)
+}
+
+// Load reads settings.json from dir, filling in defaults for what it lacks.
+func Load(dir string) (Settings, error) {
+	s := Default()
+	data, err := os.ReadFile(filepath.Join(dir, "settings.json"))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return s, nil
+		}
+		return s, err
+	}
+	if err := json.Unmarshal(data, &s); err != nil {
+		return Default(), err
+	}
+	s.normalize()
+	return s, nil
+}
+
+func (s *Settings) normalize() {
+	d := Default()
+	if s.MixedPort < 1 || s.MixedPort > 65535 {
+		s.MixedPort = d.MixedPort
+	}
+	if s.ControllerPort < 1 || s.ControllerPort > 65535 {
+		s.ControllerPort = d.ControllerPort
+	}
+	switch s.Mode {
+	case "rule", "global", "direct":
+	default:
+		s.Mode = d.Mode
+	}
+	switch s.LogLevel {
+	case "silent", "error", "warning", "info", "debug":
+	default:
+		s.LogLevel = d.LogLevel
+	}
+	if s.UpdateHours < 1 {
+		s.UpdateHours = d.UpdateHours
+	}
+	if s.Language != "en" {
+		s.Language = "zh"
+	}
+	if s.Secret == "" {
+		s.Secret = NewSecret()
+	}
+}
+
+// Save writes the settings atomically.
+func (s Settings) Save(dir string) error {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(s, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := filepath.Join(dir, "settings.json.tmp")
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, filepath.Join(dir, "settings.json"))
+}

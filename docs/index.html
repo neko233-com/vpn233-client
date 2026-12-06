@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VPN233 — 干净利落的 mihomo 桌面客户端</title>
+<meta name="description" content="VPN233 是一个用 Go 与 MyGo 写的 mihomo 桌面客户端。原生界面、单文件、无 Electron、无账号。支持订阅、策略组、规则、实时日志、系统代理与 TUN。">
+<link rel="canonical" href="https://vpn.neko233.com/">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://vpn.neko233.com/">
+<meta property="og:title" content="VPN233 — 干净利落的 mihomo 桌面客户端">
+<meta property="og:description" content="原生 Go 界面，单文件，无 Electron。订阅、策略组、规则、日志，都在一个窗口里。">
+<meta property="og:image" content="https://vpn.neko233.com/assets/home.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root {
+    --paper: #f3f3ec;
+    --paper-2: #fbfbf6;
+    --ink: #11130e;
+    --muted: #6d7166;
+    --line: #d9dacd;
+    --green: #3f6b0a;
+    --green-deep: #2c4d05;
+    --lime: #c8f75a;
+    --radius: 18px;
+    --wrap: 1240px;
+    --ease: cubic-bezier(.22,.8,.25,1);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: .35;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.16'/%3E%3C/svg%3E");
+    mix-blend-mode: multiply;
+  }
+  main, header, footer { position: relative; z-index: 1; }
+  a { color: inherit; text-decoration: none; }
+  img { display: block; max-width: 100%; }
+  ::selection { background: var(--lime); color: var(--ink); }
+  .wrap { width: min(var(--wrap), calc(100% - 48px)); margin: 0 auto; }
+  .mono { font-family: "SFMono-Regular", "Cascadia Code", "JetBrains Mono", Consolas, monospace; }
+
+  /* nav */
+  .nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 20;
+    border-bottom: 1px solid transparent;
+    transition: background .3s var(--ease), border-color .3s var(--ease);
+  }
+  .nav.scrolled {
+    background: color-mix(in srgb, var(--paper) 86%, transparent);
+    backdrop-filter: blur(14px) saturate(1.1);
+    border-bottom-color: var(--line);
+  }
+  .nav-inner {
+    width: min(var(--wrap), calc(100% - 48px));
+    margin: 0 auto;
+    height: 68px;
+    display: flex;
+    align-items: center;
+    gap: 28px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -.04em; font-size: 18px; }
+  .brand img { width: 28px; height: 28px; border-radius: 8px; }
+  .nav-links { display: flex; gap: 26px; margin-left: 16px; font-size: 13px; color: var(--muted); }
+  .nav-links a { transition: color .2s; }
+  .nav-links a:hover { color: var(--ink); }
+  .nav-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .version {
+    font-size: 11px; letter-spacing: .08em; color: var(--green);
+    border: 1px solid color-mix(in srgb, var(--green) 28%, transparent);
+    background: color-mix(in srgb, var(--green) 6%, transparent);
+    padding: 4px 9px; border-radius: 999px;
+  }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+    height: 42px; padding: 0 19px; border-radius: 999px;
+    font-size: 13px; font-weight: 650; white-space: nowrap;
+    border: 1px solid transparent; cursor: pointer;
+    transition: transform .2s var(--ease), background .2s, border-color .2s, color .2s;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-ink { background: var(--ink); color: var(--paper); }
+  .btn-ink:hover { background: var(--green-deep); }
+  .btn-line { border-color: var(--line); background: color-mix(in srgb, var(--paper-2) 60%, transparent); }
+  .btn-line:hover { border-color: var(--ink); }
+  .btn-lime { background: var(--lime); color: var(--ink); }
+  .btn-lime:hover { background: #d8ff7c; }
+  .btn svg { width: 15px; height: 15px; }
+
+  /* hero */
+  .hero { padding: 132px 0 0; }
+  .hero .wrap { position: relative; }
+  .eyebrow {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted);
+    margin-bottom: 30px;
+  }
+  .eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 12%, transparent); }
+  h1 {
+    margin: 0;
+    font-size: clamp(58px, 10.4vw, 148px);
+    line-height: .94;
+    letter-spacing: -.065em;
+    font-weight: 850;
+    max-width: 1100px;
+  }
+  h1 .accent { color: var(--green); }
+  h1 .thin { font-weight: 300; color: var(--muted); }
+  .hero-bottom {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 40px;
+    margin-top: 44px; padding-bottom: 40px;
+  }
+  .lede { max-width: 540px; margin: 0; font-size: 17px; line-height: 1.75; color: #3d4138; }
+  .lede strong { font-weight: 650; color: var(--ink); }
+  .hero-actions { display: flex; gap: 10px; flex-shrink: 0; }
+  .hero-actions .btn { height: 48px; padding: 0 24px; font-size: 14px; }
+
+  .hero-shot { width: min(1220px, calc(100% - 32px)); margin: 0 auto; }
+  .shot-frame {
+    background: var(--paper-2);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 10px;
+    box-shadow: 0 50px 100px -50px rgba(17,19,14,.45), 0 1px 0 rgba(255,255,255,.8) inset;
+  }
+  .shot-frame img { border-radius: 12px; width: 100%; height: auto; }
+  .shot-meta {
+    display: flex; align-items: center; gap: 12px;
+    margin: 14px 6px 0; font-size: 11px; color: var(--muted); letter-spacing: .04em;
+  }
+  .shot-meta .tag {
+    padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--paper-2); color: var(--ink);
+  }
+  .shot-meta .spacer { flex: 1; }
+
+  /* ticker */
+  .ticker { margin-top: 76px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .ticker-inner { display: grid; grid-template-columns: repeat(4, 1fr); width: min(var(--wrap), calc(100% - 48px)); margin: 0 auto; }
+  .tick { padding: 22px 26px; border-left: 1px solid var(--line); display: flex; align-items: baseline; gap: 12px; }
+  .tick:first-child { border-left: 0; padding-left: 0; }
+  .tick b { font-size: 25px; letter-spacing: -.04em; font-weight: 800; }
+  .tick span { font-size: 11px; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; }
+
+  /* sections */
+  section { scroll-margin-top: 84px; }
+  .section-head { display: grid; grid-template-columns: 180px 1fr; gap: 30px; align-items: start; margin-bottom: 58px; }
+  .section-tag { font-size: 11px; letter-spacing: .16em; color: var(--muted); text-transform: uppercase; padding-top: 10px; }
+  h2 {
+    margin: 0; font-size: clamp(38px, 5.8vw, 78px); line-height: .98;
+    letter-spacing: -.05em; font-weight: 820;
+  }
+  .features { padding: 120px 0 0; }
+  .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); }
+  .feature {
+    padding: 34px 34px 40px 0;
+    border-right: 1px solid var(--line);
+  }
+  .feature:last-child { border-right: 0; padding-right: 0; }
+  .feature + .feature { padding-left: 34px; }
+  .feature .num { font-size: 11px; letter-spacing: .12em; color: var(--green); margin-bottom: 46px; }
+  .feature h3 { margin: 0 0 12px; font-size: 22px; letter-spacing: -.03em; font-weight: 750; }
+  .feature p { margin: 0; font-size: 14px; line-height: 1.8; color: #4b4f45; max-width: 330px; }
+  .feature .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 22px; }
+  .chip { font-size: 10px; letter-spacing: .05em; color: var(--muted); border: 1px solid var(--line); padding: 4px 8px; border-radius: 6px; background: color-mix(in srgb, var(--paper-2) 60%, transparent); }
+
+  /* quote */
+  .quote { margin-top: 110px; background: var(--lime); border-top: 1px solid #b6e247; border-bottom: 1px solid #b6e247; }
+  .quote-inner { width: min(var(--wrap), calc(100% - 48px)); margin: 0 auto; padding: 74px 0 70px; }
+  .quote blockquote { margin: 0; font-size: clamp(30px, 4.4vw, 58px); line-height: 1.12; letter-spacing: -.045em; font-weight: 800; max-width: 980px; }
+  .quote .sub { margin: 26px 0 0; font-size: 13px; color: #2e3a16; max-width: 560px; line-height: 1.8; }
+
+  /* screens */
+  .screens { padding: 118px 0 0; }
+  .screen-big { margin: 0 0 18px; }
+  .shot-link {
+    display: block; background: var(--paper-2); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 8px; cursor: zoom-in;
+    transition: transform .35s var(--ease), box-shadow .35s var(--ease);
+  }
+  .shot-link:hover { transform: translateY(-3px); box-shadow: 0 24px 50px -30px rgba(17,19,14,.35); }
+  .shot-link img { border-radius: 11px; width: 100%; }
+  .shot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .shot-grid .shot-link { padding: 6px; }
+  .shot-grid .shot-link img { border-radius: 10px; }
+  figcaption { display: flex; justify-content: space-between; gap: 12px; margin: 10px 4px 0; font-size: 11px; color: var(--muted); }
+  figcaption b { color: var(--ink); font-weight: 650; }
+
+  /* download */
+  .download { padding: 120px 0 80px; }
+  .download-inner { display: grid; grid-template-columns: 1.05fr .95fr; gap: 80px; align-items: start; border-top: 1px solid var(--line); padding-top: 56px; }
+  .download h2 { margin: 12px 0 20px; }
+  .download .intro { color: #4b4f45; font-size: 15px; line-height: 1.8; max-width: 480px; margin: 0 0 30px; }
+  .platform-list { display: flex; flex-direction: column; gap: 8px; max-width: 500px; }
+  .platform {
+    display: flex; align-items: center; gap: 14px;
+    background: var(--paper-2); border: 1px solid var(--line); border-radius: 12px;
+    padding: 15px 16px; transition: border-color .2s, transform .2s var(--ease), background .2s;
+  }
+  .platform:hover { border-color: var(--ink); transform: translateX(3px); }
+  .platform .os-icon { width: 34px; height: 34px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 6%, transparent); display: grid; place-items: center; flex-shrink: 0; }
+  .platform .os-icon svg { width: 17px; height: 17px; }
+  .platform .p-name { display: block; font-size: 14px; font-weight: 680; }
+  .platform .p-sub { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .platform .arrow { margin-left: auto; color: var(--muted); transition: color .2s, transform .2s; }
+  .platform:hover .arrow { color: var(--green); transform: translateX(2px); }
+  .platform.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .platform.primary .p-sub { color: #a8ac9f; }
+  .platform.primary .os-icon { background: rgba(255,255,255,.09); }
+  .platform.primary .arrow { color: var(--lime); }
+  .fineprint { max-width: 500px; margin: 20px 0 0; font-size: 11px; line-height: 1.8; color: var(--muted); }
+
+  .terminal { background: var(--ink); border-radius: 16px; color: #e9ebdf; overflow: hidden; box-shadow: 0 30px 60px -35px rgba(17,19,14,.6); }
+  .dl-right { display: flex; flex-direction: column; gap: 16px; }
+  .spec-card { border: 1px solid var(--line); background: var(--paper-2); border-radius: 16px; padding: 22px 22px 18px; }
+  .spec-card h4 { margin: 0 0 14px; font-size: 12px; letter-spacing: .1em; color: var(--muted); font-weight: 600; }
+  .spec-row { display: flex; justify-content: space-between; gap: 18px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 12px; }
+  .spec-row:first-of-type { border-top: 0; }
+  .spec-row span { color: var(--muted); }
+  .spec-row b { font-weight: 600; text-align: right; }
+  .term-head { display: flex; align-items: center; justify-content: space-between; padding: 13px 16px; border-bottom: 1px solid rgba(255,255,255,.1); font-size: 11px; color: #a8ac9f; letter-spacing: .04em; }
+  .term-dots { display: flex; gap: 5px; }
+  .term-dots i { width: 8px; height: 8px; border-radius: 50%; background: #3a3d34; display: block; }
+  .terminal pre { margin: 0; padding: 24px 20px 20px; overflow-x: auto; font-size: 12.5px; line-height: 1.95; }
+  .terminal code { font-family: "SFMono-Regular", "Cascadia Code", Consolas, monospace; }
+  .terminal .c { color: #6f7565; }
+  .terminal .g { color: var(--lime); }
+  .term-foot { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-top: 1px solid rgba(255,255,255,.08); font-size: 10px; color: #6f7565; letter-spacing: .04em; }
+  .copy { background: transparent; border: 1px solid rgba(255,255,255,.16); color: #d9dccf; border-radius: 6px; padding: 4px 9px; font-size: 10px; cursor: pointer; }
+  .copy:hover { border-color: var(--lime); color: var(--lime); }
+
+  /* faq */
+  .faq { padding: 0 0 120px; }
+  .faq-grid { border-top: 1px solid var(--line); }
+  details { border-bottom: 1px solid var(--line); padding: 6px 0; }
+  summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 19px 0; font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+  summary::-webkit-details-marker { display: none; }
+  summary .plus { width: 22px; height: 22px; position: relative; flex-shrink: 0; }
+  summary .plus::before, summary .plus::after { content: ""; position: absolute; background: var(--muted); left: 50%; top: 50%; transform: translate(-50%,-50%); transition: transform .25s var(--ease), background .25s; }
+  summary .plus::before { width: 11px; height: 1px; }
+  summary .plus::after { width: 1px; height: 11px; }
+  details[open] summary .plus::after { transform: translate(-50%,-50%) rotate(90deg); opacity: 0; }
+  details[open] summary .plus::before { background: var(--green); }
+  details p { margin: 0 0 22px; font-size: 14px; color: #4b4f45; line-height: 1.85; max-width: 760px; }
+  details p code { font-family: "SFMono-Regular", Consolas, monospace; font-size: 12px; background: color-mix(in srgb, var(--ink) 6%, transparent); padding: 2px 6px; border-radius: 4px; }
+
+  footer { background: var(--ink); color: #dfe2d5; padding: 60px 0 34px; }
+  .foot-top { display: flex; justify-content: space-between; gap: 40px; align-items: flex-start; padding-bottom: 40px; border-bottom: 1px solid rgba(255,255,255,.12); }
+  .foot-brand { display: flex; align-items: center; gap: 12px; }
+  .foot-brand img { width: 36px; height: 36px; border-radius: 10px; }
+  .foot-brand b { font-size: 18px; letter-spacing: -.03em; }
+  .foot-brand span { display: block; font-size: 10px; color: #8d9382; letter-spacing: .12em; margin-top: 2px; }
+  .foot-links { display: flex; gap: 34px; font-size: 12px; color: #a8ac9f; }
+  .foot-links a:hover { color: var(--lime); }
+  .foot-bottom { display: flex; justify-content: space-between; gap: 20px; padding-top: 24px; font-size: 10.5px; color: #7f8574; letter-spacing: .03em; }
+  .foot-bottom a { color: #a8ac9f; }
+  .foot-bottom a:hover { color: var(--lime); }
+
+  /* reveal */
+  .reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s var(--ease), transform .7s var(--ease); }
+  .reveal.in { opacity: 1; transform: none; }
+
+  /* lightbox */
+  .lightbox { position: fixed; inset: 0; z-index: 50; background: rgba(12,14,10,.82); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 30px; cursor: zoom-out; }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: min(1400px, 96vw); max-height: 90vh; border-radius: 12px; box-shadow: 0 40px 100px rgba(0,0,0,.5); }
+
+  @media (max-width: 900px) {
+    .nav-links { display: none; }
+    .hero { padding-top: 108px; }
+    h1 { font-size: clamp(48px, 13.5vw, 104px); }
+    .hero-bottom { flex-direction: column; align-items: flex-start; gap: 26px; }
+    .ticker-inner { grid-template-columns: 1fr 1fr; }
+    .tick { border-left: 0; border-top: 1px solid var(--line); padding: 16px 0; }
+    .tick:nth-child(1), .tick:nth-child(2) { border-top: 0; }
+    .tick:nth-child(even) { padding-left: 22px; border-left: 1px solid var(--line); }
+    .section-head { grid-template-columns: 1fr; gap: 14px; margin-bottom: 36px; }
+    .feature-grid { grid-template-columns: 1fr; }
+    .feature { border-right: 0; border-bottom: 1px solid var(--line); padding: 26px 0 30px !important; }
+    .feature:last-child { border-bottom: 0; }
+    .feature .num { margin-bottom: 18px; }
+    .quote-inner { padding: 50px 0; }
+    .shot-grid { grid-template-columns: 1fr; }
+    .download-inner { grid-template-columns: 1fr; gap: 44px; padding-top: 36px; }
+    .foot-top { flex-direction: column; }
+    .foot-bottom { flex-direction: column; }
+    .version { display: none; }
+  }
+  @media (max-width: 560px) {
+    .wrap { width: calc(100% - 32px); }
+    .nav-inner { width: calc(100% - 32px); height: 60px; }
+    .nav-right .btn { display: none; }
+    .hero { padding-top: 92px; }
+    .hero-bottom { align-items: stretch; }
+    .lede { width: 100%; max-width: 100%; }
+    .hero-actions { width: 100%; flex-direction: column; }
+    .hero-actions .btn { width: 100%; }
+    h1 { letter-spacing: -.05em; }
+    .ticker-inner { width: calc(100% - 32px); }
+    .tick b { font-size: 20px; }
+    .tick span { font-size: 9px; }
+    .shot-frame { padding: 6px; border-radius: 12px; }
+    .shot-frame img { border-radius: 8px; }
+    .quote-inner { width: calc(100% - 32px); }
+    .terminal pre { font-size: 11px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .reveal { opacity: 1; transform: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top" aria-label="VPN233 首页">
+      <img src="assets/icon.png" alt="" width="28" height="28">
+      VPN233
+    </a>
+    <nav class="nav-links" aria-label="主导航">
+      <a href="#features">为什么</a>
+      <a href="#screens">界面</a>
+      <a href="#download">下载</a>
+      <a href="#faq">说明</a>
+    </nav>
+    <div class="nav-right">
+      <span class="version mono">v0.1.0</span>
+      <a class="btn btn-ink" href="#download">下载</a>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap">
+      <div class="eyebrow"><span class="dot"></span> OPEN SOURCE · MIHOMO CLIENT · NO ACCOUNT</div>
+      <h1>网络这条路，<br><span class="accent">自己说了算。</span></h1>
+      <div class="hero-bottom">
+        <p class="lede">
+          VPN233 是一个用 <strong>Go</strong> 写的 mihomo 桌面客户端。
+          没有 Electron，没有广告，没有账号。订阅、策略组、节点延迟、规则、日志，
+          都在一个窗口里。
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-ink" href="#download">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 1.5v8M4.8 6.6 8 9.8l3.2-3.2M2.5 12.5h11"/></svg>
+            下载 Windows 版
+          </a>
+          <a class="btn btn-line" href="https://github.com/neko233-com/vpn233-client" target="_blank" rel="noopener">在 GitHub 上看</a>
+        </div>
+      </div>
+    </div>
+    <div class="hero-shot">
+      <div class="shot-frame">
+        <img src="assets/home.png" alt="VPN233 首页：已连接状态、实时流量、本次下载与上传、网络接管开关" width="1160" height="780" fetchpriority="high">
+      </div>
+      <div class="shot-meta">
+        <span class="tag">VPN233 0.1.0</span>
+        <span>Windows 11 · 浅色主题</span>
+        <span class="spacer"></span>
+        <span class="mono">mihomo v1.19.34</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="ticker" aria-label="项目数字">
+    <div class="ticker-inner">
+      <div class="tick"><b>1</b><span>个二进制</span></div>
+      <div class="tick"><b>0</b><span>个账号</span></div>
+      <div class="tick"><b>3</b><span>个平台</span></div>
+      <div class="tick"><b>GPL</b><span>3.0 开源</span></div>
+    </div>
+  </section>
+
+  <section class="features" id="features">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="section-tag">01 / 为什么</span>
+        <h2>少一点外壳，<br>多一点连接。</h2>
+      </div>
+      <div class="feature-grid">
+        <article class="feature reveal">
+          <div class="num mono">01 — NATIVE</div>
+          <h3>原生，不套壳</h3>
+          <p>Go + MyGo 直接绘制界面，不背一个浏览器。冷启动快，常驻内存低，安装包只有一个 exe。</p>
+          <div class="chips"><span class="chip">No Electron</span><span class="chip">No WebView</span><span class="chip">单文件</span></div>
+        </article>
+        <article class="feature reveal">
+          <div class="num mono">02 — CORE</div>
+          <h3>内核，够硬</h3>
+          <p>内置并固定 mihomo 版本，首次启动自动下载。规则、全局、直连三种模式，fake-ip DNS、TUN 与系统代理都接好了。</p>
+          <div class="chips"><span class="chip">mihomo v1.19.34</span><span class="chip">TUN</span><span class="chip">系统代理</span></div>
+        </article>
+        <article class="feature reveal">
+          <div class="num mono">03 — DAILY</div>
+          <h3>该有的都有</h3>
+          <p>订阅自动更新、策略组切换、节点测速、规则搜索、实时日志、托盘常驻、单实例。没有多余的东西。</p>
+          <div class="chips"><span class="chip">订阅</span><span class="chip">策略组</span><span class="chip">日志</span><span class="chip">托盘</span></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="quote">
+    <div class="quote-inner reveal">
+      <blockquote>代理软件，<br>不该是第二个浏览器。</blockquote>
+      <p class="sub">没有内嵌网页，没有远程配置下发，没有登录墙。它只做一件事：把你的流量，按你写的规则送出去。</p>
+    </div>
+  </section>
+
+  <section class="screens" id="screens">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="section-tag">02 / 界面</span>
+        <h2>每一页，<br>都看得懂。</h2>
+      </div>
+      <figure class="screen-big reveal">
+        <a class="shot-link" href="assets/home.png" data-lightbox>
+          <img src="assets/home.png" alt="VPN233 首页">
+        </a>
+        <figcaption><span><b>首页</b> — 出口、延迟、实时流量与网络接管</span><span class="mono">HOME</span></figcaption>
+      </figure>
+      <div class="shot-grid">
+        <figure class="reveal">
+          <a class="shot-link" href="assets/proxies.png" data-lightbox>
+            <img src="assets/proxies.png" alt="VPN233 节点页：策略组与节点列表">
+          </a>
+          <figcaption><span><b>节点</b> — 策略组、当前节点与延迟</span><span class="mono">PROXIES</span></figcaption>
+        </figure>
+        <figure class="reveal">
+          <a class="shot-link" href="assets/rules.png" data-lightbox>
+            <img src="assets/rules.png" alt="VPN233 规则页：类型、匹配与策略">
+          </a>
+          <figcaption><span><b>规则</b> — 每条请求走哪条路</span><span class="mono">RULES</span></figcaption>
+        </figure>
+        <figure class="reveal">
+          <a class="shot-link" href="assets/logs.png" data-lightbox>
+            <img src="assets/logs.png" alt="VPN233 日志页：内核实时日志">
+          </a>
+          <figcaption><span><b>日志</b> — 内核在说什么</span><span class="mono">LOGS</span></figcaption>
+        </figure>
+        <figure class="reveal">
+          <a class="shot-link" href="assets/settings.png" data-lightbox>
+            <img src="assets/settings.png" alt="VPN233 设置页：端口、接管方式与内核">
+          </a>
+          <figcaption><span><b>设置</b> — 端口、接管方式与内核</span><span class="mono">SETTINGS</span></figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="download" id="download">
+    <div class="wrap">
+      <div class="download-inner">
+        <div class="reveal">
+          <span class="section-tag">03 / 下载</span>
+          <h2>现在，<br>换条路走。</h2>
+          <p class="intro">Windows 安装包不到 5 MB，装完首次启动会自动下载匹配平台的 mihomo 内核。macOS 与 Linux 的构建在 Release 页。</p>
+          <div class="platform-list">
+            <a class="platform primary" href="https://github.com/neko233-com/vpn233-client/releases/latest/download/vpn233-setup-0.1.0-amd64.exe">
+              <span class="os-icon">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.2 4.5v7.1H3V5.5Zm0 13 7.2 1v-7H3v6Zm8.2 1.2L21 21V12.6h-9.8v7.1ZM11.2 4.2 21 3v8.6h-9.8V4.2Z"/></svg>
+              </span>
+              <span><span class="p-name">Windows 安装包</span><span class="p-sub">Windows 10 / 11 · x64 · NSIS · 4.6 MB</span></span>
+              <span class="arrow">↓</span>
+            </a>
+            <a class="platform" href="https://github.com/neko233-com/vpn233-client/releases/latest/download/VPN233.exe">
+              <span class="os-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7.5 20 4v16L4 16.5v-9Z"/><path d="M8 12h8"/></svg>
+              </span>
+              <span><span class="p-name">Windows 免安装</span><span class="p-sub">单文件 · x64 · 14.1 MB</span></span>
+              <span class="arrow">↓</span>
+            </a>
+            <a class="platform" href="https://github.com/neko233-com/vpn233-client/releases">
+              <span class="os-icon">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 2c.1 1.5-.5 2.9-1.6 4-1.1 1.1-2.7 1.9-4.2 1.8-.1-1.4.6-2.9 1.7-3.9C13.5 2.8 15.1 2.1 16.4 2ZM20 17.3c-.5 1.2-.8 1.8-1.5 2.9-1 1.5-2.3 3.3-4 3.3-1.5 0-1.9-1-3.9-1s-2.5 1-4 1c-1.7 0-2.9-1.6-3.9-3.1-2.4-3.7-2.7-8-1.2-10.3C2.7 8.4 4.7 7.4 6.6 7.4c1.8 0 3 .9 4.5.9 1.4 0 2.3-.9 4.4-.9 1.6 0 3.3.9 4.4 2.3-3.9 2.1-3.3 7.6.1 7.6Z"/></svg>
+              </span>
+              <span><span class="p-name">macOS / Linux</span><span class="p-sub">查看 Release 中的构建产物</span></span>
+              <span class="arrow">↗</span>
+            </a>
+          </div>
+          <p class="fineprint">v0.1.0 未做代码签名。Windows SmartScreen 可能提示“未知发布者”，选择「更多信息 → 仍要运行」即可。只从本页或 GitHub Releases 下载。</p>
+        </div>
+
+        <div class="dl-right reveal">
+          <aside class="terminal">
+            <div class="term-head"><span>从源码开始</span><span class="mono">POWERSHELL</span></div>
+            <pre><code><span class="c"># Go 1.27+ / Node 不需要</span>
+<span class="g">git</span> clone https://github.com/neko233-com/vpn233-client
+<span class="g">cd</span> vpn233-client
+<span class="g">go</span> tool mygo dev</code></pre>
+            <div class="term-foot">
+              <span>Go + MyGo v0.11 · 无 cgo</span>
+              <button class="copy" id="copy-build">复制</button>
+            </div>
+          </aside>
+          <div class="spec-card">
+            <h4>运行要求</h4>
+            <div class="spec-row"><span>系统</span><b>Windows 10 1809+ / macOS 12+ / GTK3</b></div>
+            <div class="spec-row"><span>架构</span><b>x64 · arm64</b></div>
+            <div class="spec-row"><span>磁盘</span><b>约 80 MB（含内核）</b></div>
+            <div class="spec-row"><span>首次启动</span><b>需联网下载 mihomo</b></div>
+            <div class="spec-row"><span>权限</span><b>系统代理普通权限；TUN 需管理员</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="faq" id="faq">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="section-tag">04 / 说明</span>
+        <h2>一些实话。</h2>
+      </div>
+      <div class="faq-grid reveal">
+        <details>
+          <summary>需要注册账号或付费吗？<span class="plus"></span></summary>
+          <p>不需要。VPN233 本身没有账号体系，也不卖订阅。你导入自己的 Clash / Mihomo 配置或订阅链接即可。</p>
+        </details>
+        <details>
+          <summary>内核从哪里来？<span class="plus"></span></summary>
+          <p>客户端固定使用 mihomo v1.19.34。首次连接时从 MetaCubeX/mihomo 的 GitHub Release 下载对应平台的内核，放在应用数据目录的 <code>core/</code> 下。也可以在设置里填入自己已有的内核路径。</p>
+        </details>
+        <details>
+          <summary>支持什么订阅格式？<span class="plus"></span></summary>
+          <p>支持标准 Clash / Mihomo YAML，需要至少包含 <code>proxies</code>、<code>proxy-groups</code> 或 <code>proxy-providers</code>。导入后会保留你的节点与规则，只覆写端口、控制器、DNS 等运行时字段。</p>
+        </details>
+        <details>
+          <summary>TUN 模式为什么打不开？<span class="plus"></span></summary>
+          <p>TUN 需要创建虚拟网卡，Windows 上必须以管理员身份运行。普通权限下开关会保持关闭并给出提示。</p>
+        </details>
+        <details>
+          <summary>我的配置存在哪里？<span class="plus"></span></summary>
+          <p>Windows：<code>%APPDATA%\VPN233</code>；macOS：<code>~/Library/Application Support/VPN233</code>；Linux：<code>~/.local/share/VPN233</code>。卸载程序不会自动删除这些文件。</p>
+        </details>
+        <details>
+          <summary>为什么只有 Windows 安装包？<span class="plus"></span></summary>
+          <p>v0.1.0 首先在本机验证了 Windows 端到端流程。macOS 与 Linux 的构建由 GitHub Actions 产出，源代码也可以直接 <code>go tool mygo build</code>。</p>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-top">
+      <div class="foot-brand">
+        <img src="assets/icon.png" alt="" width="36" height="36">
+        <div><b>VPN233</b><span>MIHOMO DESKTOP CLIENT</span></div>
+      </div>
+      <div class="foot-links">
+        <a href="https://github.com/neko233-com/vpn233-client" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/neko233-com/vpn233-client/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/neko233-com/vpn233-client/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>
+        <a href="https://github.com/MetaCubeX/mihomo" target="_blank" rel="noopener">mihomo</a>
+        <a href="https://github.com/egoist/mygo" target="_blank" rel="noopener">MyGo</a>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 neko233 · 请遵守当地法律法规，仅用于合法网络访问。</span>
+      <span>Built with Go + MyGo · mihomo inside</span>
+    </div>
+  </div>
+</footer>
+
+<div class="lightbox" id="lightbox" aria-hidden="true"><img alt=""></div>
+
+<script>
+  const nav = document.getElementById('nav');
+  const onScroll = () => nav.classList.toggle('scrolled', window.scrollY > 12);
+  onScroll();
+  addEventListener('scroll', onScroll, { passive: true });
+
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.06 });
+  document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+
+  const lb = document.getElementById('lightbox');
+  const lbImg = lb.querySelector('img');
+  document.querySelectorAll('[data-lightbox]').forEach((a) => {
+    a.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      lbImg.src = a.getAttribute('href');
+      lbImg.alt = a.querySelector('img')?.alt || '';
+      lb.classList.add('open');
+      lb.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+    });
+  });
+  const closeLb = () => {
+    lb.classList.remove('open');
+    lb.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+  };
+  lb.addEventListener('click', closeLb);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLb(); });
+
+  const copyBtn = document.getElementById('copy-build');
+  copyBtn?.addEventListener('click', async () => {
+    const text = 'git clone https://github.com/neko233-com/vpn233-client\ncd vpn233-client\ngo tool mygo dev';
+    try {
+      await navigator.clipboard.writeText(text);
+      copyBtn.textContent = '已复制';
+      setTimeout(() => { copyBtn.textContent = '复制'; }, 1600);
+    } catch {
+      copyBtn.textContent = '复制失败';
+    }
+  });
+</script>
+</body>
+</html>
