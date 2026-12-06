@@ -58,6 +58,18 @@ func TestWindowRendersAndNavigates(t *testing.T) {
 	}
 }
 
+func TestHideOnClose(t *testing.T) {
+	if !hideOnClose(true, false) {
+		t.Fatal("window close should hide while the tray is alive")
+	}
+	if hideOnClose(false, false) {
+		t.Fatal("window close should exit when there is no tray")
+	}
+	if hideOnClose(true, true) {
+		t.Fatal("quit must not be intercepted by the hide path")
+	}
+}
+
 func TestTrayIconIsA32pxPNG(t *testing.T) {
 	img, err := png.Decode(bytes.NewReader(trayIcon()))
 	if err != nil {

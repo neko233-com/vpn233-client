@@ -1,7 +1,7 @@
 {
   "name": "VPN233",
   "identifier": "com.neko233.vpn233",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "out": "build",
   "ios": {
     "minimumSystemVersion": "17.0"

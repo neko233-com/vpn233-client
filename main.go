@@ -14,6 +14,12 @@ import (
 	appui "github.com/neko233-com/vpn233-client/internal/ui"
 )
 
+// hideOnClose reports whether clicking the window close button should hide to
+// the tray. A real quit must not be intercepted by the same hide path.
+func hideOnClose(hasTray, quitRequested bool) bool {
+	return hasTray && !quitRequested
+}
+
 func main() {
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
@@ -41,8 +47,9 @@ func main() {
 	}
 
 	var (
-		win  *mygo.Window
-		tray *mygo.Tray
+		win           *mygo.Window
+		tray          *mygo.Tray
+		quitRequested bool
 	)
 
 	mygo.App.OnSecondInstance(func([]string, string) {
@@ -51,8 +58,13 @@ func main() {
 			win.Focus()
 		}
 	})
-	mygo.App.OnWindowAllClosed(func() {}) // the tray keeps the app alive
+	mygo.App.OnWindowAllClosed(func() {
+		if tray == nil {
+			mygo.App.Quit()
+		}
+	}) // a live tray keeps the app alive
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
+		quitRequested = true
 		a.Shutdown()
 		if tray != nil {
 			tray.Destroy()
@@ -72,7 +84,7 @@ func main() {
 		a.Post = win.Update
 		u.Attach(win)
 		win.OnClose(func(e *mygo.CloseEvent) {
-			if tray == nil {
+			if !hideOnClose(tray != nil, quitRequested) {
 				return
 			}
 			e.PreventDefault()
