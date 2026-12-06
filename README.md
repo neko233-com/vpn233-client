@@ -34,13 +34,13 @@
 
 | 平台 | 文件 |
 | --- | --- |
-| Windows x64 | `vpn233-setup-0.3.0-amd64.exe`（NSIS 安装包）/ `VPN233.exe`（免安装） |
-| macOS Universal | `vpn233-0.3.0.dmg`（实验性） |
-| Linux amd64 | `vpn233_0.3.0_amd64.deb` / `vpn233-0.3.0-1.x86_64.rpm` / `vpn233-0.3.0-linux-amd64.tar.gz`（实验性） |
+| Windows x64 | `vpn233-setup-0.4.0-amd64.exe`（NSIS 安装包）/ `VPN233.exe`（免安装） |
+| macOS Universal | `vpn233-0.4.0.dmg`（实验性） |
+| Linux amd64 | `vpn233_0.4.0_amd64.deb` / `vpn233-0.4.0-1.x86_64.rpm` / `vpn233-0.4.0-linux-amd64.tar.gz`（实验性） |
 
 每个安装包的 SHA-256 在 Release 的 `checksums.txt`。
 
-> v0.3.0 没有代码签名。Windows SmartScreen 可能提示“未知发布者”，选择“更多信息 → 仍要运行”。
+> v0.4.0 没有代码签名。Windows SmartScreen 可能提示“未知发布者”，选择“更多信息 → 仍要运行”。
 > 安装后没有演示订阅或假流量；首次启动从空订阅开始，这点和 Clash Verge 一致。
 
 ## 快速开始
