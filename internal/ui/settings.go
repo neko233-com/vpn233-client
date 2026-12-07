@@ -127,7 +127,7 @@ func (u *UI) settingsContent(c *ui.Context) {
 						ui.Text(c, "启动页").FontSize(11).Bold()
 						ui.Text(c, "下次打开 VPN233 停在哪个页面").FontSize(9).TextColor(t.TextMuted)
 					})
-					ui.Select(c, &u.startPage, []string{"首页", "节点", "地图", "连接", "订阅", "规则", "日志", "测试", "进程", "设置"}).Width(124).OnChange(func() {
+					ui.Select(c, &u.startPage, []string{"首页", "订阅", "节点", "测试", "地图", "连接", "规则", "日志", "进程", "设置"}).Width(124).OnChange(func() {
 						a.Settings.StartPage = startPageValue(u.startPage)
 						a.Save()
 					})
@@ -161,6 +161,45 @@ func (u *UI) settingsContent(c *ui.Context) {
 					})
 				})
 			})
+
+			if u.UpdateCheck != nil {
+				card(c, func() {
+					cardHeader(c, iconDownload, "客户端更新", "签名更新与自动安装")
+					ui.Divider(c)
+					settingRow(c, "自动检查更新", "启动后和每天检查 GitHub Release", func() {
+						on := u.UpdateAuto != nil && u.UpdateAuto()
+						ui.Switch(c, &on).OnChange(func() {
+							if u.UpdateSetAuto != nil {
+								u.UpdateSetAuto(on)
+							}
+						})
+					})
+					ui.Divider(c)
+					settingRow(c, "自动下载安装", "发现新版本后静默下载，下次启动生效", func() {
+						on := u.UpdateAutoDownload != nil && u.UpdateAutoDownload()
+						ui.Switch(c, &on).OnChange(func() {
+							if u.UpdateSetAutoDownload != nil {
+								u.UpdateSetAutoDownload(on)
+							}
+						})
+					})
+					ui.Divider(c)
+					kvRow(c, "当前版本", mygo.App.Version())
+					if u.UpdateAvailable != nil {
+						if v := u.UpdateAvailable(); v != "" {
+							kvRow(c, "可用版本", "v"+strings.TrimPrefix(v, "v"))
+						}
+					}
+					ui.Row(c).FillWidth().Gap(7).Children(func() {
+						if ui.Button(c, "检查更新").Clicked() {
+							u.UpdateCheck()
+						}
+						if ui.Button(c, "打开发布页").Clicked() {
+							c.OpenURL("https://github.com/neko233-com/vpn233-client/releases")
+						}
+					})
+				})
+			}
 
 			card(c, func() {
 				cardHeader(c, iconServer, "内核", "mihomo 与控制器")

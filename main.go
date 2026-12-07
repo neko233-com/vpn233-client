@@ -9,6 +9,8 @@ import (
 	"os"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/updater"
+	"github.com/egoist/mygo/plugins/updater/native"
 	"github.com/egoist/mygo/ui"
 	"github.com/neko233-com/vpn233-client/internal/app"
 	appui "github.com/neko233-com/vpn233-client/internal/ui"
@@ -21,6 +23,7 @@ func hideOnClose(hasTray, quitRequested bool) bool {
 }
 
 func main() {
+	mygo.Use(native.Plugin)
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
@@ -44,6 +47,12 @@ func main() {
 		log.Fatal(err)
 	}
 	u := appui.New(a)
+	u.UpdateCheck = updater.CheckForUpdates
+	u.UpdateAuto = updater.AutomaticChecks
+	u.UpdateSetAuto = updater.SetAutomaticChecks
+	u.UpdateAutoDownload = updater.AutomaticDownloads
+	u.UpdateSetAutoDownload = updater.SetAutomaticDownloads
+	u.UpdateAvailable = updater.AvailableVersion
 	u.Page = appui.StartPage(a.Settings.StartPage)
 	if mygo.IsDev() {
 		// Handy when developing visual changes: start on another page.
@@ -126,6 +135,8 @@ func newTray(a *app.App, win func() *mygo.Window) *mygo.Tray {
 		mygo.Separator(),
 		{Label: "系统代理", Type: mygo.MenuItemCheckbox, Checked: a.Settings.SystemProxy,
 			Click: func(it *mygo.MenuItem, _ *mygo.Window) { a.SetSystemProxy(it.Checked) }},
+		mygo.Separator(),
+		updater.MenuItem(),
 		mygo.Separator(),
 		{Role: mygo.RoleQuit},
 	})

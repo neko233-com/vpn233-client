@@ -49,7 +49,16 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y nsis
 
       - name: Build
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: go tool mygo build -platform "${{ matrix.platform }}"
+
+      - name: Verify signed update artifact
+        run: |
+          test -n "$(find build -type f -name 'update-*.json' -print -quit)" || {
+            echo "no signed update manifest: MYGO_UPDATER_PRIVATE_KEY is missing or invalid" >&2
+            exit 1
+          }
 
       - uses: actions/upload-artifact@v7
         with:
@@ -78,26 +87,37 @@ jobs:
               --title "VPN233 $tag" --generate-notes
           fi
 
-          # actions/download-artifact puts each artifact in its own
-          # directory, and the uploaded build/* keeps the platform dir.
-          # So the real layout is dist/<artifact>/<platform>/*.
+          # Publish every file mygo build writes, not just installers: the
+          # update archive and update-<platform>.json manifest are what makes
+          # installed copies update themselves. Upload update manifests last
+          # so a client never sees a manifest whose archive is missing.
           shopt -s nullglob
-          files=(
-            dist/*/windows-amd64/*.exe
-            dist/*/darwin-universal/*.dmg
-            dist/*/linux-amd64/*.deb
-            dist/*/linux-amd64/*.rpm
-            dist/*/linux-amd64/*.tar.gz
-          )
+          files=()
+          while IFS= read -r -d '' f; do files+=("$f"); done < <(find dist -type f ! -name checksums.txt ! -name SHA256SUMS ! -name install.ps1 ! -name install.sh -print0)
           if [ ${#files[@]} -eq 0 ]; then
-            echo "no installers matched" >&2
+            echo "no build files matched" >&2
             exit 1
           fi
-          printf '%s\n' "${files[@]}"
+          manifests=()
+          updates=()
+          for f in "${files[@]}"; do
+            case "$(basename "$f")" in
+              update-*.json) updates+=("$f") ;;
+              *) manifests+=("$f") ;;
+            esac
+          done
+          if [ ${#updates[@]} -eq 0 ]; then
+            echo "no update manifests to publish" >&2
+            exit 1
+          fi
+          printf '%s\n' "${manifests[@]}"
           : > dist/checksums.txt
           for f in "${files[@]}"; do
             h=$(sha256sum "$f" | awk '{print $1}')
             printf '%s  %s\n' "$h" "$(basename "$f")" >> dist/checksums.txt
           done
-          gh release upload "$tag" "${files[@]}" dist/checksums.txt \
-            --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "$tag" "${manifests[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+          for f in "${updates[@]}"; do
+            gh release upload "$tag" "$f" --clobber --repo "$GITHUB_REPOSITORY"
+          done
+          gh release upload "$tag" dist/checksums.txt --clobber --repo "$GITHUB_REPOSITORY"

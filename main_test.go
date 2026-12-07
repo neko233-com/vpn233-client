@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"image/png"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -55,6 +56,27 @@ func TestWindowRendersAndNavigates(t *testing.T) {
 	}
 	if !tt.HasText("网络") || !tt.HasText("内核") {
 		t.Fatalf("settings page did not render: %q", tt.Texts())
+	}
+}
+
+func TestSidebarUsesDailyOrder(t *testing.T) {
+	a, err := app.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := appui.New(a)
+	tt := ui.NewTester(u.View, 1160, 780)
+	text := strings.Join(tt.Texts(), "\n")
+	last := -1
+	for _, label := range []string{"首页", "订阅", "节点", "测试", "地图", "连接", "规则", "日志", "进程", "设置"} {
+		at := strings.Index(text, label)
+		if at < 0 {
+			t.Fatalf("sidebar label %q missing", label)
+		}
+		if at <= last {
+			t.Fatalf("sidebar label %q is out of order", label)
+		}
+		last = at
 	}
 }
 

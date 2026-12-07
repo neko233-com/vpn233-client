@@ -1,8 +1,15 @@
 {
   "name": "VPN233",
   "identifier": "com.neko233.vpn233",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "out": "build",
+  "windows": {
+    "installerInclude": "installer/windows.nsh"
+  },
+  "updates": {
+    "publicKey": "FltF2bD8vpVzbX7AEryNIVrT+IeaDgSmEqr3nkkSmzM=",
+    "github": "neko233-com/vpn233-client"
+  },
   "ios": {
     "minimumSystemVersion": "17.0"
   },

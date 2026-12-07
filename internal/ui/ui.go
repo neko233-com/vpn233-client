@@ -76,6 +76,13 @@ type UI struct {
 	exitOpen bool
 	killOpen bool
 	win      *mygo.Window
+
+	UpdateCheck           func()
+	UpdateAuto            func() bool
+	UpdateSetAuto         func(bool)
+	UpdateAutoDownload    func() bool
+	UpdateSetAutoDownload func(bool)
+	UpdateAvailable       func() string
 }
 
 // New makes the view for a.
@@ -228,17 +235,17 @@ func (u *UI) sidebar(c *ui.Context) {
 
 		ui.Column(c).Gap(2).Children(func() {
 			u.navItem(c, PageHome, iconHome, "首页", "")
+			u.navItem(c, PageProfiles, iconLayers, "订阅", "")
 			u.navItem(c, PageProxies, iconNodes, "节点", "")
+			u.navItem(c, PageTests, iconTest, "测试", "")
 			u.navItem(c, PageMap, iconGlobe, "地图", "")
 			badge := ""
 			if u.A.Connections > 0 {
 				badge = fmt.Sprintf("%d", u.A.Connections)
 			}
 			u.navItem(c, PageConnections, iconLink, "连接", badge)
-			u.navItem(c, PageProfiles, iconLayers, "订阅", "")
 			u.navItem(c, PageRules, iconRules, "规则", "")
 			u.navItem(c, PageLogs, iconLogs, "日志", "")
-			u.navItem(c, PageTests, iconTest, "测试", "")
 			u.navItem(c, PageProcesses, iconProcess, "进程", "")
 			u.navItem(c, PageSettings, iconGear, "设置", "")
 		}).Grow(1)
