@@ -18,6 +18,10 @@ import (
 // HandleTunArgs runs the two privileged helper modes before the GUI starts.
 // It reports whether the process was a helper and should exit.
 func HandleTunArgs(args []string) bool {
+	if hasArg(args, "--uninstall-cleanup") {
+		uninstallCleanup()
+		return true
+	}
 	if !hasArg(args, "--install-tun-task") && !hasArg(args, "--tun-helper") {
 		return false
 	}
@@ -83,6 +87,19 @@ func installTunTask(dataDir, sid string) {
 	}
 	protectedExe := filepath.Join(protectedDir, "VPN233.exe")
 	protectedCore := filepath.Join(protectedDir, "mihomo.exe")
+	// Apply the directory ACL before writing the helper files so they inherit
+	// the read/execute ACE for normal users. The scheduled task runs as the
+	// logged-on user, not as the elevated installer.
+	if out, err := exec.Command("icacls.exe", protectedDir,
+		"/inheritance:r",
+		"/grant:r", "*S-1-5-32-544:(OI)(CI)F",
+		"/grant:r", "*S-1-5-18:(OI)(CI)F",
+		"/grant:r", "*S-1-5-32-545:(OI)(CI)RX").CombinedOutput(); err != nil {
+		writeTaskErr(errFile, fmt.Errorf("保护 TUN helper 目录：%v %s", err, strings.TrimSpace(string(out))))
+		return
+	}
+	_ = os.Remove(protectedExe)
+	_ = os.Remove(protectedCore)
 	if err := copyFile(exe, protectedExe); err != nil {
 		writeTaskErr(errFile, fmt.Errorf("复制 TUN helper：%w", err))
 		return
@@ -91,15 +108,12 @@ func installTunTask(dataDir, sid string) {
 		writeTaskErr(errFile, fmt.Errorf("复制 TUN 内核：%w", err))
 		return
 	}
-	// ProgramData is administrator-owned, but make the boundary explicit:
-	// the elevated task must never execute code from a user-writable folder.
-	if out, err := exec.Command("icacls.exe", protectedDir,
-		"/inheritance:r",
-		"/grant:r", "*S-1-5-32-544:F",
-		"/grant:r", "*S-1-5-18:F",
-		"/grant:r", "*S-1-5-32-545:RX").CombinedOutput(); err != nil {
-		writeTaskErr(errFile, fmt.Errorf("保护 TUN helper 目录：%v %s", err, strings.TrimSpace(string(out))))
-		return
+	for _, p := range []string{protectedExe, protectedCore} {
+		if out, err := exec.Command("icacls.exe", p,
+			"/grant:r", "*S-1-5-32-545:RX").CombinedOutput(); err != nil {
+			writeTaskErr(errFile, fmt.Errorf("授权 TUN 文件：%v %s", err, strings.TrimSpace(string(out))))
+			return
+		}
 	}
 	xmlPath := filepath.Join(dataDir, "tun-task.xml")
 	if err := os.MkdirAll(dataDir, 0o755); err != nil {
@@ -288,4 +302,46 @@ func runTunHelper(dataDir string) {
 func cleanupHelper(pidPath, stopPath string) {
 	_ = os.Remove(pidPath)
 	_ = os.Remove(stopPath)
+}
+
+// uninstallCleanup removes the privileged helper state that a per-user
+// uninstaller cannot remove by itself. It re-launches once with runas.
+func uninstallCleanup() {
+	if !elevated() {
+		exe, err := os.Executable()
+		if err != nil {
+			return
+		}
+		ps := fmt.Sprintf("Start-Process -FilePath %q -ArgumentList '--uninstall-cleanup','--elevated' -Verb RunAs -Wait", exe)
+		cmd := exec.Command("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps)
+		hideWindow(cmd)
+		_ = cmd.Run()
+		return
+	}
+
+	_ = exec.Command("schtasks.exe", "/End", "/TN", tunTaskName).Run()
+	_ = exec.Command("schtasks.exe", "/Delete", "/TN", tunTaskName, "/F").Run()
+	time.Sleep(300 * time.Millisecond)
+
+	programData := os.Getenv("ProgramData")
+	if programData == "" {
+		programData = `C:\ProgramData`
+	}
+	_ = os.RemoveAll(filepath.Join(programData, "VPN233"))
+	_ = os.Remove(filepath.Join(programData, "Microsoft", "Windows", "Start Menu", "Programs", "VPN233.lnk"))
+
+	key := `HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\com.neko233.vpn233`
+	_ = exec.Command("reg.exe", "delete", key, "/f").Run()
+	_ = exec.Command("reg.exe", "delete", `HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\com.neko233.vpn233`, "/f").Run()
+
+	profile := os.Getenv("USERPROFILE")
+	if profile != "" {
+		_ = os.Remove(filepath.Join(profile, "Desktop", "VPN233.lnk"))
+		_ = os.Remove(filepath.Join(profile, "AppData", "Roaming", "Microsoft", "Windows", "Start Menu", "Programs", "VPN233.lnk"))
+	}
+	public := os.Getenv("PUBLIC")
+	if public == "" {
+		public = `C:\Users\Public`
+	}
+	_ = os.Remove(filepath.Join(public, "Desktop", "VPN233.lnk"))
 }
