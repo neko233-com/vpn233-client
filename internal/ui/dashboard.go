@@ -10,7 +10,6 @@ import (
 	"github.com/neko233-com/vpn233-client/internal/app"
 	"github.com/neko233-com/vpn233-client/internal/geo"
 	"github.com/neko233-com/vpn233-client/internal/profile"
-	"github.com/neko233-com/vpn233-client/internal/sysproxy"
 )
 
 func modeIndex(m string) int {
@@ -87,10 +86,6 @@ func (u *UI) dashboardContent(c *ui.Context) {
 						a.SetSystemProxy(!a.Settings.SystemProxy)
 					})
 					u.takeoverButton(c, iconBolt, "TUN 模式", "接管全部流量", a.Settings.Tun, func() {
-						if !a.Settings.Tun && !sysproxy.IsElevated() {
-							a.Notify("TUN 需要管理员权限，请以管理员身份重新打开 VPN233")
-							return
-						}
 						a.Settings.Tun = !a.Settings.Tun
 						a.SetNetwork()
 					})

@@ -1,9 +1,14 @@
 version: '3'
 
 vars:
-  VERSION: v0.7.0
+  VERSION: v0.8.0
 
 tasks:
+  core:
+    desc: 下载固定版本 mihomo 到 resources（安装包内置）
+    cmds:
+      - powershell -NoProfile -ExecutionPolicy Bypass -File scripts/fetch-core.ps1
+
   dev:
     desc: 热重载开发
     cmds:
@@ -37,20 +42,20 @@ tasks:
       - task: spec
 
   build:
-    desc: 本机打包
-    deps: [check]
+    desc: 本机打包（内置内核）
+    deps: [check, core]
     cmds:
       - go tool mygo build -version {{.VERSION}}
 
   package:
-    desc: 三平台打包
+    desc: 三平台打包（CI 负责各平台内核）
     deps: [check]
     cmds:
       - go tool mygo build -version {{.VERSION}} -platform windows/amd64,darwin/universal,linux/amd64
 
   release:
     desc: 本地出包（tag 与上传需自己确认）
-    deps: [check]
+    deps: [check, core]
     cmds:
       - go tool mygo build -version {{.VERSION}}
       - echo "产物在 build/windows-amd64，发布前先 git tag {{.VERSION}} 并 push"

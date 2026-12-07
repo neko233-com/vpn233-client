@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/plugins/updater/native"
 	"github.com/egoist/mygo/ui"
 	"github.com/neko233-com/vpn233-client/internal/app"
+	"github.com/neko233-com/vpn233-client/internal/core"
 	appui "github.com/neko233-com/vpn233-client/internal/ui"
 )
 
@@ -23,6 +24,11 @@ func hideOnClose(hasTray, quitRequested bool) bool {
 }
 
 func main() {
+	// The elevated TUN helper and task installer run before any GUI or
+	// single-instance machinery; they are not a second app instance.
+	if core.HandleTunArgs(os.Args[1:]) {
+		return
+	}
 	mygo.Use(native.Plugin)
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
@@ -45,6 +51,9 @@ func main() {
 	a, err := app.New(dataDir)
 	if err != nil {
 		log.Fatal(err)
+	}
+	if dir, err := mygo.App.Path(mygo.PathResources); err == nil {
+		a.UseBundledCore(dir)
 	}
 	u := appui.New(a)
 	u.UpdateCheck = updater.CheckForUpdates

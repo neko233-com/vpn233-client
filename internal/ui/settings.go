@@ -7,7 +7,6 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	"github.com/neko233-com/vpn233-client/internal/sysproxy"
 )
 
 func (u *UI) settings(c *ui.Context) {
@@ -38,13 +37,9 @@ func (u *UI) settingsContent(c *ui.Context) {
 					ui.Switch(c, &on).OnChange(func() { a.SetSystemProxy(on) })
 				})
 				ui.Divider(c)
-				settingRow(c, "TUN 模式", "在网络层接管全部 TCP / UDP，需要管理员权限", func() {
+				settingRow(c, "TUN 模式", "首次启用会请求一次系统授权，之后免管理员运行", func() {
 					on := a.Settings.Tun
 					ui.Switch(c, &on).OnChange(func() {
-						if on && !sysproxy.IsElevated() {
-							a.Notify("TUN 需要管理员权限，请以管理员身份重新打开 VPN233")
-							return
-						}
 						a.Settings.Tun = on
 						a.SetNetwork()
 					})

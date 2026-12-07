@@ -2,6 +2,14 @@
 /.mygo/
 mygo_windows_*.syso
 
+# mihomo is staged into the installer by scripts/fetch-core.ps1 and CI.
+/resources/windows-amd64/mihomo.exe
+/resources/windows-arm64/mihomo.exe
+/resources/linux-amd64/mihomo
+/resources/linux-arm64/mihomo
+/resources/darwin-amd64/mihomo
+/resources/darwin-arm64/mihomo
+
 /vpn233-client
 
 /.cloudflare/

@@ -10,3 +10,14 @@
   StrCpy $INSTDIR "C:\VPN\VPN233"
 vpn233KeepInstallDir:
 !macroend
+
+; The TUN helper task is created on demand by the app. Remove it on uninstall
+; so it cannot point at a deleted executable.
+!macro customUnInstall
+  nsExec::Exec 'schtasks /End /TN "VPN233Core"'
+  Pop $0
+  nsExec::Exec 'schtasks /Delete /TN "VPN233Core" /F'
+  Pop $0
+  RMDir /r "$COMMONAPPDATA\VPN233"
+!macroend
+

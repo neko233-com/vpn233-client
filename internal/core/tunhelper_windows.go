@@ -1,0 +1,291 @@
+//go:build windows
+
+package core
+
+import (
+	"encoding/binary"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf16"
+)
+
+// HandleTunArgs runs the two privileged helper modes before the GUI starts.
+// It reports whether the process was a helper and should exit.
+func HandleTunArgs(args []string) bool {
+	if !hasArg(args, "--install-tun-task") && !hasArg(args, "--tun-helper") {
+		return false
+	}
+	if hasArg(args, "--install-tun-task") {
+		installTunTask(argValue(args, "--data"), argValue(args, "--sid"))
+		return true
+	}
+	runTunHelper(argValue(args, "--data"))
+	return true
+}
+
+func hasArg(args []string, name string) bool {
+	for _, a := range args {
+		if a == name {
+			return true
+		}
+	}
+	return false
+}
+
+func argValue(args []string, name string) string {
+	for i, a := range args {
+		if a == name && i+1 < len(args) {
+			return args[i+1]
+		}
+		if strings.HasPrefix(a, name+"=") {
+			return strings.TrimPrefix(a, name+"=")
+		}
+	}
+	return ""
+}
+
+func installTunTask(dataDir, sid string) {
+	if dataDir == "" || !elevated() {
+		return
+	}
+	errFile := filepath.Join(dataDir, "tun-task.err")
+	_ = os.Remove(errFile)
+	exe, err := os.Executable()
+	if err != nil {
+		writeTaskErr(errFile, err)
+		return
+	}
+	if sid == "" || !strings.HasPrefix(sid, "S-1-5-") {
+		sid, err = currentUserSID()
+		if err != nil {
+			writeTaskErr(errFile, err)
+			return
+		}
+	}
+	corePath := filepath.Join(filepath.Dir(exe), "mihomo.exe")
+	if st, err := os.Stat(corePath); err != nil || st.IsDir() {
+		writeTaskErr(errFile, fmt.Errorf("安装目录缺少内置内核：%s", corePath))
+		return
+	}
+	protectedDir := filepath.Join(os.Getenv("ProgramData"), "VPN233")
+	if protectedDir == `VPN233` {
+		protectedDir = `C:\ProgramData\VPN233`
+	}
+	if err := os.MkdirAll(protectedDir, 0o755); err != nil {
+		writeTaskErr(errFile, err)
+		return
+	}
+	protectedExe := filepath.Join(protectedDir, "VPN233.exe")
+	protectedCore := filepath.Join(protectedDir, "mihomo.exe")
+	if err := copyFile(exe, protectedExe); err != nil {
+		writeTaskErr(errFile, fmt.Errorf("复制 TUN helper：%w", err))
+		return
+	}
+	if err := copyFile(corePath, protectedCore); err != nil {
+		writeTaskErr(errFile, fmt.Errorf("复制 TUN 内核：%w", err))
+		return
+	}
+	// ProgramData is administrator-owned, but make the boundary explicit:
+	// the elevated task must never execute code from a user-writable folder.
+	if out, err := exec.Command("icacls.exe", protectedDir,
+		"/inheritance:r",
+		"/grant:r", "*S-1-5-32-544:F",
+		"/grant:r", "*S-1-5-18:F",
+		"/grant:r", "*S-1-5-32-545:RX").CombinedOutput(); err != nil {
+		writeTaskErr(errFile, fmt.Errorf("保护 TUN helper 目录：%v %s", err, strings.TrimSpace(string(out))))
+		return
+	}
+	xmlPath := filepath.Join(dataDir, "tun-task.xml")
+	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+		writeTaskErr(errFile, err)
+		return
+	}
+	if err := writeUTF16File(xmlPath, tunTaskXML(protectedExe, dataDir, sid)); err != nil {
+		writeTaskErr(errFile, err)
+		return
+	}
+	cmd := exec.Command("schtasks.exe", "/Create", "/XML", xmlPath, "/TN", tunTaskName, "/F")
+	hideWindow(cmd)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		writeTaskErr(errFile, fmt.Errorf("注册 TUN 任务失败：%v %s", err, strings.TrimSpace(string(out))))
+		return
+	}
+	_ = os.Remove(errFile)
+}
+
+func writeTaskErr(path string, err error) {
+	_ = os.WriteFile(path, []byte(err.Error()), 0o644)
+}
+
+func tunTaskXML(exe, dataDir, sid string) string {
+	args := `--tun-helper --data "` + dataDir + `"`
+	return `<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>VPN233 TUN core helper</Description>
+  </RegistrationInfo>
+  <Triggers />
+  <Principals>
+    <Principal id="Author">
+      <UserId>` + xmlEscape(sid) + `</UserId>
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>HighestAvailable</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>false</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+    <IdleSettings>
+      <StopOnIdleEnd>false</StopOnIdleEnd>
+      <RestartOnIdle>false</RestartOnIdle>
+    </IdleSettings>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Enabled>true</Enabled>
+    <Hidden>true</Hidden>
+    <RunOnlyIfIdle>false</RunOnlyIfIdle>
+    <WakeToRun>false</WakeToRun>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Priority>7</Priority>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>` + xmlEscape(exe) + `</Command>
+      <Arguments>` + xmlEscape(args) + `</Arguments>
+    </Exec>
+  </Actions>
+</Task>
+`
+}
+
+func xmlEscape(s string) string {
+	r := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&apos;")
+	return r.Replace(s)
+}
+
+// schtasks rejects UTF-8 task XML; it expects a UTF-16 little-endian file
+// with a BOM.
+func writeUTF16File(path, content string) error {
+	units := utf16.Encode([]rune(content))
+	buf := make([]byte, 2+len(units)*2)
+	buf[0], buf[1] = 0xff, 0xfe
+	for i, u := range units {
+		binary.LittleEndian.PutUint16(buf[2+i*2:], u)
+	}
+	return os.WriteFile(path, buf, 0o644)
+}
+
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	tmp := dst + ".tmp"
+	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o755)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err := out.Close(); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	_ = os.Remove(dst)
+	return os.Rename(tmp, dst)
+}
+
+func runTunHelper(dataDir string) {
+	if dataDir == "" || !elevated() {
+		return
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	corePath := filepath.Join(filepath.Dir(exe), "mihomo.exe")
+	if st, err := os.Stat(corePath); err != nil || st.IsDir() {
+		return
+	}
+	config := filepath.Join(dataDir, "profiles", "runtime.yaml")
+	if st, err := os.Stat(config); err != nil || st.IsDir() {
+		return
+	}
+	coreDir := filepath.Join(dataDir, "core")
+	logDir := filepath.Join(dataDir, "logs")
+	_ = os.MkdirAll(coreDir, 0o755)
+	_ = os.MkdirAll(logDir, 0o755)
+	logPath := filepath.Join(logDir, "core.log")
+	pidPath := filepath.Join(dataDir, "tun.pid")
+	stopPath := filepath.Join(dataDir, "tun.stop")
+	parentPath := filepath.Join(dataDir, "tun.parent")
+	_ = os.Remove(pidPath)
+
+	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+	if err != nil {
+		return
+	}
+	cmd := exec.Command(corePath, "-d", coreDir, "-f", config)
+	cmd.Dir = coreDir
+	cmd.Stdout = f
+	cmd.Stderr = f
+	hideWindow(cmd)
+	if err := cmd.Start(); err != nil {
+		f.Close()
+		return
+	}
+	pid := cmd.Process.Pid
+	_ = os.WriteFile(pidPath, []byte(strconv.Itoa(pid)), 0o644)
+	parent := readIntFile(parentPath)
+
+	done := make(chan struct{})
+	go func() {
+		_ = cmd.Wait()
+		close(done)
+	}()
+	ticker := time.NewTicker(400 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-done:
+			cleanupHelper(pidPath, stopPath)
+			f.Close()
+			return
+		case <-ticker.C:
+			stop := false
+			if _, err := os.Stat(stopPath); err == nil {
+				stop = true
+			}
+			if parent > 0 && !processAlive(uint32(parent)) {
+				stop = true
+			}
+			if stop {
+				if cmd.Process != nil {
+					_ = cmd.Process.Kill()
+				}
+				<-done
+				cleanupHelper(pidPath, stopPath)
+				f.Close()
+				return
+			}
+		}
+	}
+}
+
+func cleanupHelper(pidPath, stopPath string) {
+	_ = os.Remove(pidPath)
+	_ = os.Remove(stopPath)
+}

@@ -26,17 +26,21 @@ const PinnedCoreVersion = "v1.19.34"
 
 // Manager owns the core binary, its home directory and the process.
 type Manager struct {
-	Dir       string // core home: cache, geo files, providers
-	BinPath   string // executable
-	LogDir    string
-	mu        sync.Mutex
-	cmd       *exec.Cmd
-	running   bool
-	startedAt time.Time
-	lastErr   string
-	onLine    func(string)
-	logFile   *os.File
-	stopping  bool
+	Dir          string // core home: cache, geo files, providers
+	BinPath      string // executable used by the normal, non-TUN runner
+	ProtectedBin string // bundled executable next to the app, used by the elevated TUN helper
+	DataDir      string // app data directory, used by the elevated TUN helper
+	LogDir       string
+	mu           sync.Mutex
+	cmd          *exec.Cmd
+	running      bool
+	startedAt    time.Time
+	lastErr      string
+	onLine       func(string)
+	logFile      *os.File
+	stopping     bool
+	tunTask      bool
+	pid          int
 }
 
 // New creates a manager rooted at dir.
@@ -72,7 +76,13 @@ func (m *Manager) Running() bool {
 func (m *Manager) PID() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.running || m.cmd == nil || m.cmd.Process == nil {
+	if !m.running {
+		return 0
+	}
+	if m.tunTask {
+		return m.pid
+	}
+	if m.cmd == nil || m.cmd.Process == nil {
 		return 0
 	}
 	return m.cmd.Process.Pid
@@ -92,6 +102,67 @@ func (m *Manager) StartedAt() time.Time {
 func (m *Manager) BinExists() bool {
 	st, err := os.Stat(m.BinPath)
 	return err == nil && !st.IsDir()
+}
+
+// BundledCorePath returns the mihomo executable shipped in the app's
+// resources, or "" when the build has none.
+func BundledCorePath(resourceDir string) string {
+	for _, p := range []string{
+		filepath.Join(resourceDir, exeName()),
+		filepath.Join(resourceDir, runtime.GOOS+"-"+runtime.GOARCH, exeName()),
+		filepath.Join(resourceDir, runtime.GOOS, exeName()),
+	} {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p
+		}
+	}
+	return ""
+}
+
+// InstallBundled copies the core shipped with the app to the writable data
+// directory. It is a no-op when the same build is already there.
+func (m *Manager) InstallBundled(src string) error {
+	if src == "" {
+		return errors.New("no bundled core")
+	}
+	st, err := os.Stat(src)
+	if err != nil {
+		return fmt.Errorf("bundled core: %w", err)
+	}
+	if dst, err := os.Stat(m.BinPath); err == nil && !dst.IsDir() && dst.Size() == st.Size() {
+		return nil
+	}
+	if err := os.MkdirAll(m.Dir, 0o755); err != nil {
+		return err
+	}
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	tmp := m.BinPath + ".bundled"
+	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o755)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err := out.Close(); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	_ = os.Remove(m.BinPath)
+	if err := os.Rename(tmp, m.BinPath); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	if runtime.GOOS != "windows" {
+		_ = os.Chmod(m.BinPath, 0o755)
+	}
+	return nil
 }
 
 // Version runs `mihomo -v` and returns its version line.
@@ -255,6 +326,18 @@ func assetName() (string, string, error) {
 	return "", "", fmt.Errorf("no mihomo build for %s/%s", runtime.GOOS, runtime.GOARCH)
 }
 
+// StartElevated launches the core through the Windows TUN helper, which runs
+// with the highest token without restarting the UI elevated.
+func (m *Manager) StartElevated(ctx context.Context, configPath string) error {
+	m.mu.Lock()
+	if m.running {
+		m.mu.Unlock()
+		return nil
+	}
+	m.mu.Unlock()
+	return m.startElevated(ctx, configPath)
+}
+
 // Start launches the core with config. It waits until the API answers.
 func (m *Manager) Start(ctx context.Context, configPath string) error {
 	m.mu.Lock()
@@ -263,6 +346,8 @@ func (m *Manager) Start(ctx context.Context, configPath string) error {
 		return nil
 	}
 	m.stopping = false
+	m.tunTask = false
+	m.pid = 0
 	m.mu.Unlock()
 
 	if !m.BinExists() {
@@ -357,11 +442,15 @@ func (m *Manager) tailLog(path string) {
 // Stop terminates the core.
 func (m *Manager) Stop() error {
 	m.mu.Lock()
-	cmd := m.cmd
-	if cmd == nil || !m.running {
+	if !m.running {
 		m.mu.Unlock()
 		return nil
 	}
+	if m.tunTask {
+		m.mu.Unlock()
+		return m.stopElevated()
+	}
+	cmd := m.cmd
 	m.stopping = true
 	m.mu.Unlock()
 	if cmd.Process != nil {

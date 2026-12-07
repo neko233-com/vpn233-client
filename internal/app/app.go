@@ -148,6 +148,7 @@ func New(dataDir string) (*App, error) {
 	_ = s.Save(dataDir)
 	a.ActiveID = s.ActiveProfile
 	a.Core = core.New(filepath.Join(dataDir, "core"), filepath.Join(dataDir, "logs"), bin)
+	a.Core.DataDir = dataDir
 	if a.ActiveID == "" && len(a.Profiles) > 0 {
 		a.ActiveID = a.Profiles[0].ID
 	}
@@ -170,6 +171,25 @@ func exeName() string {
 		return "mihomo.exe"
 	}
 	return "mihomo"
+}
+
+// UseBundledCore releases the mihomo build shipped in the app's resources
+// into the writable data directory. A release install therefore has a working
+// core on first launch without downloading anything.
+func (a *App) UseBundledCore(resourceDir string) {
+	if a.Settings.CorePath != "" {
+		return
+	}
+	src := core.BundledCorePath(resourceDir)
+	if src == "" {
+		return
+	}
+	a.Core.ProtectedBin = src
+	if err := a.Core.InstallBundled(src); err != nil {
+		a.enqueueLog("app", "内置内核释放失败："+firstLine(err.Error()))
+		return
+	}
+	a.CoreInstalled = a.Core.BinExists()
 }
 
 func cleanVersion(v string) string {
@@ -238,6 +258,44 @@ func (a *App) saveSettings() {
 	}
 }
 
+// prepareCore releases the bundled core or, as a fallback, downloads it. It
+// then starts the core the user asked for; no manual install step is needed.
+func (a *App) prepareCore() {
+	if a.Installing {
+		return
+	}
+	a.Installing = true
+	a.InstallProgress = 0
+	go func() {
+		var err error
+		if a.Core.ProtectedBin != "" {
+			err = a.Core.InstallBundled(a.Core.ProtectedBin)
+		}
+		if err != nil || !a.Core.BinExists() {
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
+			defer cancel()
+			err = a.Core.Install(ctx, func(f float64) {
+				a.post(func() { a.InstallProgress = f })
+			})
+		}
+		a.post(func() {
+			a.Installing = false
+			if err != nil {
+				a.LastError = err.Error()
+				a.Notify("内核准备失败：" + firstLine(err.Error()))
+				return
+			}
+			a.CoreInstalled = true
+			a.Start()
+		})
+		if err == nil {
+			if v, verr := a.Core.Version(); verr == nil {
+				a.post(func() { a.CoreVersion = cleanVersion(v) })
+			}
+		}
+	}()
+}
+
 // Start launches the core with the active profile.
 func (a *App) Start() {
 	if a.Running || a.Busy || a.Installing {
@@ -249,7 +307,7 @@ func (a *App) Start() {
 		return
 	}
 	if !a.Core.BinExists() {
-		a.Notify("内核未安装，请到设置里安装")
+		a.prepareCore()
 		return
 	}
 	s := a.Settings
@@ -301,11 +359,21 @@ func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 	if err := os.WriteFile(runtimePath, patched, 0o600); err != nil {
 		return "", err
 	}
-	if err := a.Core.Start(context.Background(), runtimePath); err != nil {
-		return "", err
+	var startErr error
+	if s.Tun && !sysproxy.IsElevated() {
+		// The first TUN start registers a hidden high-token task; later
+		// starts reuse it and need no UAC prompt.
+		taskCtx, taskCancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		startErr = a.Core.StartElevated(taskCtx, runtimePath)
+		taskCancel()
+	} else {
+		startErr = a.Core.Start(context.Background(), runtimePath)
+	}
+	if startErr != nil {
+		return "", startErr
 	}
 	c := core.NewClient(fmt.Sprintf("127.0.0.1:%d", s.ControllerPort), s.Secret)
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	var version string
 	for {

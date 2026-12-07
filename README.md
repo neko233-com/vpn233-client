@@ -23,11 +23,11 @@
 - **连接**：实时连接表、每连接上下行速度、过滤、单条关闭与全部关闭；关闭后保留最近 300 条历史、关闭时间与最终流量，可切到「已关闭」查看或清空。
 - **规则**：按类型 / 域名 / 策略搜索，直接看每条请求走哪条路。
 - **日志**：订阅 mihomo 的 `/logs` WebSocket，120ms 批量刷新、最多 800 行、单行省略；点击任意行看完整日志并复制。
-- **接管**：系统代理（Windows 注册表 / macOS networksetup / Linux gsettings），TUN（需管理员）。
+- **接管**：系统代理（Windows 注册表 / macOS networksetup / Linux gsettings），TUN（首次启用一次系统授权，之后免管理员运行）。
 - **桌面**：托盘常驻、关闭到托盘、单实例、真实开机启动项（Windows 注册表 / macOS LaunchAgent / Linux XDG autostart）、启动即连接、`--hidden` 静默启动。
 - **自动更新**：启动后后台检查 GitHub Release，设置页可手动检查、自动检查、自动下载安装；更新包用 Ed25519 签名，替换安装目录时保留订阅与设置。
 - **安装目录**：Windows 全新安装默认 `C:\VPN\VPN233`；覆盖升级保留注册表记录的旧目录。
-- **内核**：固定 mihomo `v1.19.34`，首次连接自动下载对应平台内核，也支持自定义路径；连续轮询失败会显示内核无响应/已退出，可直接重启恢复。
+- **内核**：安装包内置固定 mihomo `v1.19.34`，首次启动释放到数据目录；缺失时首次连接自动下载，也支持自定义路径；连续轮询失败会显示内核无响应/已退出，可直接重启恢复。
 - **界面**：Clash Verge 风格侧边栏与卡片，10 个页面，顺序为首页、订阅、节点、测试、地图、连接、规则、日志、进程、设置；1000×660 起自适应拉伸，浅色 / 深色跟随系统，无 WebView。
 
 ## 下载
@@ -36,13 +36,13 @@
 
 | 平台 | 文件 |
 | --- | --- |
-| Windows x64 | `vpn233-setup-0.7.0-amd64.exe`（NSIS 安装包）/ `VPN233.exe`（免安装） |
-| macOS Universal | `vpn233-0.7.0.dmg`（实验性） |
-| Linux amd64 | `vpn233_0.7.0_amd64.deb` / `vpn233-0.7.0-1.x86_64.rpm` / `vpn233-0.7.0-linux-amd64.tar.gz`（实验性） |
+| Windows x64 | `vpn233-setup-0.8.0-amd64.exe`（NSIS 安装包，含内核）/ `VPN233.exe`（单文件免安装，首次连接自动下载内核） |
+| macOS Universal | `vpn233-0.8.0.dmg`（实验性） |
+| Linux amd64 | `vpn233_0.8.0_amd64.deb` / `vpn233-0.8.0-1.x86_64.rpm` / `vpn233-0.8.0-linux-amd64.tar.gz`（实验性） |
 
 每个安装包的 SHA-256 在 Release 的 `checksums.txt`。
 
-> v0.7.0 没有代码签名。Windows SmartScreen 可能提示“未知发布者”，选择“更多信息 → 仍要运行”。
+> v0.8.0 没有代码签名。Windows SmartScreen 可能提示“未知发布者”，选择“更多信息 → 仍要运行”。
 > 安装后没有演示订阅或假流量；首次启动从空订阅开始，这点和 Clash Verge 一致。
 
 ## 快速开始
@@ -50,8 +50,8 @@
 1. 打开 VPN233，进入「订阅」。
 2. 「添加订阅」粘贴 Clash / Mihomo 订阅链接，或「导入文件」选择本地 YAML。
 3. 点「使用」，回到首页点电源按钮。
-4. 首次连接会下载 mihomo 内核；下载完成后自动拉起，状态变成「代理中」。
-5. 需要全局接管时，在设置里打开「系统代理」；TUN 需要以管理员身份运行。
+4. 安装包已内置 mihomo，首次启动直接释放到数据目录；状态变成「代理中」。
+5. 需要全局接管时，在设置里打开「系统代理」或「TUN 模式」；TUN 首次启用会请求一次系统授权，之后不再要求管理员重启。
 
 默认端口：混合端口 `7890`，控制器 `127.0.0.1:9097`（随机 secret，仅本机）。
 
@@ -62,6 +62,7 @@
 ```powershell
 git clone https://github.com/neko233-com/vpn233-client
 cd vpn233-client
+powershell -File scripts/fetch-core.ps1   # 把固定版本 mihomo 放进 resources
 go tool mygo dev          # 热重载开发
 go test ./...             # 视图与配置测试
 go tool mygo vet .        # UI 生命周期检查
@@ -112,8 +113,8 @@ openspec/                  spec-driven 变更与能力规范
 
 ```powershell
 task check
-go tool mygo build -version v0.7.0
-git tag v0.7.0
+go tool mygo build -version v0.8.0
+git tag v0.8.0
 git push origin main --tags
 ```
 
@@ -123,7 +124,7 @@ git push origin main --tags
 
 - 只有中文界面，i18n 尚未接入。
 - macOS / Linux 已做交叉编译检查，但还没有在真机上完整回归。
-- TUN 不会自动提权；普通权限下开关会保持关闭并提示。
+- TUN 首次启用会请求一次 Windows UAC 注册按需任务；之后不再要求管理员重启。取消授权时本次连接失败，可重试。
 - 系统代理关闭时不会恢复用户原先的手动代理设置，只清空 VPN233 写入的值。
 - 地图位置按节点名称离线推断，名称不含城市或国家时会显示“未定位”，不会请求 GeoIP 服务；地球仪只展示正射投影可见半球，拖动可转到另一侧。
 

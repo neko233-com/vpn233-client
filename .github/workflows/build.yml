@@ -48,6 +48,33 @@ jobs:
         if: matrix.name == 'windows-amd64'
         run: sudo apt-get update && sudo apt-get install -y nsis
 
+      - name: Bundle the pinned mihomo core
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/.*PinnedCoreVersion = "\(v[0-9.]*\)".*/\1/p' internal/core/manager.go)
+          test -n "$version"
+          base="https://github.com/MetaCubeX/mihomo/releases/download/$version"
+          case "${{ matrix.platform }}" in
+            windows/amd64)
+              mkdir -p resources/windows-amd64
+              curl -fsSL "$base/mihomo-windows-amd64-compatible-$version.zip" -o /tmp/mihomo.zip
+              unzip -p /tmp/mihomo.zip '*.exe' > resources/windows-amd64/mihomo.exe
+              ;;
+            linux/amd64)
+              mkdir -p resources/linux-amd64
+              curl -fsSL "$base/mihomo-linux-amd64-$version.gz" | gunzip > resources/linux-amd64/mihomo
+              chmod +x resources/linux-amd64/mihomo
+              ;;
+            darwin/universal)
+              mkdir -p resources/darwin-arm64 resources/darwin-amd64
+              curl -fsSL "$base/mihomo-darwin-arm64-$version.gz" | gunzip > resources/darwin-arm64/mihomo
+              curl -fsSL "$base/mihomo-darwin-amd64-compatible-$version.gz" | gunzip > resources/darwin-amd64/mihomo
+              chmod +x resources/darwin-arm64/mihomo resources/darwin-amd64/mihomo
+              ;;
+            *) echo "unsupported platform ${{ matrix.platform }}" >&2; exit 1 ;;
+          esac
+          ls -lh resources/*/mihomo*
+
       - name: Build
         env:
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
@@ -93,7 +120,8 @@ jobs:
           # violates the release contract.
           shopt -s nullglob
           files=(
-            dist/*/windows-amd64/*.exe
+            dist/*/windows-amd64/VPN233.exe
+            dist/*/windows-amd64/vpn233-setup-*.exe
             dist/*/windows-amd64/*.tar.gz
             dist/*/darwin-universal/*.dmg
             dist/*/darwin-universal/*.tar.gz
@@ -101,6 +129,7 @@ jobs:
             dist/*/linux-amd64/*.rpm
             dist/*/linux-amd64/*.tar.gz
             dist/*/*/update-*.json
+            dist/*/*/*.delta
           )
           if [ ${#files[@]} -eq 0 ]; then
             echo "no build files matched" >&2
