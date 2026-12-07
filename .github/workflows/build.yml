@@ -87,13 +87,21 @@ jobs:
               --title "VPN233 $tag" --generate-notes
           fi
 
-          # Publish every file mygo build writes, not just installers: the
-          # update archive and update-<platform>.json manifest are what makes
-          # installed copies update themselves. Upload update manifests last
-          # so a client never sees a manifest whose archive is missing.
+          # Publish only user-facing artifacts and signed update files. The
+          # build tree also contains .app internals, icons, desktop entries and
+          # bare binaries; uploading them creates duplicate asset names and
+          # violates the release contract.
           shopt -s nullglob
-          files=()
-          while IFS= read -r -d '' f; do files+=("$f"); done < <(find dist -type f ! -name checksums.txt ! -name SHA256SUMS ! -name install.ps1 ! -name install.sh -print0)
+          files=(
+            dist/*/windows-amd64/*.exe
+            dist/*/windows-amd64/*.tar.gz
+            dist/*/darwin-universal/*.dmg
+            dist/*/darwin-universal/*.tar.gz
+            dist/*/linux-amd64/*.deb
+            dist/*/linux-amd64/*.rpm
+            dist/*/linux-amd64/*.tar.gz
+            dist/*/*/update-*.json
+          )
           if [ ${#files[@]} -eq 0 ]; then
             echo "no build files matched" >&2
             exit 1
