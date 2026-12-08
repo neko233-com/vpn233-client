@@ -75,7 +75,6 @@ func (u *UI) connections(c *ui.Context) {
 					switch {
 					case u.connTab == 1 && len(a.ClosedConnections) == 0:
 						ui.Text(c, "还没有已关闭的连接").FontSize(11).Bold()
-						ui.Text(c, "最多保留 300 条").FontSize(9).TextColor(t.TextMuted)
 					case u.connTab == 1:
 						ui.Text(c, "没有匹配的历史连接").FontSize(11).TextColor(t.TextMuted)
 					case q != "":

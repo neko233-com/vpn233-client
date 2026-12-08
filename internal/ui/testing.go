@@ -59,7 +59,6 @@ func (u *UI) serviceTests(c *ui.Context) {
 				ui.Icon(c, iconTest).FontSize(18).TextColor(groupTone(c, groupRoute).Base)
 				ui.Column(c).Grow(1).Gap(1).Children(func() {
 					ui.Text(c, "先选一个节点").FontSize(12).Bold()
-					ui.Text(c, "经当前出口测试").FontSize(9).TextColor(t.TextMuted)
 				})
 				if ui.Button(c, "去节点页").Clicked() {
 					u.Page = PageProxies

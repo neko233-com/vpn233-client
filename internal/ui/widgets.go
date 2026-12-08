@@ -308,7 +308,7 @@ func sparklineChart(c *ui.Context, history []app.TrafficPoint) {
 				maxV = pt.Up
 			}
 		}
-		peak := formatSpeed(maxV)
+		peak := "峰值 " + formatSpeed(maxV)
 		peakW, _ := p.MeasureText(0, ui.Span{Text: peak, Size: 8})
 		p.Text(r.X+r.W-peakW, r.Y, peak, 8, t.TextMuted)
 

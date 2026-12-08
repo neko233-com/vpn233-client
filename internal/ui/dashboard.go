@@ -129,32 +129,32 @@ func (u *UI) dashboardContent(c *ui.Context) {
 			sparklineChart(c, a.History)
 		}
 		ui.Row(c).FillWidth().Gap(8).Children(func() {
-			statTile(c, iconUpload, "上传速度", formatSpeed(a.UpSpeed), "实时", upTone.Base)
-			statTile(c, iconDownload, "下载速度", formatSpeed(a.DownSpeed), "实时", downTone.Base)
-			statTile(c, iconLink, "活跃连接", fmt.Sprintf("%d", a.Connections), "当前会话", t.Success)
+			statTile(c, iconUpload, "上传速度", formatSpeed(a.UpSpeed), "", upTone.Base)
+			statTile(c, iconDownload, "下载速度", formatSpeed(a.DownSpeed), "", downTone.Base)
+			statTile(c, iconLink, "活跃连接", fmt.Sprintf("%d", a.Connections), "", t.Success)
 		})
 		ui.Row(c).FillWidth().Gap(8).Children(func() {
-			statTile(c, iconUpload, "上传量", formatBytes(a.SessionUp), "本次连接", t.TextMuted)
-			statTile(c, iconDownload, "下载量", formatBytes(a.SessionDown), "本次连接", t.TextMuted)
+			statTile(c, iconUpload, "上传量", formatBytes(a.SessionUp), "", t.TextMuted)
+			statTile(c, iconDownload, "下载量", formatBytes(a.SessionDown), "", t.TextMuted)
 			dur := "—"
 			if a.Running {
 				dur = formatDuration(time.Since(a.StartedAt))
 			}
-			statTile(c, iconClock, "在线时长", dur, "本次连接", t.TextMuted)
+			statTile(c, iconClock, "在线时长", dur, "", t.TextMuted)
 		})
 	})
 
 	if u.contentWidth(c) < 720 {
 		ui.Column(c).FillWidth().Gap(10).Children(func() {
-			u.quickCard(c, groupRoute, iconGlobe, "世界地图", "看看节点都落在哪些城市", func() { u.Page = PageMap })
-			u.quickCard(c, groupPolicy, iconRules, "规则", "检查某个请求为什么走这条路", func() { u.Page = PageRules })
-			u.quickCard(c, groupDiag, iconLogs, "日志", "内核正在处理什么", func() { u.Page = PageLogs })
+			u.quickCard(c, groupRoute, iconGlobe, "世界地图", "", func() { u.Page = PageMap })
+			u.quickCard(c, groupPolicy, iconRules, "规则", "", func() { u.Page = PageRules })
+			u.quickCard(c, groupDiag, iconLogs, "日志", "", func() { u.Page = PageLogs })
 		})
 	} else {
 		ui.Row(c).FillWidth().Gap(12).Children(func() {
-			u.quickCard(c, groupRoute, iconGlobe, "世界地图", "看看节点都落在哪些城市", func() { u.Page = PageMap })
-			u.quickCard(c, groupPolicy, iconRules, "规则", "检查某个请求为什么走这条路", func() { u.Page = PageRules })
-			u.quickCard(c, groupDiag, iconLogs, "日志", "内核正在处理什么", func() { u.Page = PageLogs })
+			u.quickCard(c, groupRoute, iconGlobe, "世界地图", "", func() { u.Page = PageMap })
+			u.quickCard(c, groupPolicy, iconRules, "规则", "", func() { u.Page = PageRules })
+			u.quickCard(c, groupDiag, iconLogs, "日志", "", func() { u.Page = PageLogs })
 		})
 	}
 }
@@ -226,7 +226,7 @@ func (u *UI) profileCard(c *ui.Context) {
 				a.Notify("订阅地址已复制")
 			}
 			ui.Spacer(c).Grow(1)
-			ui.Text(c, fmt.Sprintf("%d 个订阅", len(a.Profiles))).FontSize(9).TextColor(t.TextMuted)
+
 		})
 	})
 }

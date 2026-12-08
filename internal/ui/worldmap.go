@@ -106,10 +106,7 @@ func (u *UI) worldMap(c *ui.Context) {
 		ui.Column(c).Grow(1).FillHeight().Gap(10).Children(func() {
 			mapCard := ui.Column(c).Grow(1).FillWidth().Background(m.Background).Border(1, m.Border).Radius(10).Clip().Children(func() {
 				ui.Row(c).FillWidth().Padding(14, 12).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Column(c).Gap(0).Children(func() {
-						ui.Text(c, "全球节点").FontSize(13).Bold().TextColor(m.Text)
-						ui.Text(c, "拖动旋转 · 颜色为最低延迟").FontSize(9).TextColor(m.Muted)
-					})
+					ui.Text(c, "全球节点").FontSize(13).Bold().TextColor(m.Text)
 					ui.Spacer(c).Grow(1)
 					darkPill(c, fmt.Sprintf("%d 个地区", len(clusters)), m.Accent)
 					darkPill(c, fmt.Sprintf("%d 个节点", located), m.Text)
@@ -137,25 +134,21 @@ func (u *UI) worldMap(c *ui.Context) {
 					mapLegend(c, m)
 					ui.Spacer(c).Grow(1)
 					ui.Text(c, yawLabel(u.mapYaw)).FontSize(8).TextColor(m.Faint)
-					ui.Text(c, "双击复位").FontSize(8).TextColor(m.Faint)
 				})
 			})
 			mapCard.Grow(1)
 
 			ui.Row(c).FillWidth().Gap(8).Children(func() {
-				statTile(c, iconGlobe, "覆盖地区", fmt.Sprintf("%d", len(clusters)), "按城市聚合", groupTone(c, groupRoute).Base)
-				statTile(c, iconServer, "已定位节点", fmt.Sprintf("%d", located), "来自订阅", t.TextMuted)
-				statTile(c, iconPin, "未定位节点", fmt.Sprintf("%d", unknown), "名称没有城市信息", t.TextMuted)
+				statTile(c, iconGlobe, "覆盖地区", fmt.Sprintf("%d", len(clusters)), "", groupTone(c, groupRoute).Base)
+				statTile(c, iconServer, "已定位节点", fmt.Sprintf("%d", located), "", t.TextMuted)
+				statTile(c, iconPin, "未定位节点", fmt.Sprintf("%d", unknown), "", t.TextMuted)
 			})
 		})
 
 		ui.Column(c).Width(286).FillHeight().Gap(10).Children(func() {
 			panel := ui.Column(c).Grow(1).FillWidth().Background(t.Surface).Border(1, t.Border).Radius(10).Padding(12).Gap(8).Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-					ui.Column(c).Gap(0).Children(func() {
-						ui.Text(c, "节点分布").FontSize(13).Bold()
-						ui.Text(c, "点一次预览，再点一次切换").FontSize(9).TextColor(t.TextMuted)
-					})
+					ui.Text(c, "节点分布").FontSize(13).Bold()
 					ui.Spacer(c).Grow(1)
 					ui.Text(c, fmt.Sprintf("%d", located)).FontSize(11).Bold().TextColor(groupTone(c, groupRoute).Base)
 				})
@@ -215,7 +208,6 @@ func (u *UI) worldMap(c *ui.Context) {
 				})
 				if unknown > 0 {
 					ui.Divider(c)
-					ui.Text(c, fmt.Sprintf("%d 个节点没有可识别的位置", unknown)).FontSize(9).TextColor(t.TextMuted)
 				}
 			})
 			panel.Grow(1)

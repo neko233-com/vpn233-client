@@ -15,11 +15,6 @@ func (u *UI) profiles(c *ui.Context) {
 
 	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, fmt.Sprintf("%d 个订阅", len(a.Profiles))).FontSize(12).Bold()
-		if a.Settings.AutoUpdate {
-			pill(c, "按订阅间隔自动更新", t.Success, t.Success.Alpha(0.13))
-		} else {
-			pill(c, "自动更新已关闭", t.TextMuted, t.SurfaceHover)
-		}
 		ui.Spacer(c).Grow(1)
 		if ui.Button(c, "全部更新").Clicked() {
 			a.UpdateAll()
@@ -55,7 +50,6 @@ func (u *UI) profiles(c *ui.Context) {
 			ui.Column(c).FillWidth().Center().Gap(7).Padding(26, 0).Children(func() {
 				ui.Icon(c, iconLayers).FontSize(36).TextColor(groupTone(c, groupRoute).Base)
 				ui.Text(c, "把订阅链接粘进来").FontSize(15).Bold()
-				ui.Text(c, "读取原始 YAML，不改写").FontSize(10).TextColor(t.TextMuted)
 				if ui.PrimaryButton(c, "添加第一个订阅").Clicked() {
 					u.addOpen = true
 				}
@@ -112,9 +106,7 @@ func (u *UI) profiles(c *ui.Context) {
 							a.ConfigureProfile(p.ID, p.AutoUpdate, parseInterval(interval))
 						})
 						ui.Spacer(c).Grow(1)
-						if p.AutoUpdate {
-							ui.Text(c, "到期自动拉取").FontSize(8).TextColor(t.TextMuted)
-						}
+
 					})
 				}
 
@@ -128,8 +120,6 @@ func (u *UI) profiles(c *ui.Context) {
 					progressBar(c, float64(used)/float64(p.Total), groupTone(c, groupRoute))
 				} else if p.Traffic != "" {
 					ui.Text(c, p.Traffic).FontSize(9).TextColor(t.TextMuted)
-				} else {
-					ui.Text(c, "订阅未上报流量").FontSize(9).TextColor(t.TextMuted)
 				}
 
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {

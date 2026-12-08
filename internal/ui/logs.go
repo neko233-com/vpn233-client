@@ -52,7 +52,6 @@ func (u *UI) logs(c *ui.Context) {
 						msg = "尚无日志"
 					}
 					ui.Text(c, msg).FontSize(11).TextColor(t.TextMuted)
-					ui.Text(c, "点行看全文").FontSize(9).TextColor(t.TextMuted)
 				})
 				return
 			}
