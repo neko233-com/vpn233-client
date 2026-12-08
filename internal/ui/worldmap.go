@@ -108,7 +108,7 @@ func (u *UI) worldMap(c *ui.Context) {
 				ui.Row(c).FillWidth().Padding(14, 12).Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Column(c).Gap(0).Children(func() {
 						ui.Text(c, "全球节点").FontSize(13).Bold().TextColor(m.Text)
-						ui.Text(c, "拖动地球旋转 · 节点按城市聚合，颜色表示该地区最低延迟").FontSize(9).TextColor(m.Muted)
+						ui.Text(c, "拖动旋转 · 颜色为最低延迟").FontSize(9).TextColor(m.Muted)
 					})
 					ui.Spacer(c).Grow(1)
 					darkPill(c, fmt.Sprintf("%d 个地区", len(clusters)), m.Accent)
@@ -137,7 +137,7 @@ func (u *UI) worldMap(c *ui.Context) {
 					mapLegend(c, m)
 					ui.Spacer(c).Grow(1)
 					ui.Text(c, yawLabel(u.mapYaw)).FontSize(8).TextColor(m.Faint)
-					ui.Text(c, "拖动旋转 · 双击复位").FontSize(8).TextColor(m.Faint)
+					ui.Text(c, "双击复位").FontSize(8).TextColor(m.Faint)
 				})
 			})
 			mapCard.Grow(1)
@@ -164,7 +164,7 @@ func (u *UI) worldMap(c *ui.Context) {
 					ui.Column(c).Fill().Center().Gap(5).Children(func() {
 						ui.Icon(c, iconGlobe).FontSize(28).TextColor(groupTone(c, groupRoute).Base)
 						ui.Text(c, "还没有可定位的节点").FontSize(11).Bold()
-						ui.Text(c, "内核运行后，名称里带城市或国家的节点会出现在这里").FontSize(9).TextColor(t.TextMuted)
+						ui.Text(c, "接管后显示节点位置").FontSize(9).TextColor(t.TextMuted)
 						if ui.PrimaryButton(c, "去添加订阅").Clicked() {
 							u.Page = PageProfiles
 						}

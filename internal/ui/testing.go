@@ -37,7 +37,7 @@ func (u *UI) serviceTests(c *ui.Context) {
 		if a.Running {
 			pill(c, "经当前节点", t.Success, t.Success.Alpha(0.13))
 		} else {
-			pill(c, "内核未就绪", t.TextMuted, t.SurfaceHover)
+			pill(c, "尚未就绪", t.TextMuted, t.SurfaceHover)
 		}
 		if a.Node != "" {
 			routeTone := groupTone(c, groupRoute)
@@ -59,7 +59,7 @@ func (u *UI) serviceTests(c *ui.Context) {
 				ui.Icon(c, iconTest).FontSize(18).TextColor(groupTone(c, groupRoute).Base)
 				ui.Column(c).Grow(1).Gap(1).Children(func() {
 					ui.Text(c, "先选一个节点").FontSize(12).Bold()
-					ui.Text(c, "测试会经当前混合端口发出；没有节点时不会请求任何服务").FontSize(9).TextColor(t.TextMuted)
+					ui.Text(c, "经当前出口测试").FontSize(9).TextColor(t.TextMuted)
 				})
 				if ui.Button(c, "去节点页").Clicked() {
 					u.Page = PageProxies

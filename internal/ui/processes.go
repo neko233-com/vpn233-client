@@ -22,7 +22,7 @@ func (u *UI) processes(c *ui.Context) {
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 		ui.Column(c).Gap(1).Children(func() {
 			ui.Text(c, fmt.Sprintf("%d 个后台进程", processCount(coreRunning))).FontSize(12).Bold()
-			ui.Text(c, "关窗口只隐藏到托盘；退出 VPN233 才会停内核并还原系统代理").FontSize(9).TextColor(t.TextMuted).SingleLine()
+
 		})
 		ui.Spacer(c).Grow(1)
 		if ui.Button(c, "打开数据目录").Clicked() {
@@ -77,14 +77,6 @@ func (u *UI) processes(c *ui.Context) {
 		kvRow(c, "数据目录", trim(a.DataDir, 72))
 		kvRow(c, "内核路径", trim(a.Core.BinPath, 72))
 		kvRow(c, "内核版本", shortCoreVersion(a.CoreVersion))
-	})
-
-	card(c, func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-			ui.Icon(c, iconProcess).FontSize(14).TextColor(t.TextMuted)
-			ui.Text(c, "后台进程说明").FontSize(11).Bold()
-		})
-		ui.Text(c, "mihomo 由 VPN233 启动并托管；结束内核会立即中断代理，但不会退出 VPN233。退出 VPN233 会先停止内核，再还原系统代理并结束本进程。").FontSize(9).TextColor(t.TextMuted).Wrap()
 	})
 
 	if u.killOpen {

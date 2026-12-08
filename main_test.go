@@ -22,13 +22,13 @@ func TestWindowRendersAndNavigates(t *testing.T) {
 	if !tt.HasText("VPN233") {
 		t.Fatalf("brand missing from %q", tt.Texts())
 	}
-	if !tt.HasText("未启动") {
+	if !tt.HasText("未接管") {
 		t.Fatalf("core state missing from %q", tt.Texts())
 	}
 	if err := tt.Click("连接"); err != nil {
 		t.Fatal(err)
 	}
-	if !tt.HasText("有连接时这里会实时列出") {
+	if !tt.HasText("暂无连接") {
 		t.Fatalf("connections page did not render: %q", tt.Texts())
 	}
 	if err := tt.Click("订阅"); err != nil {

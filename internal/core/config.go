@@ -62,6 +62,13 @@ func PatchConfig(body []byte, o ConfigOptions) ([]byte, error) {
 		}
 	}
 
+	// A profile that ships dns.listen wants to own a fixed port (Clash Verge
+	// uses 5335). Two clients on one machine would fight over it, and the app
+	// never needs to serve DNS to anyone, so drop the listener entirely.
+	if dns, ok := doc["dns"].(map[string]any); ok {
+		delete(dns, "listen")
+	}
+
 	tun, _ := doc["tun"].(map[string]any)
 	if tun == nil {
 		tun = map[string]any{}

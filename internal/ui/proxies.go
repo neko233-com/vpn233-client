@@ -25,9 +25,9 @@ func (u *UI) proxies(c *ui.Context) {
 			ui.Text(c, a.LastError).FontSize(11).TextColor(t.TextMuted)
 			if a.LastError == "" {
 				if !a.Running {
-					ui.Text(c, "内核已在后台运行后，订阅里的节点会直接出现在这里").FontSize(11).TextColor(t.TextMuted)
+					ui.Text(c, "暂无节点").FontSize(11).TextColor(t.TextMuted)
 				} else {
-					ui.Text(c, "正在读取节点，稍等片刻").FontSize(11).TextColor(t.TextMuted)
+					ui.Text(c, "正在读取节点").FontSize(11).TextColor(t.TextMuted)
 				}
 			}
 			if ui.PrimaryButton(c, "去添加订阅").Clicked() {

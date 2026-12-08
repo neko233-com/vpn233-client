@@ -47,12 +47,12 @@ func (u *UI) logs(c *ui.Context) {
 			if len(lines) == 0 {
 				ui.Column(c).Fill().Center().Gap(4).Children(func() {
 					ui.Icon(c, iconLogs).FontSize(22).TextColor(t.TextMuted)
-					msg := "内核运行后这里会滚动日志"
+					msg := "开始接管网络后这里会滚动日志"
 					if !a.Running {
 						msg = "尚无日志"
 					}
 					ui.Text(c, msg).FontSize(11).TextColor(t.TextMuted)
-					ui.Text(c, "点击任意一行查看完整内容").FontSize(9).TextColor(t.TextMuted)
+					ui.Text(c, "点行看全文").FontSize(9).TextColor(t.TextMuted)
 				})
 				return
 			}

@@ -684,6 +684,23 @@ func (a *App) SetStartup(on bool) {
 // Save writes the settings as they are.
 func (a *App) Save() { a.saveSettings() }
 
+// Takeover is the single user-visible switch: it starts the core when needed
+// and points the system proxy at it. Calling it again hands the network back.
+func (a *App) Takeover() {
+	if a.Settings.SystemProxy || a.Settings.Tun {
+		a.Disconnect()
+		return
+	}
+	a.Settings.SystemProxy = true
+	a.saveSettings()
+	if a.Running {
+		a.SetSystemProxy(true)
+		return
+	}
+	// Start reads settings, so the proxy is enabled as soon as the API is up.
+	a.Start()
+}
+
 // SetSystemProxy turns the system proxy on or off now.
 func (a *App) SetSystemProxy(on bool) {
 	a.Settings.SystemProxy = on
@@ -692,7 +709,7 @@ func (a *App) SetSystemProxy(on bool) {
 		var err error
 		if on {
 			if !a.Running {
-				a.post(func() { a.Notify("连接后系统代理会自动打开") })
+				a.post(func() { a.Notify("内核正在启动，代理稍后自动接管") })
 				return
 			}
 			err = sysproxy.Enable(a.Settings.MixedPort)
@@ -871,6 +888,58 @@ func (a *App) ImportFile(path string) {
 	}()
 }
 
+// ClashVergeConfig returns the merged config written by a locally installed
+// Clash Verge, or "" when there is none. Importing it gives a machine that
+// already runs Verge a working node list in one click.
+func ClashVergeConfig() string {
+	var bases []string
+	if app := os.Getenv("APPDATA"); app != "" {
+		bases = append(bases, app)
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		bases = append(bases,
+			filepath.Join(home, "Library", "Application Support"),
+			filepath.Join(home, ".config"),
+		)
+	}
+	dirs := []string{
+		"io.github.clash-verge-rev.clash-verge-rev",
+		"io.github.clash-verge-rev.clash-verge",
+		"clash-verge",
+	}
+	for _, base := range bases {
+		for _, d := range dirs {
+			p := filepath.Join(base, d, "clash-verge.yaml")
+			if st, err := os.Stat(p); err == nil && !st.IsDir() && st.Size() > 0 {
+				return p
+			}
+		}
+	}
+	return ""
+}
+
+// ImportFromClashVerge copies the Verge merged config into the store and
+// makes it active, so the app is usable right after install on a Verge box.
+func (a *App) ImportFromClashVerge() {
+	src := ClashVergeConfig()
+	if src == "" {
+		a.Notify("没有找到 Clash Verge 配置")
+		return
+	}
+	go func() {
+		p, err := a.Store.AddLocal("Clash Verge", src)
+		a.post(func() {
+			if err != nil {
+				a.Notify("导入失败：" + firstLine(err.Error()))
+				return
+			}
+			a.reloadProfiles()
+			a.useProfile(p.ID)
+			a.Notify("已导入 Clash Verge 配置")
+		})
+	}()
+}
+
 // UpdateProfile re-downloads one remote profile.
 func (a *App) UpdateProfile(id string) {
 	a.updateMany([]string{id})
@@ -962,6 +1031,11 @@ func (a *App) UseProfile(id string) {
 	a.saveSettings()
 	if a.Running || a.Busy {
 		a.Restart()
+		return
+	}
+	// Picking a profile is the only step: the core follows on its own.
+	if a.Settings.CoreAutostart {
+		a.WarmCore()
 	}
 }
 
@@ -971,6 +1045,10 @@ func (a *App) useProfile(id string) {
 	a.saveSettings()
 	if a.Running {
 		a.Restart()
+		return
+	}
+	if a.Settings.CoreAutostart {
+		a.WarmCore()
 	}
 }
 

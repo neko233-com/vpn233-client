@@ -12,6 +12,7 @@ import (
 
 	"github.com/neko233-com/vpn233-client/internal/core"
 	"github.com/neko233-com/vpn233-client/internal/settings"
+	"github.com/neko233-com/vpn233-client/internal/sysproxy"
 )
 
 // CLIState is what `vpn233 --cli state` prints. It answers "is the app
@@ -93,6 +94,27 @@ func runCLI(dataDir string, args []string) int {
 		}
 		return runHTTPThroughProxy(out, s.MixedPort, args[1])
 
+	case "takeover":
+		if len(args) < 2 || (args[1] != "on" && args[1] != "off") {
+			fmt.Fprintln(out, "usage: vpn233 --cli takeover on|off")
+			return 2
+		}
+		on := args[1] == "on"
+		if err := setSystemProxy(s.MixedPort, on); err != nil {
+			fmt.Fprintln(out, "takeover failed:", err)
+			return 1
+		}
+		s.SystemProxy = on
+		if !on {
+			s.Tun = false
+		}
+		if err := s.Save(dataDir); err != nil {
+			fmt.Fprintln(out, "settings not saved:", err)
+			return 1
+		}
+		fmt.Fprintf(out, "takeover %s (system proxy %s)\n", args[1], proxyAddress(s.MixedPort, on))
+		return 0
+
 	default:
 		fmt.Fprintf(out, "unknown command %q\n", args[0])
 		return 2
@@ -128,4 +150,19 @@ func runHTTPThroughProxy(out io.Writer, port int, target string) int {
 		return 1
 	}
 	return 0
+}
+
+// setSystemProxy flips the OS proxy, the same call the window makes.
+func setSystemProxy(port int, on bool) error {
+	if on {
+		return sysproxy.Enable(port)
+	}
+	return sysproxy.Disable()
+}
+
+func proxyAddress(port int, on bool) string {
+	if !on {
+		return "off"
+	}
+	return fmt.Sprintf("127.0.0.1:%d", port)
 }

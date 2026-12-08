@@ -267,15 +267,13 @@ func (u *UI) sidebar(c *ui.Context) {
 			ui.Column(c).Gap(1).AlignItems(ui.End).Children(func() {
 				takeover := u.A.Settings.SystemProxy || u.A.Settings.Tun
 				state := t.TextMuted
-				label := "未启动"
+				label := "未接管"
 				if u.A.CoreError != "" {
 					state, label = t.Danger, u.A.CoreError
 				} else if u.A.Busy {
 					state, label = t.Warning, "处理中"
-				} else if u.A.Running && takeover {
-					state, label = t.Success, "代理中"
-				} else if u.A.Running {
-					label = "内核就绪"
+				} else if takeover {
+					state, label = t.Success, "已接管"
 				}
 				ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
 					dot(c, state, 6)
@@ -338,17 +336,17 @@ func (u *UI) header(c *ui.Context) {
 			}
 		}
 		takeover := u.A.Settings.SystemProxy || u.A.Settings.Tun
-		status := "未启动"
+		// Only two states exist for the user: the network goes through the app
+		// or it does not. The core itself is an implementation detail.
+		status := "未接管"
 		color := t.TextMuted
 		bg := t.SurfaceHover
 		if u.A.CoreError != "" {
 			status = u.A.CoreError
 			color, bg = t.Danger, t.Danger.Alpha(0.14)
-		} else if u.A.Running && takeover {
-			status = "代理中"
+		} else if takeover {
+			status = "已接管"
 			color, bg = t.Success, t.Success.Alpha(0.14)
-		} else if u.A.Running {
-			status = "内核就绪"
 		} else if u.A.Busy {
 			status = "处理中"
 			color, bg = t.Warning, t.Warning.Alpha(0.14)
@@ -357,30 +355,20 @@ func (u *UI) header(c *ui.Context) {
 			dot(c, color, 6)
 			ui.Text(c, status).FontSize(10).TextColor(color)
 		})
-		// There is no "connect" step: the core runs whenever a profile is
-		// active. The only decision left is whether system traffic goes
-		// through it, which is what this button toggles.
+		// There is no "connect" step and no core to start by hand: the core
+		// runs with the app. The only decision left is whether system traffic
+		// goes through it, which is what this button toggles.
 		if u.Page != PageProxies {
-			label := "启动内核"
-			switch {
-			case u.A.Running && takeover:
+			label := "接管网络"
+			if takeover {
 				label = "取消接管"
-			case u.A.Running:
-				label = "接管网络"
 			}
 			if u.A.Busy {
 				label = "处理中…"
 			}
 			btn := ui.PrimaryButton(c, label).Width(96).Disabled(u.A.Busy || u.A.Installing)
 			if btn.Clicked() {
-				switch {
-				case u.A.Running && takeover:
-					u.A.Disconnect()
-				case u.A.Running:
-					u.A.SetSystemProxy(true)
-				default:
-					u.A.Start()
-				}
+				u.A.Takeover()
 			}
 		}
 	})
@@ -402,25 +390,25 @@ func (u *UI) header(c *ui.Context) {
 func (u *UI) pageTitle() (string, string) {
 	switch u.Page {
 	case PageProxies:
-		return "节点", "策略组与出口"
+		return "节点", ""
 	case PageMap:
-		return "地图", "节点在世界上的大概位置"
+		return "地图", ""
 	case PageConnections:
-		return "连接", "当前经过内核的每一条连接"
+		return "连接", ""
 	case PageProfiles:
-		return "订阅", "Clash / Mihomo 配置与自动更新"
+		return "订阅", ""
 	case PageRules:
-		return "规则", "每一个请求走哪条路"
+		return "规则", ""
 	case PageLogs:
-		return "日志", "内核在说什么"
+		return "日志", ""
 	case PageTests:
-		return "测试", "当前出口能访问哪些常用服务"
+		return "测试", ""
 	case PageProcesses:
-		return "进程", "VPN233 与 mihomo 的后台进程"
+		return "进程", ""
 	case PageSettings:
-		return "设置", "端口、接管方式与内核"
+		return "设置", ""
 	default:
-		return "首页", "一眼看到出口与流量"
+		return "首页", ""
 	}
 }
 
@@ -431,7 +419,7 @@ func (u *UI) dialogs(c *ui.Context) {
 		ui.Modal(c, &u.addOpen, func() {
 			ui.Column(c).Width(520).Gap(12).Children(func() {
 				ui.Text(c, "添加订阅").FontSize(18).Bold()
-				ui.Text(c, "支持 Clash / Mihomo YAML 订阅地址").FontSize(11).TextColor(t.TextMuted)
+				ui.Text(c, "Clash / Mihomo YAML").FontSize(11).TextColor(t.TextMuted)
 				ui.TextInput(c, &u.addName).Label("名称").Placeholder("例如：我的订阅")
 				ui.TextInput(c, &u.addURL).Label("订阅地址").Placeholder("https://example.com/sub?token=…")
 				if u.addError != "" {

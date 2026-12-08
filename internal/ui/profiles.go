@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/neko233-com/vpn233-client/internal/app"
 )
 
 func (u *UI) profiles(c *ui.Context) {
@@ -37,6 +38,12 @@ func (u *UI) profiles(c *ui.Context) {
 				}
 			}()
 		}
+		// One click from an existing Verge install: same node list, same rules.
+		if app.ClashVergeConfig() != "" {
+			if ui.Button(c, "从 Clash Verge 导入").Clicked() {
+				a.ImportFromClashVerge()
+			}
+		}
 		if ui.PrimaryButton(c, "添加订阅").Clicked() {
 			u.addOpen = true
 			u.addError = ""
@@ -48,7 +55,7 @@ func (u *UI) profiles(c *ui.Context) {
 			ui.Column(c).FillWidth().Center().Gap(7).Padding(26, 0).Children(func() {
 				ui.Icon(c, iconLayers).FontSize(36).TextColor(groupTone(c, groupRoute).Base)
 				ui.Text(c, "把订阅链接粘进来").FontSize(15).Bold()
-				ui.Text(c, "VPN233 直接读取 Clash / Mihomo 的 YAML，不转格式、不改规则").FontSize(10).TextColor(t.TextMuted)
+				ui.Text(c, "读取原始 YAML，不改写").FontSize(10).TextColor(t.TextMuted)
 				if ui.PrimaryButton(c, "添加第一个订阅").Clicked() {
 					u.addOpen = true
 				}

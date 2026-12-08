@@ -74,34 +74,25 @@ func (u *UI) dashboardContent(c *ui.Context) {
 	networkRow := func() {
 		ui.Column(c).Grow(1).Children(func() {
 			card(c, func() {
-				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-					cardHeader(c, groupSystem, iconShield, "网络接管", "哪些流量会经过 VPN233")
-					ui.Spacer(c).Grow(1)
-					if a.Settings.SystemProxy || a.Settings.Tun {
-						pill(c, "已接管", t.Success, t.Success.Alpha(0.13))
-					}
-				})
+				cardHeader(c, groupSystem, iconShield, "网络接管", "")
 				ui.Row(c).FillWidth().Gap(9).Children(func() {
-					u.takeoverButton(c, iconServer, "系统代理", "跟随系统设置", a.Settings.SystemProxy, func() {
+					u.takeoverButton(c, iconServer, "系统代理", "", a.Settings.SystemProxy, func() {
 						a.SetSystemProxy(!a.Settings.SystemProxy)
 					})
-					u.takeoverButton(c, iconBolt, "TUN 模式", "接管全部流量", a.Settings.Tun, func() {
+					u.takeoverButton(c, iconBolt, "TUN 模式", "", a.Settings.Tun, func() {
 						a.Settings.Tun = !a.Settings.Tun
 						a.SetNetwork()
 					})
 				})
-				ui.Text(c, "系统代理只影响遵循系统设置的软件；TUN 在内核层接管全部 TCP/UDP。").
-					FontSize(9).TextColor(t.TextMuted).Wrap()
 			})
 		})
 		ui.Column(c).Grow(1).Children(func() {
 			card(c, func() {
-				cardHeader(c, groupRoute, iconGlobe, "代理模式", "流量怎么选路")
+				cardHeader(c, groupRoute, iconGlobe, "代理模式", "")
 				idx := modeIndex(a.Settings.Mode)
 				if ui.Segmented(c, &idx, "规则", "全局", "直连").FillWidth().Changed() {
 					a.SetMode(modeFromIndex(idx))
 				}
-				ui.Text(c, modeHint(a.Settings.Mode)).FontSize(10).TextColor(t.TextMuted).Wrap()
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(5).Children(func() {
 					ui.Icon(c, iconPin).FontSize(10).TextColor(t.TextMuted)
 					ui.Text(c, "当前出口").FontSize(9).TextColor(t.TextMuted)
@@ -120,7 +111,7 @@ func (u *UI) dashboardContent(c *ui.Context) {
 	card(c, func() {
 		downTone, upTone := trafficTones(c)
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-			cardHeader(c, groupFlow, iconSignal, "流量统计", "最近两分钟")
+			cardHeader(c, groupFlow, iconSignal, "流量统计", "")
 			ui.Spacer(c).Grow(1)
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				dot(c, downTone.Base, 6)
@@ -132,7 +123,7 @@ func (u *UI) dashboardContent(c *ui.Context) {
 		})
 		if len(a.History) < 2 || !hasTraffic(a.History) {
 			ui.Column(c).FillWidth().Height(76).Background(t.SurfaceHover.Alpha(0.6)).Radius(8).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Text(c, "有流量后这里会出现实时曲线").FontSize(10).TextColor(t.TextMuted)
+				ui.Text(c, "暂无流量").FontSize(10).TextColor(t.TextMuted)
 			})
 		} else {
 			sparklineChart(c, a.History)
@@ -182,7 +173,7 @@ func (u *UI) profileCard(c *ui.Context) {
 
 	card(c, func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-			cardHeader(c, groupRoute, iconLayers, "当前订阅", "配置与订阅流量")
+			cardHeader(c, groupRoute, iconLayers, "当前订阅", "")
 			ui.Spacer(c).Grow(1)
 			if ui.Button(c, "管理").Clicked() {
 				u.Page = PageProfiles
@@ -191,7 +182,7 @@ func (u *UI) profileCard(c *ui.Context) {
 		if !found {
 			ui.Column(c).FillWidth().Center().Padding(14, 0).Gap(6).Children(func() {
 				ui.Text(c, "还没有订阅").FontSize(15).Bold()
-				ui.Text(c, "添加 Clash / Mihomo 订阅后，这里会显示流量与到期时间").FontSize(10).TextColor(t.TextMuted)
+				ui.Text(c, "暂无订阅").FontSize(10).TextColor(t.TextMuted)
 				if ui.PrimaryButton(c, "添加订阅").Clicked() {
 					u.addOpen = true
 					u.addError = ""
@@ -261,7 +252,7 @@ func (u *UI) currentNodeCard(c *ui.Context) {
 	loc, located := geo.Locate(a.Node)
 	card(c, func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-			cardHeader(c, groupRoute, iconPin, "当前节点", "默认策略组")
+			cardHeader(c, groupRoute, iconPin, "当前节点", "")
 			ui.Spacer(c).Grow(1)
 			if ui.Button(c, "管理").Clicked() {
 				u.Page = PageProxies
@@ -271,7 +262,7 @@ func (u *UI) currentNodeCard(c *ui.Context) {
 			ui.Column(c).FillWidth().Center().Padding(12, 0).Gap(6).Children(func() {
 				ui.Icon(c, iconPin).FontSize(28).TextColor(groupTone(c, groupRoute).Base)
 				ui.Text(c, "尚未选择节点").FontSize(15).Bold()
-				ui.Text(c, "内核就绪后会自动选择策略组里的第一个节点").FontSize(10).TextColor(t.TextMuted).Wrap()
+
 				if ui.PrimaryButton(c, "去选择节点").Clicked() {
 					u.Page = PageProxies
 				}
@@ -332,7 +323,9 @@ func (u *UI) takeoverButton(c *ui.Context, icon *ui.SVG, title, sub string, acti
 				pill(c, "关闭", t.TextMuted, t.Surface)
 			}
 		})
-		ui.Text(c, sub).FontSize(9).TextColor(t.TextMuted).SingleLine()
+		if sub != "" {
+			ui.Text(c, sub).FontSize(9).TextColor(t.TextMuted).SingleLine()
+		}
 	})
 	if btn.Clicked() {
 		click()
@@ -349,7 +342,9 @@ func (u *UI) quickCard(c *ui.Context, group string, icon *ui.SVG, title, sub str
 			ui.Spacer(c).Grow(1)
 			ui.Icon(c, iconChevron).FontSize(11).TextColor(t.TextMuted)
 		})
-		ui.Text(c, sub).FontSize(9).TextColor(t.TextMuted).SingleLine()
+		if sub != "" {
+			ui.Text(c, sub).FontSize(9).TextColor(t.TextMuted).SingleLine()
+		}
 	})
 	if item.Clicked() {
 		open()
@@ -375,15 +370,4 @@ func expireColor(c *ui.Context, unix int64) ui.Color {
 		return t.Warning
 	}
 	return t.TextMuted
-}
-
-func modeHint(mode string) string {
-	switch mode {
-	case "global":
-		return "所有请求都走当前选中的节点。"
-	case "direct":
-		return "全部直连，等同于暂时关掉代理。"
-	default:
-		return "按订阅里的规则分流，国内直连、国外走代理。"
-	}
 }
