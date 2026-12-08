@@ -16,3 +16,7 @@ mygo_windows_*.syso
 /node_modules/
 /reference/
 /resources/geo/
+
+# local capture artifacts
+/*.jpg
+
