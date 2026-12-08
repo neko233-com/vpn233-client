@@ -20,11 +20,15 @@ func (u *UI) proxies(c *ui.Context) {
 
 	if len(a.Groups) == 0 {
 		ui.Column(c).Fill().Center().Gap(8).Children(func() {
-			ui.Icon(c, iconNodes).FontSize(40).TextColor(t.TextMuted)
+			ui.Icon(c, iconNodes).FontSize(40).TextColor(groupTone(c, groupRoute).Base)
 			ui.Text(c, "还没有策略组").FontSize(16).Bold()
 			ui.Text(c, a.LastError).FontSize(11).TextColor(t.TextMuted)
 			if a.LastError == "" {
-				ui.Text(c, "连接后，订阅里的节点和策略组会出现在这里").FontSize(11).TextColor(t.TextMuted)
+				if !a.Running {
+					ui.Text(c, "内核已在后台运行后，订阅里的节点会直接出现在这里").FontSize(11).TextColor(t.TextMuted)
+				} else {
+					ui.Text(c, "正在读取节点，稍等片刻").FontSize(11).TextColor(t.TextMuted)
+				}
 			}
 			if ui.PrimaryButton(c, "去添加订阅").Clicked() {
 				u.Page = PageProfiles
@@ -79,7 +83,7 @@ func (u *UI) proxies(c *ui.Context) {
 						active := g.Name == u.Group
 						bg := ui.Transparent
 						if active {
-							bg = t.Accent.Alpha(0.11)
+							bg = groupTone(c, groupRoute).Soft.Alpha(0.7)
 						}
 						row := ui.Column(c.Key("group-"+g.Name)).FillWidth().Padding(7, 8).Radius(7).Background(bg).Gap(2).Children(func() {
 							ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
@@ -134,15 +138,16 @@ func (u *UI) proxies(c *ui.Context) {
 				bg := t.SurfaceHover.Alpha(0.35)
 				border := t.Border
 				if current {
-					bg = t.Accent.Alpha(0.10)
-					border = t.Accent.Alpha(0.55)
+					bg = groupTone(c, groupRoute).Soft.Alpha(0.6)
+					border = groupTone(c, groupRoute).Base.Alpha(0.45)
 				}
 				card := ui.Column(c.Key("node-"+group.Name+"-"+name)).FillWidth().Height(56).Background(bg).Border(1, border).Radius(8).Padding(8, 9).Gap(3).Children(func() {
 					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(7).Children(func() {
 						dot(c, delayColor(c, delay), 7)
 						ui.Text(c, name).FontSize(11).Bold().SingleLine().Grow(1)
 						if current {
-							pill(c, "当前", t.AccentText, t.Accent)
+							routeTone := groupTone(c, groupRoute)
+							pill(c, "当前", routeTone.On, routeTone.Base)
 						}
 						ui.Text(c, delayText(delay)).FontSize(10).Bold().TextColor(delayColor(c, delay)).Width(48).TextAlign(ui.End)
 					})
@@ -239,7 +244,7 @@ func groupIcon(t string) *ui.SVG {
 func groupTint(c *ui.Context, active bool) ui.Color {
 	t := c.Theme()
 	if active {
-		return t.Accent
+		return groupTone(c, groupRoute).Base
 	}
 	return t.TextMuted
 }

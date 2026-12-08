@@ -64,8 +64,12 @@ func Open(dir string) (*Store, error) {
 		_ = json.Unmarshal(data, &s.items)
 	}
 	for i := range s.items {
+		// A hand-edited or migrated profiles.json may hold a bare file name;
+		// resolve it against the store so the core still finds the file.
 		if s.items[i].Path == "" {
 			s.items[i].Path = filepath.Join(dir, s.items[i].ID+".yaml")
+		} else if !filepath.IsAbs(s.items[i].Path) {
+			s.items[i].Path = filepath.Join(dir, s.items[i].Path)
 		}
 	}
 	return s, nil

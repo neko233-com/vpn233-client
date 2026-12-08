@@ -111,4 +111,5 @@ func (a *App) resetLiveState(archive bool) {
 	a.SessionUp, a.SessionDown = 0, 0
 	a.PollFailures = 0
 	a.CoreError = ""
+	a.autoPicked = map[string]bool{}
 }

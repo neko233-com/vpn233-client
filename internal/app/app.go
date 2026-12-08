@@ -5,6 +5,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"sort"
@@ -95,6 +96,9 @@ type App struct {
 	CoreError    string
 	PollFailures int
 
+	// coreRestarts counts consecutive crash restarts, reset on a clean start.
+	coreRestarts int
+
 	// Toast is the last one-line message; ToastSeq lets the view show each
 	// message once.
 	Toast    string
@@ -117,6 +121,10 @@ type App struct {
 	connPrevAt time.Time
 	logQueue   *logQueue
 	updateMu   sync.Mutex
+
+	// autoPicked remembers groups where the default node was already
+	// applied, so a failing API call is not retried every poll.
+	autoPicked map[string]bool
 }
 
 // New loads settings and profiles from dataDir.
@@ -134,13 +142,14 @@ func New(dataDir string) (*App, error) {
 		bin = filepath.Join(dataDir, "core", exeName())
 	}
 	a := &App{
-		DataDir:   dataDir,
-		Settings:  s,
-		Store:     store,
-		Profiles:  store.List(),
-		Delays:    map[string]int{},
-		Proxies:   map[string]core.Proxy{},
-		ConnRates: map[string]ConnRate{},
+		DataDir:    dataDir,
+		Settings:   s,
+		Store:      store,
+		Profiles:   store.List(),
+		Delays:     map[string]int{},
+		Proxies:    map[string]core.Proxy{},
+		ConnRates:  map[string]ConnRate{},
+		autoPicked: map[string]bool{},
 	}
 	a.logQueue = newLogQueue()
 	go a.logQueue.run(a)
@@ -156,6 +165,9 @@ func New(dataDir string) (*App, error) {
 	a.CoreInstalled = a.Core.BinExists()
 	a.Core.OnLine(func(line string) {
 		a.enqueueLog("core", line)
+	})
+	a.Core.OnExit(func(reason string) {
+		a.post(func() { a.onCoreExit(reason) })
 	})
 	go func() {
 		v, err := a.Core.Version()
@@ -177,6 +189,11 @@ func exeName() string {
 // into the writable data directory. A release install therefore has a working
 // core on first launch without downloading anything.
 func (a *App) UseBundledCore(resourceDir string) {
+	// Rule databases first: without them the core tries to download a MMDB
+	// before its API listens, which fails on networks that cannot reach it.
+	if err := a.Core.EnsureGeo(resourceDir); err != nil {
+		a.enqueueLog("app", "规则库释放失败："+firstLine(err.Error()))
+	}
 	if a.Settings.CorePath != "" {
 		return
 	}
@@ -325,6 +342,7 @@ func (a *App) Start() {
 				return
 			}
 			a.Running = true
+			a.coreRestarts = 0
 			a.CoreVersion = version
 			a.StartedAt = time.Now()
 			a.resetLiveState(false)
@@ -334,9 +352,38 @@ func (a *App) Start() {
 	}()
 }
 
+// checkPort reports whether the port can be bound on loopback.
+func checkPort(port int) error {
+	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		return fmt.Errorf("端口 %d 已被占用", port)
+	}
+	return l.Close()
+}
+
+// pickPort returns want when it is free, else the next free port within 20
+// tries. A port owned by Clash Verge or any other tool must not leave the
+// core dead, so the app quietly moves instead of asking the user to edit
+// settings. avoid keeps the controller off the proxy port.
+func pickPort(want int, avoid int) int {
+	for p := want; p < want+20 && p <= 65535; p++ {
+		if p == avoid {
+			continue
+		}
+		if checkPort(p) == nil {
+			return p
+		}
+	}
+	return want
+}
+
 // bootCore prepares the runtime config and starts the process, waiting for
 // its API. It runs off the main thread and touches no UI state.
 func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
+	wantMixed, wantCtrl := s.MixedPort, s.ControllerPort
+	// Reserve the controller first so the proxy port can never steal it.
+	s.ControllerPort = pickPort(wantCtrl, wantMixed)
+	s.MixedPort = pickPort(wantMixed, s.ControllerPort)
 	body, err := os.ReadFile(p.Path)
 	if err != nil {
 		return "", fmt.Errorf("读取配置：%w", err)
@@ -397,7 +444,79 @@ func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 		a.proxySet = true
 		a.mu.Unlock()
 	}
+	if s.MixedPort != wantMixed || s.ControllerPort != wantCtrl {
+		// Persist the ports actually used so the settings page never lies
+		// and the next launch starts clean without probing again.
+		a.post(func() {
+			a.Settings.MixedPort = s.MixedPort
+			a.Settings.ControllerPort = s.ControllerPort
+			a.saveSettings()
+			a.Notify(fmt.Sprintf("端口被占用，已改用 %d / %d", s.MixedPort, s.ControllerPort))
+		})
+	}
 	return version, nil
+}
+
+// WarmCore starts the core without taking over traffic, so nodes, rules and
+// logs are available right after launch. System proxy and TUN stay under the
+// user's switches, exactly like Clash Verge's always-on core.
+func (a *App) WarmCore() {
+	if a.Running || a.Busy || a.Installing || a.ActiveID == "" {
+		return
+	}
+	p, ok := a.activeProfile()
+	if !ok || !a.Core.BinExists() {
+		return
+	}
+	s := a.Settings
+	s.SystemProxy = false
+	s.Tun = false
+	a.Busy = true
+	a.CoreError = ""
+	go func() {
+		version, err := a.bootCore(s, p)
+		a.post(func() {
+			a.Busy = false
+			if err != nil {
+				// Stay quiet: a failed warm start must not nag on every launch.
+				a.LastError = err.Error()
+				return
+			}
+			a.Running = true
+			a.coreRestarts = 0
+			a.CoreVersion = version
+			a.StartedAt = time.Now()
+			a.resetLiveState(false)
+			a.Rules, a.RulesLoaded = nil, false
+			a.startPolling()
+		})
+	}()
+}
+
+// onCoreExit runs on the UI thread when the core dies without being asked.
+// One automatic restart keeps the "always on" promise; repeated failures stop
+// the loop and surface the real reason instead of restarting forever.
+func (a *App) onCoreExit(reason string) {
+	a.stopPolling()
+	a.Running = false
+	a.resetLiveState(true)
+	if a.closed {
+		return
+	}
+	a.coreRestarts++
+	if a.coreRestarts > 3 {
+		a.CoreError = "内核反复退出：" + firstLine(reason)
+		a.Notify("内核反复退出，已停止自动重启")
+		return
+	}
+	a.CoreError = "内核已退出，正在自动重启"
+	delay := time.Duration(a.coreRestarts) * 2 * time.Second
+	time.AfterFunc(delay, func() {
+		a.post(func() {
+			a.CoreError = ""
+			a.Start()
+		})
+	})
 }
 
 // Stop stops the core and turns off the system proxy.
@@ -422,6 +541,23 @@ func (a *App) Stop() {
 			a.resetLiveState(true)
 		})
 	}()
+}
+
+// Disconnect drops the system proxy and TUN but keeps the core running, so
+// nodes, rules and logs stay readable (Clash Verge model).
+func (a *App) Disconnect() {
+	if !a.Running {
+		return
+	}
+	tunWasOn := a.Settings.Tun
+	a.Settings.Tun = false
+	a.saveSettings()
+	if a.Settings.SystemProxy {
+		a.SetSystemProxy(false)
+	}
+	if tunWasOn {
+		a.SetNetwork()
+	}
 }
 
 // Restart restarts the core, e.g. after network settings changed.
@@ -460,6 +596,7 @@ func (a *App) Restart() {
 				return
 			}
 			a.Running = true
+			a.coreRestarts = 0
 			a.CoreVersion = version
 			a.resetLiveState(false)
 			a.startPolling()
@@ -1059,6 +1196,14 @@ func (a *App) startPolling() {
 					a.PrimaryGroup = g.Name
 					if g.Now != "" {
 						a.Node = g.Now
+					} else if g.Type == "Selector" && !a.autoPicked[g.Name] {
+						// Clash Verge semantics: a selector always exports
+						// something. Apply the first real node once instead of
+						// leaving the UI on "未选择" until the user clicks.
+						if n := firstRealNode(g.All); n != "" {
+							a.autoPicked[g.Name] = true
+							a.SelectNode(g.Name, n)
+						}
 					}
 				}
 				a.refreshNodeDelay()
@@ -1288,6 +1433,19 @@ func (a *App) CloseAllConnections() {
 
 // primaryGroup picks the group the dashboard shows: the usual proxy group
 // first, then any selector but GLOBAL, then whatever the core lists first.
+// firstRealNode returns the first node that actually proxies, skipping the
+// built-in DIRECT/REJECT targets so a selector never defaults to "no proxy".
+func firstRealNode(all []string) string {
+	for _, n := range all {
+		switch strings.ToUpper(n) {
+		case "DIRECT", "REJECT", "REJECT-DROP", "PASS", "COMPATIBLE":
+			continue
+		}
+		return n
+	}
+	return ""
+}
+
 func primaryGroup(groups []core.Proxy) (core.Proxy, bool) {
 	for _, name := range []string{"Proxy", "PROXY", "节点选择", "手动切换", "默认"} {
 		for _, g := range groups {

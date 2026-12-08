@@ -75,6 +75,18 @@ jobs:
           esac
           ls -lh resources/*/mihomo*
 
+      - name: Bundle rule databases
+        run: |
+          set -euo pipefail
+          # Country.mmdb / geosite.dat / geoip.metadb: without them the core
+          # downloads a MMDB before its API listens and dies on blocked networks.
+          base="https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest"
+          mkdir -p resources/geo
+          for f in Country.mmdb geosite.dat geoip.metadb; do
+            curl -fsSL "$base/$f" -o "resources/geo/$f"
+          done
+          ls -lh resources/geo
+
       - name: Build
         env:
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}

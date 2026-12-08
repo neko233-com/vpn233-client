@@ -143,7 +143,7 @@ func (u *UI) worldMap(c *ui.Context) {
 			mapCard.Grow(1)
 
 			ui.Row(c).FillWidth().Gap(8).Children(func() {
-				statTile(c, iconGlobe, "覆盖地区", fmt.Sprintf("%d", len(clusters)), "按城市聚合", t.Accent)
+				statTile(c, iconGlobe, "覆盖地区", fmt.Sprintf("%d", len(clusters)), "按城市聚合", groupTone(c, groupRoute).Base)
 				statTile(c, iconServer, "已定位节点", fmt.Sprintf("%d", located), "来自订阅", t.TextMuted)
 				statTile(c, iconPin, "未定位节点", fmt.Sprintf("%d", unknown), "名称没有城市信息", t.TextMuted)
 			})
@@ -157,14 +157,14 @@ func (u *UI) worldMap(c *ui.Context) {
 						ui.Text(c, "点一次预览，再点一次切换").FontSize(9).TextColor(t.TextMuted)
 					})
 					ui.Spacer(c).Grow(1)
-					ui.Text(c, fmt.Sprintf("%d", located)).FontSize(11).Bold().TextColor(t.Accent)
+					ui.Text(c, fmt.Sprintf("%d", located)).FontSize(11).Bold().TextColor(groupTone(c, groupRoute).Base)
 				})
 				ui.Divider(c)
 				if len(clusters) == 0 {
 					ui.Column(c).Fill().Center().Gap(5).Children(func() {
-						ui.Icon(c, iconGlobe).FontSize(28).TextColor(t.TextMuted)
+						ui.Icon(c, iconGlobe).FontSize(28).TextColor(groupTone(c, groupRoute).Base)
 						ui.Text(c, "还没有可定位的节点").FontSize(11).Bold()
-						ui.Text(c, "连接后，名称里带城市或国家的节点会出现在这里").FontSize(9).TextColor(t.TextMuted)
+						ui.Text(c, "内核运行后，名称里带城市或国家的节点会出现在这里").FontSize(9).TextColor(t.TextMuted)
 						if ui.PrimaryButton(c, "去添加订阅").Clicked() {
 							u.Page = PageProfiles
 						}
@@ -179,8 +179,8 @@ func (u *UI) worldMap(c *ui.Context) {
 							bg := ui.Transparent
 							border := ui.Transparent
 							if active {
-								bg = t.Accent.Alpha(0.10)
-								border = t.Accent.Alpha(0.35)
+								bg = groupTone(c, groupRoute).Soft
+								border = groupTone(c, groupRoute).Base.Alpha(0.35)
 							}
 							row := ui.Column(c.Key("map-"+cl.Place.Key)).FillWidth().Background(bg).Border(1, border).Radius(8).Padding(7, 8).Gap(2).Children(func() {
 								ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(7).Children(func() {
@@ -190,7 +190,8 @@ func (u *UI) worldMap(c *ui.Context) {
 										ui.Text(c, cl.Place.Country).FontSize(8).TextColor(t.TextMuted).SingleLine()
 									})
 									if cl.Current {
-										pill(c, "当前", t.AccentText, t.Accent)
+										mapTone := groupTone(c, groupRoute)
+										pill(c, "当前", mapTone.On, mapTone.Base)
 									} else {
 										ui.Text(c, fmt.Sprintf("%d", len(cl.Nodes))).FontSize(9).TextColor(t.TextMuted)
 									}
@@ -243,8 +244,9 @@ func codeBadge(c *ui.Context, code string, active bool) {
 	bg := t.SurfaceHover
 	fg := t.TextMuted
 	if active {
-		bg = t.Accent
-		fg = t.AccentText
+		mapTone := groupTone(c, groupRoute)
+		bg = mapTone.Base
+		fg = mapTone.On
 	}
 	ui.Column(c).Width(30).Height(22).Radius(5).Background(bg).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
 		ui.Text(c, code).FontSize(8).Bold().TextColor(fg).LetterSpacing(0.4)

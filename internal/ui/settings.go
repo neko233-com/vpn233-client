@@ -30,7 +30,7 @@ func (u *UI) settingsContent(c *ui.Context) {
 	ui.Row(c).FillWidth().Gap(14).AlignItems(ui.Start).Wrap().Children(func() {
 		ui.Column(c).Grow(1).MinWidth(400).MaxWidthPercent(100).Gap(14).Children(func() {
 			card(c, func() {
-				cardHeader(c, iconShield, "系统", "开机与流量接管")
+				cardHeader(c, groupSystem, iconShield, "系统", "开机与流量接管")
 				ui.Divider(c)
 				settingRow(c, "系统代理", "写入 Windows / macOS / Linux 的系统代理", func() {
 					on := a.Settings.SystemProxy
@@ -50,22 +50,22 @@ func (u *UI) settingsContent(c *ui.Context) {
 					ui.Switch(c, &on).OnChange(func() { a.SetStartup(on) })
 				})
 				ui.Divider(c)
-				settingRow(c, "启动即连接", "打开应用后立刻启动内核", func() {
-					on := a.Settings.AutoConnect
+				settingRow(c, "内核随应用启动", "打开应用就运行 mihomo，节点选中即生效；不自动接管流量", func() {
+					on := a.Settings.CoreAutostart
 					ui.Switch(c, &on).OnChange(func() {
-						a.Settings.AutoConnect = on
+						a.Settings.CoreAutostart = on
 						a.Save()
 					})
 				})
 			})
 
 			card(c, func() {
-				cardHeader(c, iconServer, "网络", "端口与内核参数")
+				cardHeader(c, groupSystem, iconServer, "网络", "端口与内核参数")
 				ui.Divider(c)
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 					ui.Column(c).Grow(1).Gap(1).Children(func() {
 						ui.Text(c, "混合端口").FontSize(11).Bold()
-						ui.Text(c, "HTTP 与 SOCKS5 共用，默认 7890").FontSize(9).TextColor(t.TextMuted)
+						ui.Text(c, "HTTP 与 SOCKS5 共用，默认 7770").FontSize(9).TextColor(t.TextMuted)
 					})
 					ui.NumberInput(c, &u.portValue, 1, 65535, 1).Width(128)
 					if ui.Button(c, "应用").Clicked() {
@@ -115,7 +115,7 @@ func (u *UI) settingsContent(c *ui.Context) {
 
 		ui.Column(c).Grow(1).MinWidth(400).MaxWidthPercent(100).Gap(14).Children(func() {
 			card(c, func() {
-				cardHeader(c, iconGear, "客户端", "打开应用时的样子")
+				cardHeader(c, groupSystem, iconGear, "客户端", "打开应用时的样子")
 				ui.Divider(c)
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 					ui.Column(c).Grow(1).Gap(1).Children(func() {
@@ -134,7 +134,7 @@ func (u *UI) settingsContent(c *ui.Context) {
 			})
 
 			card(c, func() {
-				cardHeader(c, iconLayers, "订阅", "自动更新")
+				cardHeader(c, groupRoute, iconLayers, "订阅", "自动更新")
 				ui.Divider(c)
 				settingRow(c, "自动更新", "按间隔检查远程订阅", func() {
 					on := a.Settings.AutoUpdate
@@ -159,7 +159,7 @@ func (u *UI) settingsContent(c *ui.Context) {
 
 			if u.UpdateCheck != nil {
 				card(c, func() {
-					cardHeader(c, iconDownload, "客户端更新", "签名更新与自动安装")
+					cardHeader(c, groupSystem, iconDownload, "客户端更新", "签名更新与自动安装")
 					ui.Divider(c)
 					settingRow(c, "自动检查更新", "启动后和每天检查 GitHub Release", func() {
 						on := u.UpdateAuto != nil && u.UpdateAuto()
@@ -197,7 +197,7 @@ func (u *UI) settingsContent(c *ui.Context) {
 			}
 
 			card(c, func() {
-				cardHeader(c, iconServer, "内核", "mihomo 与控制器")
+				cardHeader(c, groupRoute, iconServer, "内核", "mihomo 与控制器")
 				ui.Divider(c)
 				kvRow(c, "版本", shortCoreVersion(a.CoreVersion))
 				kvRow(c, "状态", map[bool]string{true: "运行中", false: "未运行"}[a.Running])
@@ -214,7 +214,7 @@ func (u *UI) settingsContent(c *ui.Context) {
 			})
 
 			card(c, func() {
-				cardHeader(c, iconBolt, "关于", "VPN233")
+				cardHeader(c, groupSystem, iconBolt, "关于", "VPN233")
 				ui.Divider(c)
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 					ui.Text(c, "VPN233").FontSize(15).Bold()

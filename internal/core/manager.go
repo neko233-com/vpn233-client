@@ -37,6 +37,7 @@ type Manager struct {
 	startedAt    time.Time
 	lastErr      string
 	onLine       func(string)
+	onExit       func(string)
 	logFile      *os.File
 	stopping     bool
 	tunTask      bool
@@ -62,6 +63,14 @@ func exeName() string {
 func (m *Manager) OnLine(fn func(string)) {
 	m.mu.Lock()
 	m.onLine = fn
+	m.mu.Unlock()
+}
+
+// OnExit is called when the core dies on its own (crash, kill, bad config).
+// A deliberate Stop never fires it, so the app can restart on crashes only.
+func (m *Manager) OnExit(fn func(string)) {
+	m.mu.Lock()
+	m.onExit = fn
 	m.mu.Unlock()
 }
 
@@ -387,11 +396,20 @@ func (m *Manager) Start(ctx context.Context, configPath string) error {
 		m.mu.Lock()
 		m.running = false
 		m.startedAt = time.Time{}
+		stopping := m.stopping
+		cb := m.onExit
 		if err != nil && !m.stopping {
 			m.lastErr = err.Error()
 		}
 		m.mu.Unlock()
 		f.Close()
+		if cb != nil && !stopping {
+			reason := "内核已退出"
+			if err != nil {
+				reason = err.Error()
+			}
+			cb(reason)
+		}
 	}()
 
 	return nil

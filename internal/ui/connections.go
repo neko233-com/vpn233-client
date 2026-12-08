@@ -54,9 +54,9 @@ func (u *UI) connections(c *ui.Context) {
 				fmt.Sprintf("活跃 %d", len(a.ActiveConnections)),
 				fmt.Sprintf("已关闭 %d", len(a.ClosedConnections))).Width(216)
 			ui.Spacer(c).Grow(1)
-			ui.Icon(c, iconDownload).FontSize(12).TextColor(t.Accent)
+			ui.Icon(c, iconDownload).FontSize(12).TextColor(colorDown(c))
 			ui.Text(c, formatSpeed(a.DownSpeed)).FontSize(10).TextColor(t.TextMuted)
-			ui.Icon(c, iconUpload).FontSize(12).TextColor(t.Warning)
+			ui.Icon(c, iconUpload).FontSize(12).TextColor(colorUp(c))
 			ui.Text(c, formatSpeed(a.UpSpeed)).FontSize(10).TextColor(t.TextMuted)
 			ui.TextInput(c, &u.connQuery).Label("过滤连接").Placeholder("过滤主机、进程、规则").Width(220)
 			if u.connTab == 0 {
@@ -71,7 +71,7 @@ func (u *UI) connections(c *ui.Context) {
 		ui.Column(c).Grow(1).FillHeight().Background(t.Surface).Border(1, t.Border).Radius(10).Padding(6).Children(func() {
 			if len(rows) == 0 {
 				ui.Column(c).Fill().Center().Gap(5).Children(func() {
-					ui.Icon(c, iconLink).FontSize(24).TextColor(t.TextMuted)
+					ui.Icon(c, iconLink).FontSize(24).TextColor(groupTone(c, groupFlow).Base)
 					switch {
 					case u.connTab == 1 && len(a.ClosedConnections) == 0:
 						ui.Text(c, "还没有已关闭的连接").FontSize(11).Bold()
@@ -81,7 +81,7 @@ func (u *UI) connections(c *ui.Context) {
 					case q != "":
 						ui.Text(c, "没有匹配的活跃连接").FontSize(11).TextColor(t.TextMuted)
 					case !a.Running:
-						ui.Text(c, "连接后这里会列出实时连接").FontSize(11).TextColor(t.TextMuted)
+						ui.Text(c, "有连接时这里会实时列出").FontSize(11).TextColor(t.TextMuted)
 					default:
 						ui.Text(c, "当前没有活跃连接").FontSize(11).TextColor(t.TextMuted)
 					}
@@ -126,11 +126,11 @@ func (u *UI) connections(c *ui.Context) {
 					rate := a.ConnRates[conn.ID]
 					ui.Column(c).Gap(0).Children(func() {
 						if item.closed {
-							ui.Text(c, "↓ "+formatBytes(conn.Download)).FontSize(9).TextColor(t.Accent)
+							ui.Text(c, "↓ "+formatBytes(conn.Download)).FontSize(9).TextColor(colorDown(c))
 							ui.Text(c, "↑ "+formatBytes(conn.Upload)).FontSize(8).TextColor(t.TextMuted)
 							return
 						}
-						ui.Text(c, "↓ "+formatSpeed(rate.Down)).FontSize(9).TextColor(t.Accent)
+						ui.Text(c, "↓ "+formatSpeed(rate.Down)).FontSize(9).TextColor(colorDown(c))
 						ui.Text(c, "↑ "+formatSpeed(rate.Up)+"  /  "+formatBytes(conn.Download)).FontSize(8).TextColor(t.TextMuted)
 					})
 				case 2:

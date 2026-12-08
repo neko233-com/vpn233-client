@@ -15,3 +15,4 @@ mygo_windows_*.syso
 /.cloudflare/
 /node_modules/
 /reference/
+/resources/geo/

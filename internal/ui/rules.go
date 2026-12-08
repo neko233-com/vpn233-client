@@ -44,7 +44,7 @@ func (u *UI) rules(c *ui.Context) {
 		ui.Column(c).Grow(1).FillHeight().Background(t.Surface).Border(1, t.Border).Radius(10).Clip().Children(func() {
 			if !a.Running {
 				ui.Column(c).Fill().Center().Children(func() {
-					ui.Text(c, "连接后加载规则").FontSize(11).TextColor(t.TextMuted)
+					ui.Text(c, "订阅载入后加载规则").FontSize(11).TextColor(t.TextMuted)
 				})
 				return
 			}

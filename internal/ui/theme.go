@@ -76,9 +76,96 @@ func mapColors(c *ui.Context) mapPalette {
 	}
 }
 
-// theme returns the app's look: Vercel-style black and white, crisp
-// neutral borders, no decorative brand blue. Status colors are the only
-// saturated colors, so green/amber/red always mean state, not decoration.
+// Functional groups. Colour is identity, not decoration: every surface
+// belongs to one group, and the group owns one low-chroma hue. Users find a
+// page by colour before they finish reading its label, and status colours
+// (green/amber/red) stay reserved for state.
+const (
+	groupHome   = "home"
+	groupRoute  = "route"
+	groupFlow   = "flow"
+	groupPolicy = "policy"
+	groupDiag   = "diag"
+	groupSystem = "system"
+)
+
+// pageGroup maps a sidebar page onto its group.
+func pageGroup(page string) string {
+	switch page {
+	case PageProfiles, PageProxies, PageTests, PageMap:
+		return groupRoute
+	case PageConnections:
+		return groupFlow
+	case PageRules:
+		return groupPolicy
+	case PageLogs, PageProcesses:
+		return groupDiag
+	case PageSettings:
+		return groupSystem
+	}
+	return groupHome
+}
+
+// accentTone is one group's colour: Base for icons, rails and chart series,
+// Soft for the tint behind them, On for text sitting on Base.
+type accentTone struct {
+	Base ui.Color
+	Soft ui.Color
+	On   ui.Color
+}
+
+func tone(base, soft, on ui.Color) accentTone {
+	return accentTone{Base: base, Soft: soft, On: on}
+}
+
+// groupTone returns the group's hue. All six sit at similar lightness so no
+// single group shouts; saturation stays low enough to read as "muted ink"
+// rather than a dashboard rainbow.
+func groupTone(c *ui.Context, group string) accentTone {
+	if c.Theme().Dark {
+		switch group {
+		case groupRoute:
+			return tone(ui.Hex("#9CB3E8"), ui.Hex("#9CB3E8").Alpha(0.20), ui.Hex("#0A0A0A"))
+		case groupFlow:
+			return tone(ui.Hex("#5FD0BC"), ui.Hex("#5FD0BC").Alpha(0.20), ui.Hex("#0A0A0A"))
+		case groupPolicy:
+			return tone(ui.Hex("#B3A2F0"), ui.Hex("#B3A2F0").Alpha(0.20), ui.Hex("#0A0A0A"))
+		case groupDiag:
+			return tone(ui.Hex("#DE9FBA"), ui.Hex("#DE9FBA").Alpha(0.20), ui.Hex("#0A0A0A"))
+		case groupSystem:
+			return tone(ui.Hex("#B7C2D4"), ui.Hex("#B7C2D4").Alpha(0.20), ui.Hex("#0A0A0A"))
+		}
+		return tone(ui.Hex("#ADC7E6"), ui.Hex("#ADC7E6").Alpha(0.20), ui.Hex("#0A0A0A"))
+	}
+	switch group {
+	case groupRoute:
+		return tone(ui.Hex("#3E56A0"), ui.Hex("#3E56A0").Alpha(0.16), ui.Hex("#FFFFFF"))
+	case groupFlow:
+		return tone(ui.Hex("#0F6F66"), ui.Hex("#0F6F66").Alpha(0.16), ui.Hex("#FFFFFF"))
+	case groupPolicy:
+		return tone(ui.Hex("#5F4AAE"), ui.Hex("#5F4AAE").Alpha(0.16), ui.Hex("#FFFFFF"))
+	case groupDiag:
+		return tone(ui.Hex("#8C3F5E"), ui.Hex("#8C3F5E").Alpha(0.16), ui.Hex("#FFFFFF"))
+	case groupSystem:
+		return tone(ui.Hex("#4B5A75"), ui.Hex("#4B5A75").Alpha(0.16), ui.Hex("#FFFFFF"))
+	}
+	return tone(ui.Hex("#3D5678"), ui.Hex("#3D5678").Alpha(0.16), ui.Hex("#FFFFFF"))
+}
+
+// trafficTones are the two series colours used by every traffic chart, so
+// the legend, sidebar mini chart and home chart never disagree.
+func trafficTones(c *ui.Context) (down, up accentTone) {
+	return groupTone(c, groupFlow), groupTone(c, groupPolicy)
+}
+
+// colorDown and colorUp are the same two series colours for call sites that
+// only need one of them.
+func colorDown(c *ui.Context) ui.Color { return groupTone(c, groupFlow).Base }
+func colorUp(c *ui.Context) ui.Color   { return groupTone(c, groupPolicy).Base }
+
+// theme returns the app's look: Vercel-style black and white skeleton,
+// crisp neutral borders, plus six muted group hues. Primary buttons stay
+// black/white; only group identity and state carry colour.
 func theme(c *ui.Context) *ui.Theme {
 	t := *c.Theme()
 	if t.Dark {

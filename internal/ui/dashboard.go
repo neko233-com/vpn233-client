@@ -75,7 +75,7 @@ func (u *UI) dashboardContent(c *ui.Context) {
 		ui.Column(c).Grow(1).Children(func() {
 			card(c, func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-					cardHeader(c, iconShield, "网络接管", "哪些流量会经过 VPN233")
+					cardHeader(c, groupSystem, iconShield, "网络接管", "哪些流量会经过 VPN233")
 					ui.Spacer(c).Grow(1)
 					if a.Settings.SystemProxy || a.Settings.Tun {
 						pill(c, "已接管", t.Success, t.Success.Alpha(0.13))
@@ -96,7 +96,7 @@ func (u *UI) dashboardContent(c *ui.Context) {
 		})
 		ui.Column(c).Grow(1).Children(func() {
 			card(c, func() {
-				cardHeader(c, iconGlobe, "代理模式", "流量怎么选路")
+				cardHeader(c, groupRoute, iconGlobe, "代理模式", "流量怎么选路")
 				idx := modeIndex(a.Settings.Mode)
 				if ui.Segmented(c, &idx, "规则", "全局", "直连").FillWidth().Changed() {
 					a.SetMode(modeFromIndex(idx))
@@ -118,27 +118,28 @@ func (u *UI) dashboardContent(c *ui.Context) {
 	}
 
 	card(c, func() {
+		downTone, upTone := trafficTones(c)
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-			cardHeader(c, iconSignal, "流量统计", "最近两分钟")
+			cardHeader(c, groupFlow, iconSignal, "流量统计", "最近两分钟")
 			ui.Spacer(c).Grow(1)
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				dot(c, t.Accent, 6)
+				dot(c, downTone.Base, 6)
 				ui.Text(c, "下载").FontSize(9).TextColor(t.TextMuted).Width(24).SingleLine()
 				ui.Spacer(c).Width(6)
-				dot(c, t.Warning, 6)
+				dot(c, upTone.Base, 6)
 				ui.Text(c, "上传").FontSize(9).TextColor(t.TextMuted).Width(24).SingleLine()
 			})
 		})
 		if len(a.History) < 2 || !hasTraffic(a.History) {
 			ui.Column(c).FillWidth().Height(76).Background(t.SurfaceHover.Alpha(0.6)).Radius(8).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Text(c, "连接后这里会出现实时曲线").FontSize(10).TextColor(t.TextMuted)
+				ui.Text(c, "有流量后这里会出现实时曲线").FontSize(10).TextColor(t.TextMuted)
 			})
 		} else {
 			sparklineChart(c, a.History)
 		}
 		ui.Row(c).FillWidth().Gap(8).Children(func() {
-			statTile(c, iconUpload, "上传速度", formatSpeed(a.UpSpeed), "实时", t.Warning)
-			statTile(c, iconDownload, "下载速度", formatSpeed(a.DownSpeed), "实时", t.Accent)
+			statTile(c, iconUpload, "上传速度", formatSpeed(a.UpSpeed), "实时", upTone.Base)
+			statTile(c, iconDownload, "下载速度", formatSpeed(a.DownSpeed), "实时", downTone.Base)
 			statTile(c, iconLink, "活跃连接", fmt.Sprintf("%d", a.Connections), "当前会话", t.Success)
 		})
 		ui.Row(c).FillWidth().Gap(8).Children(func() {
@@ -154,15 +155,15 @@ func (u *UI) dashboardContent(c *ui.Context) {
 
 	if u.contentWidth(c) < 720 {
 		ui.Column(c).FillWidth().Gap(10).Children(func() {
-			u.quickCard(c, iconGlobe, "世界地图", "看看节点都落在哪些城市", func() { u.Page = PageMap })
-			u.quickCard(c, iconRules, "规则", "检查某个请求为什么走这条路", func() { u.Page = PageRules })
-			u.quickCard(c, iconLogs, "日志", "内核正在处理什么", func() { u.Page = PageLogs })
+			u.quickCard(c, groupRoute, iconGlobe, "世界地图", "看看节点都落在哪些城市", func() { u.Page = PageMap })
+			u.quickCard(c, groupPolicy, iconRules, "规则", "检查某个请求为什么走这条路", func() { u.Page = PageRules })
+			u.quickCard(c, groupDiag, iconLogs, "日志", "内核正在处理什么", func() { u.Page = PageLogs })
 		})
 	} else {
 		ui.Row(c).FillWidth().Gap(12).Children(func() {
-			u.quickCard(c, iconGlobe, "世界地图", "看看节点都落在哪些城市", func() { u.Page = PageMap })
-			u.quickCard(c, iconRules, "规则", "检查某个请求为什么走这条路", func() { u.Page = PageRules })
-			u.quickCard(c, iconLogs, "日志", "内核正在处理什么", func() { u.Page = PageLogs })
+			u.quickCard(c, groupRoute, iconGlobe, "世界地图", "看看节点都落在哪些城市", func() { u.Page = PageMap })
+			u.quickCard(c, groupPolicy, iconRules, "规则", "检查某个请求为什么走这条路", func() { u.Page = PageRules })
+			u.quickCard(c, groupDiag, iconLogs, "日志", "内核正在处理什么", func() { u.Page = PageLogs })
 		})
 	}
 }
@@ -181,7 +182,7 @@ func (u *UI) profileCard(c *ui.Context) {
 
 	card(c, func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-			cardHeader(c, iconLayers, "当前订阅", "配置与订阅流量")
+			cardHeader(c, groupRoute, iconLayers, "当前订阅", "配置与订阅流量")
 			ui.Spacer(c).Grow(1)
 			if ui.Button(c, "管理").Clicked() {
 				u.Page = PageProfiles
@@ -201,7 +202,7 @@ func (u *UI) profileCard(c *ui.Context) {
 
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 			ui.Text(c, active.Name).FontSize(16).Bold().SingleLine()
-			pill(c, "使用中", t.AccentText, t.Accent)
+			pill(c, "使用中", groupTone(c, groupRoute).On, groupTone(c, groupRoute).Base)
 			if active.Kind == "remote" {
 				pill(c, "订阅", t.TextMuted, t.SurfaceHover)
 			} else {
@@ -213,7 +214,7 @@ func (u *UI) profileCard(c *ui.Context) {
 		if active.Total > 0 {
 			used := active.Used()
 			kvRow(c, "已用 / 总量", fmt.Sprintf("%s / %s", formatBytes(used), formatBytes(active.Total)))
-			progressBar(c, float64(used)/float64(active.Total))
+			progressBar(c, float64(used)/float64(active.Total), groupTone(c, groupRoute))
 			ui.Row(c).FillWidth().Children(func() {
 				ui.Text(c, fmt.Sprintf("%.1f%% 已使用", float64(used)/float64(active.Total)*100)).FontSize(9).TextColor(t.TextMuted)
 				ui.Spacer(c).Grow(1)
@@ -260,7 +261,7 @@ func (u *UI) currentNodeCard(c *ui.Context) {
 	loc, located := geo.Locate(a.Node)
 	card(c, func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-			cardHeader(c, iconPin, "当前节点", "默认策略组")
+			cardHeader(c, groupRoute, iconPin, "当前节点", "默认策略组")
 			ui.Spacer(c).Grow(1)
 			if ui.Button(c, "管理").Clicked() {
 				u.Page = PageProxies
@@ -268,9 +269,9 @@ func (u *UI) currentNodeCard(c *ui.Context) {
 		})
 		if a.Node == "" {
 			ui.Column(c).FillWidth().Center().Padding(12, 0).Gap(6).Children(func() {
-				ui.Icon(c, iconPin).FontSize(28).TextColor(t.TextMuted)
+				ui.Icon(c, iconPin).FontSize(28).TextColor(groupTone(c, groupRoute).Base)
 				ui.Text(c, "尚未选择节点").FontSize(15).Bold()
-				ui.Text(c, "连接后会自动选择策略组里的第一个节点").FontSize(10).TextColor(t.TextMuted).Wrap()
+				ui.Text(c, "内核就绪后会自动选择策略组里的第一个节点").FontSize(10).TextColor(t.TextMuted).Wrap()
 				if ui.PrimaryButton(c, "去选择节点").Clicked() {
 					u.Page = PageProxies
 				}
@@ -283,7 +284,7 @@ func (u *UI) currentNodeCard(c *ui.Context) {
 		})
 		ui.Row(c).FillWidth().Gap(6).Children(func() {
 			if located {
-				pill(c, loc.City, t.Accent, t.Accent.Alpha(0.13))
+				pill(c, loc.City, groupTone(c, groupRoute).Base, groupTone(c, groupRoute).Soft)
 			}
 			if u.A.PrimaryGroup != "" {
 				pill(c, u.A.PrimaryGroup, t.TextMuted, t.SurfaceHover)
@@ -311,13 +312,14 @@ func (u *UI) currentNodeCard(c *ui.Context) {
 
 func (u *UI) takeoverButton(c *ui.Context, icon *ui.SVG, title, sub string, active bool, click func()) {
 	t := c.Theme()
+	tone := groupTone(c, groupSystem)
 	bg := t.SurfaceHover.Alpha(0.7)
 	border := t.Border
 	fg := t.Text
 	if active {
-		bg = t.Accent.Alpha(0.10)
-		border = t.Accent.Alpha(0.45)
-		fg = t.Accent
+		bg = tone.Soft
+		border = tone.Base.Alpha(0.45)
+		fg = tone.Base
 	}
 	btn := ui.Column(c).Grow(1).Background(bg).Border(1, border).Radius(9).Padding(10).Gap(3).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
@@ -325,7 +327,7 @@ func (u *UI) takeoverButton(c *ui.Context, icon *ui.SVG, title, sub string, acti
 			ui.Text(c, title).FontSize(11).Bold().TextColor(fg)
 			ui.Spacer(c).Grow(1)
 			if active {
-				pill(c, "开启", t.AccentText, t.Accent)
+				pill(c, "开启", tone.On, tone.Base)
 			} else {
 				pill(c, "关闭", t.TextMuted, t.Surface)
 			}
@@ -337,11 +339,12 @@ func (u *UI) takeoverButton(c *ui.Context, icon *ui.SVG, title, sub string, acti
 	}
 }
 
-func (u *UI) quickCard(c *ui.Context, icon *ui.SVG, title, sub string, open func()) {
+func (u *UI) quickCard(c *ui.Context, group string, icon *ui.SVG, title, sub string, open func()) {
 	t := c.Theme()
+	tone := groupTone(c, group)
 	item := ui.Column(c).Grow(1).Background(t.Surface).Border(1, t.Border).Radius(10).Padding(12).Gap(3).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(7).Children(func() {
-			ui.Icon(c, icon).FontSize(14).TextColor(t.Accent)
+			ui.Icon(c, icon).FontSize(14).TextColor(tone.Base)
 			ui.Text(c, title).FontSize(12).Bold()
 			ui.Spacer(c).Grow(1)
 			ui.Icon(c, iconChevron).FontSize(11).TextColor(t.TextMuted)

@@ -12,7 +12,7 @@ func TestDefaultIsCleanInstall(t *testing.T) {
 	if s.ActiveProfile != "" {
 		t.Fatalf("fresh settings must not select a profile, got %q", s.ActiveProfile)
 	}
-	if s.MixedPort != 7890 || s.ControllerPort != 9097 {
+	if s.MixedPort != 7770 || s.ControllerPort != 7771 {
 		t.Fatalf("unexpected default ports: %d/%d", s.MixedPort, s.ControllerPort)
 	}
 	if s.Mode != "rule" || s.LogLevel != "info" || s.StartPage != "home" {
@@ -68,7 +68,7 @@ func TestLoadNormalizesInvalidValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.MixedPort != 7890 || s.ControllerPort != 9097 {
+	if s.MixedPort != 7770 || s.ControllerPort != 7771 {
 		t.Fatalf("invalid ports not normalized: %d/%d", s.MixedPort, s.ControllerPort)
 	}
 	if s.Mode != "rule" || s.LogLevel != "info" || s.StartPage != "home" {
@@ -76,5 +76,35 @@ func TestLoadNormalizesInvalidValues(t *testing.T) {
 	}
 	if s.ActiveProfile != "" {
 		t.Fatalf("unexpected active profile %q", s.ActiveProfile)
+	}
+}
+
+func TestLoadMigratesOldDefaultPorts(t *testing.T) {
+	dir := t.TempDir()
+	body := `{"mixedPort":7890,"controllerPort":9097}`
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.MixedPort != 7770 || s.ControllerPort != 7771 {
+		t.Fatalf("old defaults not migrated: %d/%d", s.MixedPort, s.ControllerPort)
+	}
+}
+
+func TestLoadKeepsCustomPorts(t *testing.T) {
+	dir := t.TempDir()
+	body := `{"mixedPort":1080,"controllerPort":9091}`
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.MixedPort != 1080 || s.ControllerPort != 9091 {
+		t.Fatalf("custom ports overwritten: %d/%d", s.MixedPort, s.ControllerPort)
 	}
 }

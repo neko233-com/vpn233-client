@@ -47,11 +47,12 @@ func card(c *ui.Context, fn func()) ui.Element {
 	return ui.Column(c).FillWidth().Background(t.Surface).Border(1, t.Border).Radius(10).Padding(14).Gap(10).Children(fn)
 }
 
-func cardHeader(c *ui.Context, icon *ui.SVG, title, sub string) {
+func cardHeader(c *ui.Context, group string, icon *ui.SVG, title, sub string) {
 	t := c.Theme()
+	tone := groupTone(c, group)
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(9).Children(func() {
-		ui.Column(c).Size(26, 26).Radius(7).Background(t.Accent.Alpha(0.12)).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			ui.Icon(c, icon).FontSize(14).TextColor(t.Accent)
+		ui.Column(c).Size(26, 26).Radius(7).Background(tone.Soft).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+			ui.Icon(c, icon).FontSize(14).TextColor(tone.Base)
 		})
 		ui.Column(c).Gap(0).Children(func() {
 			ui.Text(c, title).FontSize(13).Bold()
@@ -184,19 +185,18 @@ func statTile(c *ui.Context, icon *ui.SVG, label, value, sub string, color ui.Co
 	})
 }
 
-// progressBar draws a thin usage bar with the accent color.
-func progressBar(c *ui.Context, fraction float64) {
-	t := c.Theme()
+// progressBar draws a thin usage bar in the given group tone.
+func progressBar(c *ui.Context, fraction float64, tone accentTone) {
 	if fraction < 0 {
 		fraction = 0
 	}
 	if fraction > 1 {
 		fraction = 1
 	}
-	ui.Column(c).FillWidth().Height(6).Radius(3).Background(t.SurfaceHover).Draw(func(p *ui.Painter, r ui.Rect) {
-		p.Fill(r, t.SurfaceHover, 3)
+	ui.Column(c).FillWidth().Height(6).Radius(3).Background(c.Theme().SurfaceHover).Draw(func(p *ui.Painter, r ui.Rect) {
+		p.Fill(r, c.Theme().SurfaceHover, 3)
 		if fraction > 0 {
-			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W * float32(fraction), H: r.H}, t.Accent, 3)
+			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W * float32(fraction), H: r.H}, tone.Base, 3)
 		}
 	})
 }
@@ -206,6 +206,7 @@ func progressBar(c *ui.Context, fraction float64) {
 // slanted segment and turned this into a row of disconnected bars.
 func miniTraffic(c *ui.Context, history []app.TrafficPoint) {
 	t := c.Theme()
+	downTone, upTone := trafficTones(c)
 	ui.Column(c).FillWidth().Height(30).Draw(func(p *ui.Painter, r ui.Rect) {
 		p.Line(r.X, r.Y+r.H-0.5, r.X+r.W, r.Y+r.H-0.5, 1, t.Border)
 		if len(history) < 2 {
@@ -247,12 +248,12 @@ func miniTraffic(c *ui.Context, history []app.TrafficPoint) {
 		p.FillPathGradient(area, ui.LinearGradient{
 			Angle: 90,
 			Stops: []ui.GradientStop{
-				{Color: t.Accent.Alpha(0.12), At: 0},
-				{Color: t.Accent.Alpha(0), At: 1},
+				{Color: downTone.Base.Alpha(0.12), At: 0},
+				{Color: downTone.Base.Alpha(0), At: 1},
 			},
 		})
-		p.StrokePolyline(up, 1, t.Warning.Alpha(0.8))
-		p.StrokePolyline(down, 1.3, t.Accent)
+		p.StrokePolyline(up, 1, upTone.Base.Alpha(0.85))
+		p.StrokePolyline(down, 1.3, downTone.Base)
 	})
 }
 
@@ -276,6 +277,7 @@ func connectionAge(start string) string {
 // drawing a chart segment-by-segment with it made the curve look broken.
 func sparklineChart(c *ui.Context, history []app.TrafficPoint) {
 	t := c.Theme()
+	downTone, upTone := trafficTones(c)
 	ui.Column(c).FillWidth().Height(96).Draw(func(p *ui.Painter, r ui.Rect) {
 		plot := ui.Rect{X: r.X, Y: r.Y + 10, W: r.W, H: r.H - 24}
 		for i := 1; i <= 3; i++ {
@@ -349,16 +351,16 @@ func sparklineChart(c *ui.Context, history []app.TrafficPoint) {
 		p.FillPathGradient(area, ui.LinearGradient{
 			Angle: 90,
 			Stops: []ui.GradientStop{
-				{Color: t.Accent.Alpha(0.14), At: 0},
-				{Color: t.Accent.Alpha(0), At: 1},
+				{Color: downTone.Base.Alpha(0.14), At: 0},
+				{Color: downTone.Base.Alpha(0), At: 1},
 			},
 		})
 
-		p.StrokePolyline(up, 1.5, t.Warning)
-		p.StrokePolyline(down, 5, t.Accent.Alpha(0.07))
-		p.StrokePolyline(down, 2.2, t.Accent)
-		p.Fill(ui.Rect{X: down[n-1][0] - 2.4, Y: down[n-1][1] - 2.4, W: 4.8, H: 4.8}, t.Accent, 2.4)
-		p.Fill(ui.Rect{X: up[n-1][0] - 1.9, Y: up[n-1][1] - 1.9, W: 3.8, H: 3.8}, t.Warning, 1.9)
+		p.StrokePolyline(up, 1.5, upTone.Base)
+		p.StrokePolyline(down, 5, downTone.Base.Alpha(0.07))
+		p.StrokePolyline(down, 2.2, downTone.Base)
+		p.Fill(ui.Rect{X: down[n-1][0] - 2.4, Y: down[n-1][1] - 2.4, W: 4.8, H: 4.8}, downTone.Base, 2.4)
+		p.Fill(ui.Rect{X: up[n-1][0] - 1.9, Y: up[n-1][1] - 1.9, W: 3.8, H: 3.8}, upTone.Base, 1.9)
 	})
 }
 

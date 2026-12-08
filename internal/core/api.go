@@ -17,7 +17,7 @@ import (
 
 // Client talks to the core's local REST and WebSocket API.
 type Client struct {
-	Base   string // http://127.0.0.1:9097
+	Base   string // http://127.0.0.1:7771
 	Secret string
 	HTTP   *http.Client
 }

@@ -37,10 +37,11 @@ func (u *UI) serviceTests(c *ui.Context) {
 		if a.Running {
 			pill(c, "经当前节点", t.Success, t.Success.Alpha(0.13))
 		} else {
-			pill(c, "未连接", t.TextMuted, t.SurfaceHover)
+			pill(c, "内核未就绪", t.TextMuted, t.SurfaceHover)
 		}
 		if a.Node != "" {
-			pill(c, a.Node, t.Accent, t.Accent.Alpha(0.12))
+			routeTone := groupTone(c, groupRoute)
+			pill(c, a.Node, routeTone.Base, routeTone.Soft)
 		}
 		ui.Spacer(c).Grow(1)
 		label := "全部测试"
@@ -55,10 +56,10 @@ func (u *UI) serviceTests(c *ui.Context) {
 	if !a.Running {
 		card(c, func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(9).Children(func() {
-				ui.Icon(c, iconTest).FontSize(18).TextColor(t.Warning)
+				ui.Icon(c, iconTest).FontSize(18).TextColor(groupTone(c, groupRoute).Base)
 				ui.Column(c).Grow(1).Gap(1).Children(func() {
-					ui.Text(c, "先连接一个节点").FontSize(12).Bold()
-					ui.Text(c, "测试会经当前混合端口发出；未连接时不会请求任何服务").FontSize(9).TextColor(t.TextMuted)
+					ui.Text(c, "先选一个节点").FontSize(12).Bold()
+					ui.Text(c, "测试会经当前混合端口发出；没有节点时不会请求任何服务").FontSize(9).TextColor(t.TextMuted)
 				})
 				if ui.Button(c, "去节点页").Clicked() {
 					u.Page = PageProxies
@@ -75,14 +76,14 @@ func (u *UI) serviceTests(c *ui.Context) {
 			}
 			border := t.Border
 			if s.Testing {
-				border = t.Accent.Alpha(0.45)
+				border = groupTone(c, groupRoute).Base.Alpha(0.45)
 			} else if s.Result.Reachable() {
 				border = t.Success.Alpha(0.28)
 			}
 			ui.Column(c.Key("service-"+target.ID)).FillWidth().Background(t.Surface).Border(1, border).Radius(10).Padding(12).Gap(8).Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-					ui.Column(c).Size(30, 30).Radius(8).Background(t.Accent.Alpha(0.11)).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-						ui.Text(c, serviceInitial(target.Name)).FontSize(12).Bold().TextColor(t.Accent)
+					ui.Column(c).Size(30, 30).Radius(8).Background(groupTone(c, groupRoute).Soft).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+						ui.Text(c, serviceInitial(target.Name)).FontSize(12).Bold().TextColor(groupTone(c, groupRoute).Base)
 					})
 					ui.Column(c).Grow(1).Gap(0).Children(func() {
 						ui.Text(c, target.Name).FontSize(13).Bold().SingleLine()

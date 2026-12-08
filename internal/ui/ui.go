@@ -252,26 +252,30 @@ func (u *UI) sidebar(c *ui.Context) {
 
 		ui.Divider(c)
 		miniTraffic(c, u.A.History)
+		down, up := trafficTones(c)
 		ui.Row(c).FillWidth().Gap(10).Children(func() {
 			ui.Column(c).Grow(1).Gap(1).Children(func() {
 				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, iconUpload).FontSize(10).TextColor(t.Warning)
+					ui.Icon(c, iconUpload).FontSize(10).TextColor(up.Base)
 					ui.Text(c, formatSpeed(u.A.UpSpeed)).FontSize(11).TextColor(t.Text)
 				})
 				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, iconDownload).FontSize(10).TextColor(t.Accent)
+					ui.Icon(c, iconDownload).FontSize(10).TextColor(down.Base)
 					ui.Text(c, formatSpeed(u.A.DownSpeed)).FontSize(11).TextColor(t.Text)
 				})
 			})
 			ui.Column(c).Gap(1).AlignItems(ui.End).Children(func() {
+				takeover := u.A.Settings.SystemProxy || u.A.Settings.Tun
 				state := t.TextMuted
-				label := "未连接"
+				label := "未启动"
 				if u.A.CoreError != "" {
 					state, label = t.Danger, u.A.CoreError
 				} else if u.A.Busy {
 					state, label = t.Warning, "处理中"
-				} else if u.A.Running {
+				} else if u.A.Running && takeover {
 					state, label = t.Success, "代理中"
+				} else if u.A.Running {
+					label = "内核就绪"
 				}
 				ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
 					dot(c, state, 6)
@@ -285,25 +289,26 @@ func (u *UI) sidebar(c *ui.Context) {
 
 func (u *UI) navItem(c *ui.Context, page string, icon *ui.SVG, label, badge string) {
 	t := c.Theme()
+	tone := groupTone(c, pageGroup(page))
 	active := u.Page == page
 	bg := ui.Transparent
 	fg := t.TextMuted
 	bar := ui.Transparent
 	if active {
-		bg = t.SurfaceHover
-		fg = t.Text
-		bar = t.Text
+		bg = tone.Soft
+		fg = tone.Base
+		bar = tone.Base
 	}
 	row := ui.Row(c.Key("nav-"+page)).FillWidth().Height(36).Padding(7, 10).Radius(6).Gap(8).AlignItems(ui.Center).Background(bg).Children(func() {
 		ui.Column(c).Width(2).Height(16).Radius(1).Background(bar)
-		ui.Icon(c, icon).FontSize(16).TextColor(fg)
+		ui.Icon(c, icon).FontSize(16).TextColor(tone.Base)
 		labelEl := ui.Text(c, label).FontSize(12).TextColor(fg)
 		if active {
 			labelEl.Bold()
 		}
 		ui.Spacer(c).Grow(1)
 		if badge != "" {
-			pill(c, badge, t.TextMuted, t.Surface)
+			pill(c, badge, tone.Base, tone.Soft)
 		}
 	})
 	if !active && row.Hovered() {
@@ -318,9 +323,12 @@ func (u *UI) header(c *ui.Context) {
 	t := c.Theme()
 	title, sub := u.pageTitle()
 	ui.Row(c).FillWidth().Padding(18, 22).Gap(12).AlignItems(ui.Center).Children(func() {
-		ui.Column(c).Gap(1).Children(func() {
-			ui.Text(c, title).FontSize(20).Bold()
-			ui.Text(c, sub).FontSize(11).TextColor(t.TextMuted).SingleLine()
+		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+			ui.Column(c).Width(3).Height(30).Radius(2).Background(groupTone(c, pageGroup(u.Page)).Base)
+			ui.Column(c).Gap(1).Children(func() {
+				ui.Text(c, title).FontSize(20).Bold()
+				ui.Text(c, sub).FontSize(11).TextColor(t.TextMuted).SingleLine()
+			})
 		})
 		ui.Spacer(c).Grow(1)
 		if u.Page == PageHome || u.Page == PageProxies || u.Page == PageMap {
@@ -329,15 +337,18 @@ func (u *UI) header(c *ui.Context) {
 				u.A.SetMode(modeFromIndex(mode))
 			}
 		}
-		status := "未连接"
+		takeover := u.A.Settings.SystemProxy || u.A.Settings.Tun
+		status := "未启动"
 		color := t.TextMuted
 		bg := t.SurfaceHover
 		if u.A.CoreError != "" {
 			status = u.A.CoreError
 			color, bg = t.Danger, t.Danger.Alpha(0.14)
-		} else if u.A.Running {
+		} else if u.A.Running && takeover {
 			status = "代理中"
 			color, bg = t.Success, t.Success.Alpha(0.14)
+		} else if u.A.Running {
+			status = "内核就绪"
 		} else if u.A.Busy {
 			status = "处理中"
 			color, bg = t.Warning, t.Warning.Alpha(0.14)
@@ -346,25 +357,30 @@ func (u *UI) header(c *ui.Context) {
 			dot(c, color, 6)
 			ui.Text(c, status).FontSize(10).TextColor(color)
 		})
-		label := "连接"
-		if u.A.Running {
-			label = "断开"
-		}
-		if u.A.CoreError != "" && u.A.Running {
-			label = "重启"
-		}
-		if u.A.Busy {
-			label = "处理中…"
-		}
-		btn := ui.PrimaryButton(c, label).Width(96).Disabled(u.A.Busy || u.A.Installing)
-		if btn.Clicked() {
+		// There is no "connect" step: the core runs whenever a profile is
+		// active. The only decision left is whether system traffic goes
+		// through it, which is what this button toggles.
+		if u.Page != PageProxies {
+			label := "启动内核"
 			switch {
-			case u.A.CoreError != "" && u.A.Running:
-				u.A.Restart()
+			case u.A.Running && takeover:
+				label = "取消接管"
 			case u.A.Running:
-				u.A.Stop()
-			default:
-				u.A.Start()
+				label = "接管网络"
+			}
+			if u.A.Busy {
+				label = "处理中…"
+			}
+			btn := ui.PrimaryButton(c, label).Width(96).Disabled(u.A.Busy || u.A.Installing)
+			if btn.Clicked() {
+				switch {
+				case u.A.Running && takeover:
+					u.A.Disconnect()
+				case u.A.Running:
+					u.A.SetSystemProxy(true)
+				default:
+					u.A.Start()
+				}
 			}
 		}
 	})

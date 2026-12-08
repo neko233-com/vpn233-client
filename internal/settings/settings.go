@@ -20,24 +20,28 @@ type Settings struct {
 	Tun            bool   `json:"tun"`
 	SystemProxy    bool   `json:"systemProxy"`
 	AutoConnect    bool   `json:"autoConnect"`
-	AutoUpdate     bool   `json:"autoUpdate"`
-	UpdateHours    int    `json:"updateHours"`
-	LaunchAtLogin  bool   `json:"launchAtLogin"`
-	Language       string `json:"language"`
-	StartPage      string `json:"startPage"`
-	CorePath       string `json:"corePath"`
-	Secret         string `json:"secret"`
-	ActiveProfile  string `json:"activeProfile"`
+	// CoreAutostart keeps mihomo running with the app, like Clash Verge:
+	// nodes, rules and logs are readable without pressing "connect" first.
+	CoreAutostart bool   `json:"coreAutostart"`
+	AutoUpdate    bool   `json:"autoUpdate"`
+	UpdateHours   int    `json:"updateHours"`
+	LaunchAtLogin bool   `json:"launchAtLogin"`
+	Language      string `json:"language"`
+	StartPage     string `json:"startPage"`
+	CorePath      string `json:"corePath"`
+	Secret        string `json:"secret"`
+	ActiveProfile string `json:"activeProfile"`
 }
 
 // Default returns the settings of a fresh install.
 func Default() Settings {
 	return Settings{
-		MixedPort:      7890,
-		ControllerPort: 9097,
+		MixedPort:      7770,
+		ControllerPort: 7771,
 		Mode:           "rule",
 		LogLevel:       "info",
 		AutoUpdate:     true,
+		CoreAutostart:  true,
 		UpdateHours:    12,
 		Language:       "zh",
 		StartPage:      "home",
@@ -73,6 +77,15 @@ func Load(dir string) (Settings, error) {
 
 func (s *Settings) normalize() {
 	d := Default()
+	// v0.9 moved the shipped defaults off 7890/9097 so VPN233 can run next to
+	// Clash Verge or Clash for Windows without port collisions. Values that
+	// are exactly the old defaults are migrated once; custom ports stay.
+	if s.MixedPort == 7890 {
+		s.MixedPort = d.MixedPort
+	}
+	if s.ControllerPort == 9097 {
+		s.ControllerPort = d.ControllerPort
+	}
 	if s.MixedPort < 1 || s.MixedPort > 65535 {
 		s.MixedPort = d.MixedPort
 	}

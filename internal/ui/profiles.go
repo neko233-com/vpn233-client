@@ -46,7 +46,7 @@ func (u *UI) profiles(c *ui.Context) {
 	if len(a.Profiles) == 0 {
 		card(c, func() {
 			ui.Column(c).FillWidth().Center().Gap(7).Padding(26, 0).Children(func() {
-				ui.Icon(c, iconLayers).FontSize(36).TextColor(t.TextMuted)
+				ui.Icon(c, iconLayers).FontSize(36).TextColor(groupTone(c, groupRoute).Base)
 				ui.Text(c, "把订阅链接粘进来").FontSize(15).Bold()
 				ui.Text(c, "VPN233 直接读取 Clash / Mihomo 的 YAML，不转格式、不改规则").FontSize(10).TextColor(t.TextMuted)
 				if ui.PrimaryButton(c, "添加第一个订阅").Clicked() {
@@ -68,20 +68,21 @@ func (u *UI) profiles(c *ui.Context) {
 			border := t.Border
 			bg := t.Surface
 			if active {
-				border = t.Accent.Alpha(0.55)
-				bg = t.Accent.Alpha(0.035)
+				border = groupTone(c, groupRoute).Base.Alpha(0.45)
+				bg = groupTone(c, groupRoute).Soft.Alpha(0.5)
 			}
 			ui.Column(c.Key("profile-"+p.ID)).FillWidth().Background(bg).Border(1, border).Radius(10).Padding(12).Gap(6).Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(7).Children(func() {
 					ui.Icon(c, iconLayers).FontSize(13).TextColor(func() ui.Color {
 						if active {
-							return t.Accent
+							return groupTone(c, groupRoute).Base
 						}
 						return t.TextMuted
 					}())
 					ui.Text(c, p.Name).FontSize(13).Bold().SingleLine().Grow(1)
 					if active {
-						pill(c, "使用中", t.AccentText, t.Accent)
+						tone := groupTone(c, groupRoute)
+						pill(c, "使用中", tone.On, tone.Base)
 					}
 					if p.Kind == "remote" {
 						pill(c, "订阅", t.TextMuted, t.SurfaceHover)
@@ -117,7 +118,7 @@ func (u *UI) profiles(c *ui.Context) {
 						ui.Spacer(c).Grow(1)
 						ui.Text(c, fmt.Sprintf("%.1f%%", float64(used)/float64(p.Total)*100)).FontSize(9).TextColor(t.TextMuted)
 					})
-					progressBar(c, float64(used)/float64(p.Total))
+					progressBar(c, float64(used)/float64(p.Total), groupTone(c, groupRoute))
 				} else if p.Traffic != "" {
 					ui.Text(c, p.Traffic).FontSize(9).TextColor(t.TextMuted)
 				} else {

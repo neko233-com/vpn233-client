@@ -33,3 +33,20 @@ try {
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
+
+# Rule databases sit next to the core so a fresh install serves rule mode
+# without reaching GitHub at runtime. Failure here is not fatal: the core can
+# still download them itself, it just may not work on a blocked network.
+$geoDir = Join-Path $root 'resources\geo'
+New-Item -ItemType Directory -Force -Path $geoDir | Out-Null
+$geoBase = 'https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest'
+foreach ($f in @('Country.mmdb', 'geosite.dat', 'geoip.metadb')) {
+    $target = Join-Path $geoDir $f
+    if (Test-Path $target) { continue }
+    try {
+        Write-Host "Downloading $f ..."
+        Invoke-WebRequest -Uri "$geoBase/$f" -OutFile $target -UseBasicParsing
+    } catch {
+        Write-Warning "geo $f not staged: $($_.Exception.Message)"
+    }
+}

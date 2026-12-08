@@ -2,11 +2,13 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"log"
 	"os"
+	"path/filepath"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
@@ -30,12 +32,22 @@ func main() {
 		return
 	}
 	mygo.Use(native.Plugin)
-	if !mygo.App.RequestSingleInstanceLock() {
-		return
-	}
 	mygo.App.SetName("VPN233")
 	if mygo.IsDev() {
 		mygo.App.SetVersion("0.1.0")
+	}
+	// Headless commands run before the single-instance lock, otherwise they
+	// would silently do nothing while the window is open.
+	if len(os.Args) > 2 && os.Args[1] == "--cli" {
+		dataDir, err := mygo.App.Path(mygo.PathUserData)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		os.Exit(runCLI(dataDir, os.Args[2:]))
+	}
+	if !mygo.App.RequestSingleInstanceLock() {
+		return
 	}
 
 	dataDir, err := mygo.App.Path(mygo.PathUserData)
@@ -54,6 +66,10 @@ func main() {
 	}
 	if dir, err := mygo.App.Path(mygo.PathResources); err == nil {
 		a.UseBundledCore(dir)
+	} else if exe, err := os.Executable(); err == nil {
+		// A plain `go build` preview has no app bundle to query; look next to
+		// the binary so the staged core and rule databases are still found.
+		a.UseBundledCore(filepath.Join(filepath.Dir(exe), "resources"))
 	}
 	u := appui.New(a)
 	u.UpdateCheck = updater.CheckForUpdates
@@ -119,8 +135,15 @@ func main() {
 			win.Hide()
 		}
 		a.ScheduleUpdates()
-		if a.Settings.AutoConnect && a.ActiveID != "" {
-			a.Start()
+		// Keep the core warm like Clash Verge: opening the app makes nodes,
+		// rules and logs readable without a connect step. Traffic takeover
+		// still follows the user's own switches.
+		if a.ActiveID != "" && (a.Settings.CoreAutostart || a.Settings.AutoConnect) {
+			if a.Settings.SystemProxy || a.Settings.Tun {
+				a.Start()
+			} else {
+				a.WarmCore()
+			}
 		}
 	})
 	if err := mygo.App.Run(); err != nil {
