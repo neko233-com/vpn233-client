@@ -92,6 +92,15 @@ type App struct {
 	ConnRates         map[string]ConnRate
 	ClosedConnections []ClosedConnection
 
+	// TrafficApps and TrafficHosts are the session's traffic ranking, rolled
+	// up from per-connection deltas. They answer "who used the bandwidth".
+	TrafficApps   []TrafficStat
+	TrafficHosts  []TrafficStat
+	TrafficSince  time.Time
+	TrafficClosed int
+	trafficApp    map[string]*trafficAgg
+	trafficHost   map[string]*trafficAgg
+
 	// CoreError is set after repeated controller polling failures or when the
 	// core process exits. A successful poll clears it.
 	CoreError    string
@@ -421,33 +430,19 @@ func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 	} else {
 		startErr = a.Core.Start(context.Background(), runtimePath)
 	}
-	if startErr != nil && s.Tun {
-		// TUN depends on an elevated helper task that binds to the current
-		// executable path. If it cannot start (task missing, exe moved, UAC
-		// refused) leaving the user without a working proxy is worse than
-		// changing the takeover method: fall back to the system proxy and say
-		// so.
-		s.Tun = false
-		opts.Tun = false
-		patched, perr := core.PatchConfig(body, opts)
-		if perr == nil && os.WriteFile(runtimePath, patched, 0o600) == nil {
-			s.SystemProxy = true
-			a.Settings.Tun = false
-			a.Settings.SystemProxy = true
-			a.saveSettings()
-			startErr = a.Core.Start(context.Background(), runtimePath)
-			if startErr == nil {
-				a.post(func() { a.Notify("TUN 未能启动，已改用系统代理") })
-			}
-		}
-	}
 	if startErr != nil {
+		if s.Tun {
+			return "", fmt.Errorf("TUN 启动失败（需要管理员授权）：%w", startErr)
+		}
 		return "", startErr
 	}
 	c := core.NewClient(fmt.Sprintf("127.0.0.1:%d", s.ControllerPort), s.Secret)
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	var version string
+	// Poll fast at first: a warm core answers in tens of milliseconds, and a
+	// 250ms tick made every takeover feel like a second of nothing.
+	wait := 30 * time.Millisecond
 	for {
 		v, err := c.Version(ctx)
 		if err == nil {
@@ -458,16 +453,10 @@ func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 			_ = a.Core.Stop()
 			return "", fmt.Errorf("内核没有响应：%w", err)
 		}
-		time.Sleep(250 * time.Millisecond)
-	}
-	if s.SystemProxy {
-		if err := sysproxy.Enable(s.MixedPort); err != nil {
-			a.Core.Stop()
-			return "", fmt.Errorf("设置系统代理：%w", err)
+		time.Sleep(wait)
+		if wait < 120*time.Millisecond {
+			wait += 20 * time.Millisecond
 		}
-		a.mu.Lock()
-		a.proxySet = true
-		a.mu.Unlock()
 	}
 	if s.MixedPort != wantMixed || s.ControllerPort != wantCtrl {
 		// Persist the ports actually used so the settings page never lies
@@ -712,18 +701,30 @@ func (a *App) Save() { a.saveSettings() }
 // Takeover is the single user-visible switch: it starts the core when needed
 // and points the system proxy at it. Calling it again hands the network back.
 func (a *App) Takeover() {
-	if a.Settings.SystemProxy || a.Settings.Tun {
+	if a.Settings.Tun {
 		a.Disconnect()
 		return
 	}
-	a.Settings.SystemProxy = true
-	a.saveSettings()
-	if a.Running {
-		a.SetSystemProxy(true)
+	a.SetTun(true)
+}
+
+// SetTun is the only takeover switch: TUN in the kernel, all TCP/UDP. The
+// system proxy stays in the code as a fallback for machines where TUN cannot
+// start, but it is never a user-facing choice.
+func (a *App) SetTun(on bool) {
+	if a.Settings.Tun == on {
 		return
 	}
-	// Start reads settings, so the proxy is enabled as soon as the API is up.
-	a.Start()
+	a.Settings.Tun = on
+	if !on {
+		a.Settings.SystemProxy = false
+	}
+	a.saveSettings()
+	if !a.Running {
+		a.Start()
+		return
+	}
+	a.SetNetwork()
 }
 
 // SetSystemProxy turns the system proxy on or off now.
@@ -1227,6 +1228,7 @@ func (a *App) startPolling() {
 				a.UpTotal = conn.UploadTotal
 				a.DownTotal = conn.DownloadTotal
 				a.Connections = len(conn.Connections)
+				a.accumulateTraffic(conn.Connections, a.connPrev)
 				rates := make(map[string]ConnRate, len(conn.Connections))
 				if !a.connPrevAt.IsZero() {
 					dt := now.Sub(a.connPrevAt).Seconds()

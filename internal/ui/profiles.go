@@ -2,12 +2,38 @@ package ui
 
 import (
 	"fmt"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/neko233-com/vpn233-client/internal/app"
+	"github.com/neko233-com/vpn233-client/internal/profile"
 )
+
+var profileSortOptions = []string{"默认", "名称", "更新时间", "到期"}
+
+// sortProfiles orders the grid in place. "默认" keeps the add order so the
+// cards do not jump around while a subscription updates.
+func sortProfiles(list []profile.Profile, mode string) {
+	switch mode {
+	case "名称":
+		sort.SliceStable(list, func(i, j int) bool {
+			return strings.ToLower(list[i].Name) < strings.ToLower(list[j].Name)
+		})
+	case "更新时间":
+		sort.SliceStable(list, func(i, j int) bool { return list[i].Updated.After(list[j].Updated) })
+	case "到期":
+		sort.SliceStable(list, func(i, j int) bool {
+			a, b := list[i].Expire, list[j].Expire
+			if (a > 0) != (b > 0) {
+				return a > 0
+			}
+			return a < b
+		})
+	}
+}
 
 func (u *UI) profiles(c *ui.Context) {
 	t := c.Theme()
@@ -16,6 +42,9 @@ func (u *UI) profiles(c *ui.Context) {
 	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, fmt.Sprintf("%d 个订阅", len(a.Profiles))).FontSize(12).Bold()
 		ui.Spacer(c).Grow(1)
+		if len(a.Profiles) > 1 {
+			ui.Select(c, &u.profSort, profileSortOptions).Width(104)
+		}
 		if ui.Button(c, "全部更新").Clicked() {
 			a.UpdateAll()
 		}
@@ -62,8 +91,10 @@ func (u *UI) profiles(c *ui.Context) {
 	if u.contentWidth(c) < 680 {
 		cols = 1
 	}
+	list := append([]profile.Profile(nil), a.Profiles...)
+	sortProfiles(list, u.profSort)
 	ui.Grid(c).FillWidth().Columns(cols).Gap(12).Children(func() {
-		for _, p := range a.Profiles {
+		for _, p := range list {
 			p := p
 			active := p.ID == a.ActiveID
 			border := t.Border

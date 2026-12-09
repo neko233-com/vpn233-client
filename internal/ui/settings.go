@@ -32,17 +32,9 @@ func (u *UI) settingsContent(c *ui.Context) {
 			card(c, func() {
 				cardHeader(c, groupSystem, iconShield, "系统", "")
 				ui.Divider(c)
-				settingRow(c, "系统代理", "", func() {
-					on := a.Settings.SystemProxy
-					ui.Switch(c, &on).OnChange(func() { a.SetSystemProxy(on) })
-				})
-				ui.Divider(c)
 				settingRow(c, "TUN 模式", "", func() {
 					on := a.Settings.Tun
-					ui.Switch(c, &on).OnChange(func() {
-						a.Settings.Tun = on
-						a.SetNetwork()
-					})
+					ui.Switch(c, &on).Tooltip("TUN").OnChange(func() { a.SetTun(on) })
 				})
 				ui.Divider(c)
 				settingRow(c, "开机启动", "", func() {

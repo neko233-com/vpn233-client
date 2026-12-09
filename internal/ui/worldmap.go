@@ -257,7 +257,7 @@ func mapLegend(c *ui.Context, m mapPalette) {
 		{"<150ms", m.Fast},
 		{"<350ms", m.Warning},
 		{">350ms", m.Slow},
-		{"未测速", m.Unknown},
+		{"未测速", m.Idle},
 	}
 	for _, it := range items {
 		ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {

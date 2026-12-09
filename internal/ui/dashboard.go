@@ -75,14 +75,8 @@ func (u *UI) dashboardContent(c *ui.Context) {
 		ui.Column(c).Grow(1).Children(func() {
 			card(c, func() {
 				cardHeader(c, groupSystem, iconShield, "网络接管", "")
-				ui.Row(c).FillWidth().Gap(9).Children(func() {
-					u.takeoverButton(c, iconServer, "系统代理", "", a.Settings.SystemProxy, func() {
-						a.SetSystemProxy(!a.Settings.SystemProxy)
-					})
-					u.takeoverButton(c, iconBolt, "TUN 模式", "", a.Settings.Tun, func() {
-						a.Settings.Tun = !a.Settings.Tun
-						a.SetNetwork()
-					})
+				u.takeoverButton(c, iconBolt, "TUN 模式", "", a.Settings.Tun, func() {
+					a.SetTun(!a.Settings.Tun)
 				})
 			})
 		})
@@ -312,7 +306,7 @@ func (u *UI) takeoverButton(c *ui.Context, icon *ui.SVG, title, sub string, acti
 		border = tone.Base.Alpha(0.45)
 		fg = tone.Base
 	}
-	btn := ui.Column(c).Grow(1).Background(bg).Border(1, border).Radius(9).Padding(10).Gap(3).Children(func() {
+	btn := ui.Column(c).Grow(1).Background(bg).Border(1, border).Radius(9).Padding(10).Gap(3).Tooltip("TUN").Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
 			ui.Icon(c, icon).FontSize(13).TextColor(fg)
 			ui.Text(c, title).FontSize(11).Bold().TextColor(fg)

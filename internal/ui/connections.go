@@ -3,12 +3,56 @@ package ui
 import (
 	"fmt"
 	"net"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/neko233-com/vpn233-client/internal/core"
 )
+
+// sortConnRows applies the table header's sort to the rows. Columns that only
+// make sense as text compare as text; traffic compares as bytes.
+func sortConnRows(rows []connRow, so *ui.SortOrder) {
+	if so == nil || so.Column == "" {
+		return
+	}
+	text := func(r connRow) string {
+		c := r.conn
+		switch so.Column {
+		case "host":
+			return strings.ToLower(connectionHost(c))
+		case "chain":
+			if len(c.Chains) == 0 {
+				return "direct"
+			}
+			return strings.ToLower(strings.Join(c.Chains, " "))
+		case "rule":
+			return strings.ToLower(c.Rule)
+		case "process":
+			return strings.ToLower(c.Metadata.Process)
+		case "age", "closed":
+			if r.closed {
+				return r.closedAt.Format(time.RFC3339)
+			}
+			return c.Start
+		}
+		return ""
+	}
+	bytesOf := func(r connRow) int64 { return r.conn.Download + r.conn.Upload }
+	sort.SliceStable(rows, func(i, j int) bool {
+		var less bool
+		if so.Column == "traffic" {
+			less = bytesOf(rows[i]) < bytesOf(rows[j])
+		} else {
+			less = text(rows[i]) < text(rows[j])
+		}
+		if so.Descending {
+			return !less
+		}
+		return less
+	})
+}
 
 type connRow struct {
 	conn     core.Connection
@@ -96,18 +140,19 @@ func (u *UI) connections(c *ui.Context) {
 			}
 			u.connList.RowHeight = 34
 			cols := []ui.TableColumn{
-				{Title: "主机", ID: "host"},
-				{Title: "流量", ID: "traffic", Width: 114},
-				{Title: "链路", ID: "chain", Width: 150},
-				{Title: "规则", ID: "rule", Width: 130},
-				{Title: "进程", ID: "process", Width: 96},
-				{Title: "时长", ID: "age", Width: 68},
+				{Title: "主机", ID: "host", Sortable: true},
+				{Title: "流量", ID: "traffic", Width: 114, Sortable: true},
+				{Title: "链路", ID: "chain", Width: 150, Sortable: true},
+				{Title: "规则", ID: "rule", Width: 130, Sortable: true},
+				{Title: "进程", ID: "process", Width: 96, Sortable: true},
+				{Title: "时长", ID: "age", Width: 68, Sortable: true},
 				{Title: "", ID: "close", Width: 78},
 			}
 			if u.connTab == 1 {
-				cols[5] = ui.TableColumn{Title: "关闭", ID: "closed", Width: 68}
+				cols[5] = ui.TableColumn{Title: "关闭", ID: "closed", Width: 68, Sortable: true}
 				cols = cols[:6]
 			}
+			sortConnRows(rows, u.connList.Sort)
 			ui.Table(c, &u.connList, cols, len(rows), func(row, col int) {
 				item := rows[row]
 				conn := item.conn

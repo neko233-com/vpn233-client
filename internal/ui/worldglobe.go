@@ -255,15 +255,19 @@ func drawMarkers(p *ui.Painter, clusters []mapCluster, selectedKey string, m map
 		col := delayForMap(cl.Best, m)
 		active := cl.Place.Key == selectedKey
 		if active {
-			p.Fill(ui.Rect{X: x - 15, Y: y - 15, W: 30, H: 30}, col.Alpha(0.07), 15)
-			p.Fill(ui.Rect{X: x - 9, Y: y - 9, W: 18, H: 18}, col.Alpha(0.14), 9)
-			p.Stroke(ui.Rect{X: x - 12, Y: y - 12, W: 24, H: 24}, m.Selection.Alpha(0.62), 12, 1)
-		}
-		if cl.Current {
+			// The picked region gets a bright ring and a wide halo so it reads
+			// at a glance against the untested dots.
+			p.Fill(ui.Rect{X: x - 20, Y: y - 20, W: 40, H: 40}, m.Selection.Alpha(0.10), 20)
+			p.Fill(ui.Rect{X: x - 12, Y: y - 12, W: 24, H: 24}, m.Selection.Alpha(0.22), 12)
+			p.Stroke(ui.Rect{X: x - 13, Y: y - 13, W: 26, H: 26}, m.Selection.Alpha(0.95), 13, 1.6)
+			p.Fill(ui.Rect{X: x - 5.4, Y: y - 5.4, W: 10.8, H: 10.8}, m.Idle, 5.4)
+		} else if cl.Current {
 			p.Fill(ui.Rect{X: x - 8.5, Y: y - 8.5, W: 17, H: 17}, col.Alpha(0.14), 8.5)
 			p.Stroke(ui.Rect{X: x - 7.5, Y: y - 7.5, W: 15, H: 15}, m.Selection.Alpha(0.92), 7.5, 1.2)
+			p.Fill(ui.Rect{X: x - 3.2, Y: y - 3.2, W: 6.4, H: 6.4}, col, 3.2)
+		} else {
+			p.Fill(ui.Rect{X: x - 2.8, Y: y - 2.8, W: 5.6, H: 5.6}, col, 2.8)
 		}
-		p.Fill(ui.Rect{X: x - 3.2, Y: y - 3.2, W: 6.4, H: 6.4}, col, 3.2)
 		if len(cl.Nodes) > 1 {
 			p.Text(x+6, y-7, fmt.Sprintf("%d", len(cl.Nodes)), 8, m.Selection.Alpha(0.58))
 		}
@@ -284,7 +288,9 @@ func drawMarkers(p *ui.Painter, clusters []mapCluster, selectedKey string, m map
 func delayForMap(ms int, m mapPalette) ui.Color {
 	switch {
 	case ms <= 0:
-		return m.Unknown
+		// Untested but located: give it the route hue instead of dead grey,
+		// otherwise a fresh profile reads as one flat grey map.
+		return m.Idle
 	case ms < 150:
 		return m.Fast
 	case ms < 350:

@@ -2,11 +2,42 @@ package ui
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/neko233-com/vpn233-client/internal/core"
 )
+
+var ruleSortOptions = []string{"默认", "类型", "策略", "域名"}
+
+// sortRules orders rows in place by the toolbar choice. "默认" keeps the
+// subscription's own order, which is the order the core matches them in.
+func sortRules(rows []core.Rule, mode string) {
+	switch mode {
+	case "类型":
+		sort.SliceStable(rows, func(i, j int) bool {
+			if rows[i].Type != rows[j].Type {
+				return rows[i].Type < rows[j].Type
+			}
+			return rows[i].Payload < rows[j].Payload
+		})
+	case "策略":
+		sort.SliceStable(rows, func(i, j int) bool {
+			if rows[i].Proxy != rows[j].Proxy {
+				return rows[i].Proxy < rows[j].Proxy
+			}
+			return rows[i].Payload < rows[j].Payload
+		})
+	case "域名":
+		sort.SliceStable(rows, func(i, j int) bool {
+			if rows[i].Payload != rows[j].Payload {
+				return rows[i].Payload < rows[j].Payload
+			}
+			return rows[i].Type < rows[j].Type
+		})
+	}
+}
 
 func (u *UI) rules(c *ui.Context) {
 	t := c.Theme()
@@ -31,10 +62,12 @@ func (u *UI) rules(c *ui.Context) {
 			rows = append(rows, r)
 		}
 	}
+	sortRules(rows, u.ruleSort)
 
 	ui.Column(c).Fill().Gap(10).Children(func() {
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.TextInput(c, &u.ruleQuery).Label("过滤规则").Placeholder("过滤类型、域名或策略").Grow(1)
+			ui.Select(c, &u.ruleSort, ruleSortOptions).Width(96)
 			ui.Text(c, fmt.Sprintf("%d / %d", len(rows), len(all))).FontSize(9).TextColor(t.TextMuted).Width(64).TextAlign(ui.End)
 			if ui.Button(c, "刷新").Clicked() {
 				a.RefreshRules()

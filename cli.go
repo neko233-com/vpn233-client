@@ -99,20 +99,19 @@ func runCLI(dataDir string, args []string) int {
 			fmt.Fprintln(out, "usage: vpn233 --cli takeover on|off")
 			return 2
 		}
+		// One takeover switch: TUN. The window applies it live; a running
+		// instance keeps its own state, so this writes settings for the next
+		// start and says so.
 		on := args[1] == "on"
-		if err := setSystemProxy(s.MixedPort, on); err != nil {
-			fmt.Fprintln(out, "takeover failed:", err)
-			return 1
-		}
-		s.SystemProxy = on
+		s.Tun = on
 		if !on {
-			s.Tun = false
+			s.SystemProxy = false
 		}
 		if err := s.Save(dataDir); err != nil {
 			fmt.Fprintln(out, "settings not saved:", err)
 			return 1
 		}
-		fmt.Fprintf(out, "takeover %s (system proxy %s)\n", args[1], proxyAddress(s.MixedPort, on))
+		fmt.Fprintf(out, "takeover %s (tun); restart VPN233 to apply\n", args[1])
 		return 0
 
 	default:

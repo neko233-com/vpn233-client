@@ -17,6 +17,7 @@ const (
 	PageProxies     = "proxies"
 	PageMap         = "map"
 	PageConnections = "connections"
+	PageTraffic     = "traffic"
 	PageProfiles    = "profiles"
 	PageRules       = "rules"
 	PageLogs        = "logs"
@@ -39,6 +40,10 @@ type UI struct {
 	connList  ui.ListState
 	nodeIndex int
 	nodeQuery string
+	nodeSort  string
+	ruleSort  string
+	logSort   string
+	profSort  string
 
 	ruleQuery string
 	logQuery  string
@@ -91,6 +96,10 @@ func New(a *app.App) *UI {
 		A:          a,
 		Page:       PageHome,
 		nodeIndex:  -1,
+		nodeSort:   "默认",
+		ruleSort:   "默认",
+		logSort:    "默认",
+		profSort:   "默认",
 		tested:     map[string]bool{},
 		testStates: newServiceStates(),
 		startPage:  startPageLabel(a.Settings.StartPage),
@@ -104,7 +113,7 @@ func (u *UI) Attach(w *mygo.Window) { u.win = w }
 // StartPage returns the configured landing page when it is valid.
 func StartPage(page string) string {
 	switch page {
-	case PageHome, PageProxies, PageMap, PageConnections, PageProfiles, PageRules, PageLogs, PageTests, PageProcesses, PageSettings:
+	case PageHome, PageProxies, PageMap, PageConnections, PageTraffic, PageProfiles, PageRules, PageLogs, PageTests, PageProcesses, PageSettings:
 		return page
 	}
 	return PageHome
@@ -118,6 +127,8 @@ func startPageLabel(page string) string {
 		return "地图"
 	case PageConnections:
 		return "连接"
+	case PageTraffic:
+		return "流量"
 	case PageProfiles:
 		return "订阅"
 	case PageRules:
@@ -143,6 +154,8 @@ func startPageValue(label string) string {
 		return PageMap
 	case "连接":
 		return PageConnections
+	case "流量":
+		return PageTraffic
 	case "订阅":
 		return PageProfiles
 	case "规则":
@@ -178,7 +191,7 @@ func (u *UI) View(c *ui.Context) {
 		ui.Column(c).Grow(1).FillHeight().Children(func() {
 			u.header(c)
 			switch u.Page {
-			case PageProxies, PageMap, PageConnections, PageRules, PageLogs:
+			case PageProxies, PageMap, PageConnections, PageTraffic, PageRules, PageLogs:
 				ui.Column(c).Grow(1).FillHeight().Padding(18, 22).Children(func() {
 					switch u.Page {
 					case PageProxies:
@@ -187,6 +200,8 @@ func (u *UI) View(c *ui.Context) {
 						u.worldMap(c)
 					case PageConnections:
 						u.connections(c)
+					case PageTraffic:
+						u.traffic(c)
 					case PageRules:
 						u.rules(c)
 					case PageLogs:
@@ -244,6 +259,7 @@ func (u *UI) sidebar(c *ui.Context) {
 				badge = fmt.Sprintf("%d", u.A.Connections)
 			}
 			u.navItem(c, PageConnections, iconLink, "连接", badge)
+			u.navItem(c, PageTraffic, iconSignal, "流量", "")
 			u.navItem(c, PageRules, iconRules, "规则", "")
 			u.navItem(c, PageLogs, iconLogs, "日志", "")
 			u.navItem(c, PageProcesses, iconProcess, "进程", "")
@@ -265,7 +281,7 @@ func (u *UI) sidebar(c *ui.Context) {
 				})
 			})
 			ui.Column(c).Gap(1).AlignItems(ui.End).Children(func() {
-				takeover := u.A.Settings.SystemProxy || u.A.Settings.Tun
+				takeover := u.A.Settings.Tun || u.A.Settings.SystemProxy
 				state := t.TextMuted
 				label := "未接管"
 				if u.A.CoreError != "" {
@@ -335,7 +351,7 @@ func (u *UI) header(c *ui.Context) {
 				u.A.SetMode(modeFromIndex(mode))
 			}
 		}
-		takeover := u.A.Settings.SystemProxy || u.A.Settings.Tun
+		takeover := u.A.Settings.Tun || u.A.Settings.SystemProxy
 		// Only two states exist for the user: the network goes through the app
 		// or it does not. The core itself is an implementation detail.
 		status := "未接管"
@@ -395,6 +411,8 @@ func (u *UI) pageTitle() (string, string) {
 		return "地图", ""
 	case PageConnections:
 		return "连接", ""
+	case PageTraffic:
+		return "流量", ""
 	case PageProfiles:
 		return "订阅", ""
 	case PageRules:

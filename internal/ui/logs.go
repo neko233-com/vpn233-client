@@ -2,11 +2,43 @@ package ui
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/neko233-com/vpn233-client/internal/app"
 )
+
+var logSortOptions = []string{"默认", "级别", "时间正序"}
+
+// sortLogs orders rows in place. Newest first stays the default, the way a
+// tail follows the core.
+func sortLogs(lines []app.LogEntry, mode string) {
+	switch mode {
+	case "级别":
+		rank := func(level string) int {
+			switch levelLabel(level) {
+			case "ERROR":
+				return 0
+			case "WARNING":
+				return 1
+			case "INFO":
+				return 2
+			default:
+				return 3
+			}
+		}
+		sort.SliceStable(lines, func(i, j int) bool {
+			ri, rj := rank(lines[i].Level), rank(lines[j].Level)
+			if ri != rj {
+				return ri < rj
+			}
+			return lines[i].Time.After(lines[j].Time)
+		})
+	case "时间正序":
+		sort.SliceStable(lines, func(i, j int) bool { return lines[i].Time.Before(lines[j].Time) })
+	}
+}
 
 func (u *UI) logs(c *ui.Context) {
 	t := c.Theme()
@@ -26,10 +58,12 @@ func (u *UI) logs(c *ui.Context) {
 			lines = append(lines, l)
 		}
 	}
+	sortLogs(lines, u.logSort)
 
 	ui.Column(c).Fill().Gap(10).Children(func() {
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Select(c, &u.logLevel, []string{"ALL", "INFO", "WARNING", "ERROR", "DEBUG"}).Width(110)
+			ui.Select(c, &u.logSort, logSortOptions).Width(104)
 			ui.TextInput(c, &u.logQuery).Label("过滤日志").Placeholder("过滤日志内容").Grow(1)
 			count := fmt.Sprintf("%d 行", len(lines))
 			if len(lines) != len(a.Logs) {

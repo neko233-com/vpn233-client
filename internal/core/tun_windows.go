@@ -66,6 +66,7 @@ func (m *Manager) startElevated(ctx context.Context, configPath string) error {
 		// A task left by an older install can point at a removed helper.
 		// Recreate it once rather than making the user repair it by hand.
 		_ = deleteScheduledTask()
+		m.tunTaskReady.Store(false)
 		if e := m.ensureTunTask(ctx); e != nil {
 			return e
 		}
@@ -163,7 +164,11 @@ func (m *Manager) stopElevated() error {
 }
 
 func (m *Manager) ensureTunTask(ctx context.Context) error {
+	if m.tunTaskReady.Load() {
+		return nil
+	}
 	if scheduledTaskExists() {
+		m.tunTaskReady.Store(true)
 		return nil
 	}
 	exe, err := os.Executable()
@@ -193,6 +198,7 @@ func (m *Manager) ensureTunTask(ctx context.Context) error {
 	for time.Now().Before(deadline) {
 		if scheduledTaskExists() {
 			_ = os.Remove(errFile)
+			m.tunTaskReady.Store(true)
 			return nil
 		}
 		if b, err := os.ReadFile(errFile); err == nil && len(b) > 0 {

@@ -121,6 +121,10 @@ func main() {
 			StateKey:  "main",
 			Content:   ui.View(u.View),
 		})
+		win.SetAlwaysOnTop(false)
+		if err := win.SetIcon(trayIcon()); err != nil {
+			log.Print("window icon: ", err)
+		}
 		a.Post = win.Update
 		u.Attach(win)
 		win.OnClose(func(e *mygo.CloseEvent) {
@@ -168,8 +172,8 @@ func newTray(a *app.App, win func() *mygo.Window) *mygo.Tray {
 			}
 		}},
 		mygo.Separator(),
-		{Label: "系统代理", Type: mygo.MenuItemCheckbox, Checked: a.Settings.SystemProxy,
-			Click: func(it *mygo.MenuItem, _ *mygo.Window) { a.SetSystemProxy(it.Checked) }},
+		{Label: "TUN 模式", Type: mygo.MenuItemCheckbox, Checked: a.Settings.Tun,
+			Click: func(it *mygo.MenuItem, _ *mygo.Window) { a.SetTun(it.Checked) }},
 		mygo.Separator(),
 		updater.MenuItem(),
 		mygo.Separator(),

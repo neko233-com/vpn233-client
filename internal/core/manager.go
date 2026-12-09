@@ -16,6 +16,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -41,6 +42,9 @@ type Manager struct {
 	logFile      *os.File
 	stopping     bool
 	tunTask      bool
+	// tunTaskReady caches a successful task registration for this process:
+	// one schtasks query per launch instead of one per takeover.
+	tunTaskReady atomic.Bool
 	pid          int
 }
 

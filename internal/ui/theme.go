@@ -22,6 +22,7 @@ type mapPalette struct {
 	Selection  ui.Color
 	White      ui.Color
 	Unknown    ui.Color
+	Idle       ui.Color
 	Fast       ui.Color
 	Warning    ui.Color
 	Slow       ui.Color
@@ -47,6 +48,7 @@ func mapColors(c *ui.Context) mapPalette {
 			Selection:  ui.Hex("#EDEDED"),
 			White:      ui.Hex("#FFFFFF"),
 			Unknown:    ui.Hex("#525252"),
+			Idle:       ui.Hex("#7FA6E0"),
 			Fast:       ui.Hex("#45D483"),
 			Warning:    ui.Hex("#F5A623"),
 			Slow:       ui.Hex("#FF5C5C"),
@@ -70,6 +72,7 @@ func mapColors(c *ui.Context) mapPalette {
 		Selection:  ui.Hex("#0A0A0A"),
 		White:      ui.Hex("#FFFFFF"),
 		Unknown:    ui.Hex("#D4D4D4"),
+		Idle:       ui.Hex("#3E56A0"),
 		Fast:       ui.Hex("#0F7B3F"),
 		Warning:    ui.Hex("#B45309"),
 		Slow:       ui.Hex("#D93025"),
@@ -81,12 +84,13 @@ func mapColors(c *ui.Context) mapPalette {
 // page by colour before they finish reading its label, and status colours
 // (green/amber/red) stay reserved for state.
 const (
-	groupHome   = "home"
-	groupRoute  = "route"
-	groupFlow   = "flow"
-	groupPolicy = "policy"
-	groupDiag   = "diag"
-	groupSystem = "system"
+	groupHome    = "home"
+	groupRoute   = "route"
+	groupFlow    = "flow"
+	groupPolicy  = "policy"
+	groupDiag    = "diag"
+	groupSystem  = "system"
+	groupTraffic = "traffic"
 )
 
 // pageGroup maps a sidebar page onto its group.
@@ -96,6 +100,8 @@ func pageGroup(page string) string {
 		return groupRoute
 	case PageConnections:
 		return groupFlow
+	case PageTraffic:
+		return groupTraffic
 	case PageRules:
 		return groupPolicy
 	case PageLogs, PageProcesses:
@@ -134,6 +140,8 @@ func groupTone(c *ui.Context, group string) accentTone {
 			return tone(ui.Hex("#DE9FBA"), ui.Hex("#DE9FBA").Alpha(0.20), ui.Hex("#0A0A0A"))
 		case groupSystem:
 			return tone(ui.Hex("#B7C2D4"), ui.Hex("#B7C2D4").Alpha(0.20), ui.Hex("#0A0A0A"))
+		case groupTraffic:
+			return tone(ui.Hex("#E0AE6A"), ui.Hex("#E0AE6A").Alpha(0.20), ui.Hex("#0A0A0A"))
 		}
 		return tone(ui.Hex("#ADC7E6"), ui.Hex("#ADC7E6").Alpha(0.20), ui.Hex("#0A0A0A"))
 	}
@@ -148,8 +156,39 @@ func groupTone(c *ui.Context, group string) accentTone {
 		return tone(ui.Hex("#8C3F5E"), ui.Hex("#8C3F5E").Alpha(0.16), ui.Hex("#FFFFFF"))
 	case groupSystem:
 		return tone(ui.Hex("#4B5A75"), ui.Hex("#4B5A75").Alpha(0.16), ui.Hex("#FFFFFF"))
+	case groupTraffic:
+		return tone(ui.Hex("#8A5A12"), ui.Hex("#8A5A12").Alpha(0.16), ui.Hex("#FFFFFF"))
 	}
 	return tone(ui.Hex("#3D5678"), ui.Hex("#3D5678").Alpha(0.16), ui.Hex("#FFFFFF"))
+}
+
+// seriesPalette is the ordered colour run used by multi-series charts and
+// ranking bars. It borrows every group hue so a ranking reads like the sidebar:
+// adjacent rows never share a colour, and the whole set still sits at one
+// low-chroma level instead of glowing.
+func seriesPalette(c *ui.Context) []ui.Color {
+	return []ui.Color{
+		groupTone(c, groupTraffic).Base,
+		groupTone(c, groupRoute).Base,
+		groupTone(c, groupFlow).Base,
+		groupTone(c, groupPolicy).Base,
+		groupTone(c, groupDiag).Base,
+		groupTone(c, groupSystem).Base,
+		groupTone(c, groupHome).Base,
+	}
+}
+
+// seriesColor picks a stable colour per rank so the bar keeps its hue while the
+// numbers change between polls.
+func seriesColor(c *ui.Context, rank int) ui.Color {
+	p := seriesPalette(c)
+	if len(p) == 0 {
+		return c.Theme().Text
+	}
+	if rank < 0 {
+		rank = 0
+	}
+	return p[rank%len(p)]
 }
 
 // trafficTones are the two series colours used by every traffic chart, so

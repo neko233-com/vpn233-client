@@ -105,6 +105,12 @@ func (s *Settings) normalize() {
 	if s.UpdateHours < 1 {
 		s.UpdateHours = d.UpdateHours
 	}
+	// v0.9.4 has one takeover switch: TUN. An old setting that only enabled
+	// the system proxy becomes TUN so the app still takes over after upgrade.
+	if s.SystemProxy && !s.Tun {
+		s.Tun = true
+		s.SystemProxy = false
+	}
 	if s.Language != "en" {
 		s.Language = "zh"
 	}

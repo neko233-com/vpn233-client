@@ -2,9 +2,11 @@ package ui
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/neko233-com/vpn233-client/internal/geo"
 )
 
 type groupView struct {
@@ -64,6 +66,7 @@ func (u *UI) proxies(c *ui.Context) {
 			names = append(names, n)
 		}
 	}
+	sortNodeNames(names, u.nodeSort, a.Delays)
 	if a.Running && !u.tested[group.Name] && len(names) > 0 {
 		u.tested[group.Name] = true
 		a.TestGroup(group.Name)
@@ -113,10 +116,11 @@ func (u *UI) proxies(c *ui.Context) {
 						pill(c, groupType(group.Type), t.TextMuted, t.SurfaceHover)
 					})
 					ui.Text(c, fmt.Sprintf("%d 个节点 · 当前 %s", len(group.All), firstNonEmpty(group.Now, "未选择"))).
-						FontSize(9).TextColor(t.TextMuted)
+						FontSize(9).TextColor(t.TextMuted).SingleLine()
 				})
 				ui.Spacer(c).Grow(1)
-				ui.TextInput(c, &u.nodeQuery).Label("搜索节点").Placeholder("搜索节点").Width(168)
+				ui.Select(c, &u.nodeSort, nodeSortOptions).Width(92)
+				ui.TextInput(c, &u.nodeQuery).Label("搜索节点").Placeholder("搜索节点").Width(150)
 				if ui.Button(c, "测速全部").Clicked() {
 					a.TestAll()
 				}
@@ -174,6 +178,52 @@ func (u *UI) proxies(c *ui.Context) {
 			}).Grow(1)
 		})
 	})
+}
+
+// nodeSortOptions are the orders the node grid offers. Delay sorts put
+// untested nodes last so a fresh subscription shows real numbers first.
+var nodeSortOptions = []string{"默认", "延迟", "名称", "地区"}
+
+func sortNodeNames(names []string, mode string, delays map[string]int) {
+	switch mode {
+	case "延迟":
+		sort.SliceStable(names, func(i, j int) bool {
+			di, dj := delays[names[i]], delays[names[j]]
+			switch {
+			case di <= 0 && dj <= 0:
+				return strings.ToLower(names[i]) < strings.ToLower(names[j])
+			case di <= 0:
+				return false
+			case dj <= 0:
+				return true
+			case di == dj:
+				return strings.ToLower(names[i]) < strings.ToLower(names[j])
+			default:
+				return di < dj
+			}
+		})
+	case "名称":
+		sort.SliceStable(names, func(i, j int) bool {
+			return strings.ToLower(names[i]) < strings.ToLower(names[j])
+		})
+	case "地区":
+		sort.SliceStable(names, func(i, j int) bool {
+			ki, kj := regionKey(names[i]), regionKey(names[j])
+			if ki != kj {
+				return ki < kj
+			}
+			return strings.ToLower(names[i]) < strings.ToLower(names[j])
+		})
+	}
+}
+
+// regionKey sorts a node under its country and city. Names the gazetteer
+// cannot place go last instead of scattering the list.
+func regionKey(name string) string {
+	if p, ok := geo.Locate(name); ok {
+		return p.Code + "|" + p.City + "|" + name
+	}
+	return "zz|" + strings.ToLower(name)
 }
 
 func groupType(t string) string {
