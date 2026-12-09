@@ -228,6 +228,19 @@ func (c *Client) SetMode(ctx context.Context, mode string) error {
 	return c.do(ctx, http.MethodPatch, "/configs", map[string]string{"mode": mode}, nil)
 }
 
+// MixedPort reports the port the running core actually listens on. The value
+// in settings is only what was asked for: a busy port moves the core, so
+// anything that reports the port to the user or a script must ask the core.
+func (c *Client) MixedPort(ctx context.Context) (int, error) {
+	var out struct {
+		MixedPort int `json:"mixed-port"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/configs", nil, &out); err != nil {
+		return 0, err
+	}
+	return out.MixedPort, nil
+}
+
 // Rules returns the routing rules.
 func (c *Client) Rules(ctx context.Context) ([]Rule, error) {
 	var out struct {

@@ -371,18 +371,24 @@ func (u *UI) header(c *ui.Context) {
 			dot(c, color, 6)
 			ui.Text(c, status).FontSize(10).TextColor(color)
 		})
-		// There is no "connect" step and no core to start by hand: the core
-		// runs with the app. The only decision left is whether system traffic
-		// goes through it, which is what this button toggles.
+		// One switch, one meaning. There is no connect step, no core to start
+		// by hand, and no second takeover mode: the button says TUN and the
+		// pill next to it says whether traffic is going through it.
 		if u.Page != PageProxies {
-			label := "接管网络"
-			if takeover {
-				label = "取消接管"
-			}
+			label := "TUN 模式"
 			if u.A.Busy {
 				label = "处理中…"
 			}
-			btn := ui.PrimaryButton(c, label).Width(96).Disabled(u.A.Busy || u.A.Installing)
+			// Solid while the switch is off (the one thing worth doing), quiet
+			// outline while it is on, so the bar never reads as "cancel".
+			// Build exactly one of the two: each call already appends to the row.
+			var btn ui.Element
+			if takeover {
+				btn = ui.Button(c, label)
+			} else {
+				btn = ui.PrimaryButton(c, label)
+			}
+			btn = btn.Width(96).Tooltip("TUN").Disabled(u.A.Busy || u.A.Installing)
 			if btn.Clicked() {
 				u.A.Takeover()
 			}

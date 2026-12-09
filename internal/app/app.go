@@ -416,6 +416,19 @@ func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 	if reservedPort(wantCtrl) || wantCtrl == wantMixed {
 		wantCtrl = 7771
 	}
+	// Older builds saved whatever port they managed to grab, so a single busy
+	// launch could pin the app to 7773/7774 for good. Anything inside our own
+	// block that is not the default is drift: bring it back to 7770/7771.
+	if wantMixed > 7771 && wantMixed <= 7789 {
+		wantMixed = 7770
+	}
+	if wantCtrl > 7771 && wantCtrl <= 7789 {
+		wantCtrl = 7771
+	}
+	// Clear a core left over from an earlier run before probing: that process
+	// is the only thing that can hold 7770/7771, and probing first would send
+	// us to 7773/7774 for no reason.
+	a.Core.ReapOrphans()
 	// Reserve the controller first so the proxy port can never steal it.
 	s.ControllerPort = pickPort(wantCtrl, wantMixed)
 	s.MixedPort = pickPort(wantMixed, s.ControllerPort)
@@ -480,13 +493,11 @@ func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 		}
 	}
 	if s.MixedPort != wantMixed || s.ControllerPort != wantCtrl {
-		// Persist the ports actually used so the settings page never lies
-		// and the next launch starts clean without probing again.
+		// Tell the user once, but never persist the temporary ports: writing
+		// them back would make one busy moment permanent, and the app would
+		// keep drifting away from 7770/7771 forever.
 		a.post(func() {
-			a.Settings.MixedPort = s.MixedPort
-			a.Settings.ControllerPort = s.ControllerPort
-			a.saveSettings()
-			a.Notify(fmt.Sprintf("端口被占用，已改用 %d / %d", s.MixedPort, s.ControllerPort))
+			a.Notify(fmt.Sprintf("端口被占用，本次改用 %d / %d", s.MixedPort, s.ControllerPort))
 		})
 	}
 	return version, nil

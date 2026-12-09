@@ -77,6 +77,11 @@ func runCLI(dataDir string, args []string) int {
 		if v, err := c.Version(ctx); err == nil {
 			st.CoreRunning = true
 			st.CoreVersion = v
+			// Report the port the core really bound, not the one settings
+			// asked for: scripts and humans both act on this number.
+			if p, err := c.MixedPort(ctx); err == nil && p > 0 {
+				st.MixedPort = p
+			}
 		} else {
 			st.Error = err.Error()
 		}

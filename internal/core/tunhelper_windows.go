@@ -248,6 +248,12 @@ func runTunHelper(dataDir string) {
 	parentPath := filepath.Join(dataDir, "tun.parent")
 	_ = os.Remove(pidPath)
 
+	// This helper is the only privileged thing that knows how the core was
+	// started, so it is also the only place able to clear a core left over
+	// from a force-quit: that process keeps 7770/7771 bound and the next
+	// launch would silently drift to 7773/7774.
+	killStaleCores()
+
 	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
 	if err != nil {
 		return
@@ -302,6 +308,34 @@ func runTunHelper(dataDir string) {
 func cleanupHelper(pidPath, stopPath string) {
 	_ = os.Remove(pidPath)
 	_ = os.Remove(stopPath)
+}
+
+// killStaleCores terminates core processes from earlier runs. Only this helper
+// runs elevated, so only it can end a core the UI lost track of. Clash Verge
+// ships verge-mihomo.exe, so the image name is a safe filter here.
+func killStaleCores() {
+	out, err := exec.Command("tasklist.exe", "/NH", "/FO", "CSV", "/FI", "IMAGENAME eq "+exeName()).Output()
+	if err != nil {
+		return
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || !strings.HasPrefix(line, "\"") {
+			continue
+		}
+		fields := strings.Split(line, ",")
+		if len(fields) < 2 {
+			continue
+		}
+		pid, err := strconv.Atoi(strings.Trim(fields[1], "\" "))
+		if err != nil || pid <= 0 {
+			continue
+		}
+		cmd := exec.Command("taskkill.exe", "/F", "/PID", strconv.Itoa(pid))
+		hideWindow(cmd)
+		_ = cmd.Run()
+	}
+	time.Sleep(300 * time.Millisecond)
 }
 
 // uninstallCleanup removes the privileged helper state that a per-user

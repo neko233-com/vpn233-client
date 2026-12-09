@@ -312,9 +312,9 @@ func (u *UI) takeoverButton(c *ui.Context, icon *ui.SVG, title, sub string, acti
 			ui.Text(c, title).FontSize(11).Bold().TextColor(fg)
 			ui.Spacer(c).Grow(1)
 			if active {
-				pill(c, "开启", tone.On, tone.Base)
+				pill(c, "已开启", tone.On, tone.Base)
 			} else {
-				pill(c, "关闭", t.TextMuted, t.Surface)
+				pill(c, "未开启", t.TextMuted, t.Surface)
 			}
 		})
 		if sub != "" {

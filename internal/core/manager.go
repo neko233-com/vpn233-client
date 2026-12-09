@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -45,7 +46,10 @@ type Manager struct {
 	// tunTaskReady caches a successful task registration for this process:
 	// one schtasks query per launch instead of one per takeover.
 	tunTaskReady atomic.Bool
-	pid          int
+	// lastReap throttles the orphan sweep: bootCore, Start and StartElevated
+	// all call it, but tasklist is only worth running once per launch burst.
+	lastReap atomic.Int64
+	pid      int
 }
 
 // New creates a manager rooted at dir.
@@ -115,6 +119,59 @@ func (m *Manager) StartedAt() time.Time {
 func (m *Manager) BinExists() bool {
 	st, err := os.Stat(m.BinPath)
 	return err == nil && !st.IsDir()
+}
+
+// ReapOrphans kills core processes left behind by an earlier run. Force
+// quitting the window leaves the elevated core alive; the next launch then
+// finds its own default ports taken and quietly drifts to 7773/7774, which
+// looks like a port bug to the user. A stale core is the only thing that can
+// hold those ports, so clear it before starting a fresh one.
+func (m *Manager) ReapOrphans() int {
+	now := time.Now().UnixNano()
+	for {
+		prev := m.lastReap.Load()
+		if prev != 0 && now-prev < int64(3*time.Second) {
+			return 0
+		}
+		if m.lastReap.CompareAndSwap(prev, now) {
+			break
+		}
+	}
+	m.mu.Lock()
+	keep := 0
+	if m.cmd != nil && m.cmd.Process != nil {
+		keep = m.cmd.Process.Pid
+	}
+	m.mu.Unlock()
+	out, err := exec.Command("tasklist", "/NH", "/FO", "CSV", "/FI", "IMAGENAME eq "+exeName()).Output()
+	if err != nil {
+		return 0
+	}
+	killed := 0
+	for _, line := range strings.Split(string(out), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || !strings.HasPrefix(line, "\"") {
+			continue
+		}
+		fields := strings.Split(line, ",")
+		if len(fields) < 2 {
+			continue
+		}
+		pid, err := strconv.Atoi(strings.Trim(fields[1], "\" "))
+		if err != nil || pid <= 0 || pid == keep {
+			continue
+		}
+		cmd := exec.Command("taskkill", "/F", "/PID", strconv.Itoa(pid))
+		hideWindow(cmd)
+		if cmd.Run() == nil {
+			killed++
+		}
+	}
+	if killed > 0 {
+		// Let the OS release the listening sockets.
+		time.Sleep(350 * time.Millisecond)
+	}
+	return killed
 }
 
 // BundledCorePath returns the mihomo executable shipped in the app's
@@ -348,6 +405,7 @@ func (m *Manager) StartElevated(ctx context.Context, configPath string) error {
 		return nil
 	}
 	m.mu.Unlock()
+	m.ReapOrphans()
 	return m.startElevated(ctx, configPath)
 }
 
@@ -366,6 +424,7 @@ func (m *Manager) Start(ctx context.Context, configPath string) error {
 	if !m.BinExists() {
 		return errors.New("core is not installed")
 	}
+	m.ReapOrphans()
 	if err := os.MkdirAll(m.Dir, 0o755); err != nil {
 		return err
 	}

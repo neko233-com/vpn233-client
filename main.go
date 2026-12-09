@@ -46,6 +46,9 @@ func main() {
 		}
 		os.Exit(runCLI(dataDir, os.Args[2:]))
 	}
+	if !acquireSingleInstance() {
+		return
+	}
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
