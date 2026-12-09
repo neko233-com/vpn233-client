@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/neko233-com/vpn233-client/internal/core"
@@ -125,6 +126,10 @@ type App struct {
 	// autoPicked remembers groups where the default node was already
 	// applied, so a failing API call is not retried every poll.
 	autoPicked map[string]bool
+
+	// background is true while the window is hidden to the tray. Poll loops
+	// slow down so a resident client stays near idle.
+	background atomic.Bool
 }
 
 // New loads settings and profiles from dataDir.
@@ -415,6 +420,26 @@ func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 		taskCancel()
 	} else {
 		startErr = a.Core.Start(context.Background(), runtimePath)
+	}
+	if startErr != nil && s.Tun {
+		// TUN depends on an elevated helper task that binds to the current
+		// executable path. If it cannot start (task missing, exe moved, UAC
+		// refused) leaving the user without a working proxy is worse than
+		// changing the takeover method: fall back to the system proxy and say
+		// so.
+		s.Tun = false
+		opts.Tun = false
+		patched, perr := core.PatchConfig(body, opts)
+		if perr == nil && os.WriteFile(runtimePath, patched, 0o600) == nil {
+			s.SystemProxy = true
+			a.Settings.Tun = false
+			a.Settings.SystemProxy = true
+			a.saveSettings()
+			startErr = a.Core.Start(context.Background(), runtimePath)
+			if startErr == nil {
+				a.post(func() { a.Notify("TUN 未能启动，已改用系统代理") })
+			}
+		}
 	}
 	if startErr != nil {
 		return "", startErr
@@ -1152,6 +1177,18 @@ func (a *App) refreshNodeDelay() {
 	}
 }
 
+// SetBackground records whether the window is visible. Hidden windows poll
+// slower: the proxy keeps running, the interface just stops costing CPU.
+func (a *App) SetBackground(on bool) { a.background.Store(on) }
+
+// pollInterval picks the loop period for the current visibility.
+func (a *App) pollInterval(active, idle time.Duration) time.Duration {
+	if a.background.Load() {
+		return idle
+	}
+	return active
+}
+
 // startPolling starts the traffic, proxy and log loops. Call on the main
 // thread.
 func (a *App) startPolling() {
@@ -1163,13 +1200,11 @@ func (a *App) startPolling() {
 
 	c := a.client()
 	go func() {
-		t := time.NewTicker(time.Second)
-		defer t.Stop()
 		for {
 			select {
 			case <-ctx.Done():
 				return
-			case <-t.C:
+			case <-time.After(a.pollInterval(time.Second, 5*time.Second)):
 			}
 			cctx, ccancel := context.WithTimeout(ctx, 3*time.Second)
 			conn, err := c.Connections(cctx)
@@ -1249,13 +1284,11 @@ func (a *App) startPolling() {
 	}()
 
 	go func() {
-		t := time.NewTicker(2 * time.Second)
-		defer t.Stop()
 		for {
 			select {
 			case <-ctx.Done():
 				return
-			case <-t.C:
+			case <-time.After(a.pollInterval(2*time.Second, 10*time.Second)):
 			}
 			gctx, gcancel := context.WithTimeout(ctx, 4*time.Second)
 			all, err := c.Proxies(gctx)

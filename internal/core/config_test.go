@@ -60,6 +60,46 @@ rules:
 	}
 }
 
+func TestPatchConfigDropsForeignListeners(t *testing.T) {
+	body := []byte(`mixed-port: 7890
+listeners:
+  - name: socks-in
+    type: socks
+    port: 7891
+    listen: 0.0.0.0
+dns:
+  enable: true
+  listen: 127.0.0.1:5335
+  enhanced-mode: fake-ip
+  nameserver: [223.5.5.5]
+proxies:
+  - {name: hk, type: ss, server: example.com, port: 443, cipher: aes-128-gcm, password: x}
+rules:
+  - MATCH,DIRECT
+`)
+	out, err := PatchConfig(body, ConfigOptions{MixedPort: 7770, ControllerAddr: "127.0.0.1:7771"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := yaml.Unmarshal(out, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := doc["listeners"]; ok {
+		t.Error("listeners should be dropped so only the app's mixed port listens")
+	}
+	dns, ok := doc["dns"].(map[string]any)
+	if !ok {
+		t.Fatalf("dns lost: %#v", doc["dns"])
+	}
+	if _, ok := dns["listen"]; ok {
+		t.Error("dns.listen should be dropped to avoid fighting another client's port")
+	}
+	if dns["enhanced-mode"] != "fake-ip" {
+		t.Errorf("dns config was rewritten: %#v", dns)
+	}
+}
+
 func TestPatchConfigRejectsGarbage(t *testing.T) {
 	if _, err := PatchConfig([]byte("- just\n- a list\n"), ConfigOptions{}); err == nil {
 		t.Fatal("a non-mapping YAML should fail")

@@ -129,10 +129,12 @@ func main() {
 			}
 			e.PreventDefault()
 			win.Hide()
+			a.SetBackground(true)
 		})
 		tray = newTray(a, func() *mygo.Window { return win })
 		if startHidden && tray != nil {
 			win.Hide()
+			a.SetBackground(true)
 		}
 		a.ScheduleUpdates()
 		// Keep the core warm like Clash Verge: opening the app makes nodes,
@@ -160,6 +162,7 @@ func newTray(a *app.App, win func() *mygo.Window) *mygo.Tray {
 	menu := mygo.NewMenu([]*mygo.MenuItem{
 		{Label: "显示 VPN233", Click: func(*mygo.MenuItem, *mygo.Window) {
 			if w := win(); w != nil {
+				a.SetBackground(false)
 				w.Show()
 				w.Focus()
 			}

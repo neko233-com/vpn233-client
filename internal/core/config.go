@@ -62,6 +62,11 @@ func PatchConfig(body []byte, o ConfigOptions) ([]byte, error) {
 		}
 	}
 
+	// An imported subscription may carry extra inbound listeners (other
+	// clients' habits). The app exposes one mixed port only, so drop them
+	// rather than let them collide with whatever else runs on the machine.
+	delete(doc, "listeners")
+
 	// A profile that ships dns.listen wants to own a fixed port (Clash Verge
 	// uses 5335). Two clients on one machine would fight over it, and the app
 	// never needs to serve DNS to anyone, so drop the listener entirely.
