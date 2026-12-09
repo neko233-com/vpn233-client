@@ -100,6 +100,7 @@ type App struct {
 	TrafficClosed int
 	trafficApp    map[string]*trafficAgg
 	trafficHost   map[string]*trafficAgg
+	trafficKey    map[string]trafficPair
 
 	// CoreError is set after repeated controller polling failures or when the
 	// core process exits. A successful poll clears it.
@@ -375,6 +376,17 @@ func checkPort(port int) error {
 	return l.Close()
 }
 
+// reservedPort marks the ports other proxy clients take by default (Clash
+// Verge and mihomo): 7890/7891/7897 mixed and http, 9090/9097 controller,
+// 5335/5353 DNS. VPN233 never claims them, so both can run side by side.
+func reservedPort(port int) bool {
+	switch port {
+	case 7890, 7891, 7897, 9090, 9097, 5335, 5353:
+		return true
+	}
+	return false
+}
+
 // pickPort returns want when it is free, else the next free port within 20
 // tries. A port owned by Clash Verge or any other tool must not leave the
 // core dead, so the app quietly moves instead of asking the user to edit
@@ -395,6 +407,15 @@ func pickPort(want int, avoid int) int {
 // its API. It runs off the main thread and touches no UI state.
 func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 	wantMixed, wantCtrl := s.MixedPort, s.ControllerPort
+	// Ports other proxy clients own by default are never taken, even when they
+	// happen to be free right now: Clash Verge can start later and would then
+	// collide with us. Meeting the user's 7770/7771 instead.
+	if reservedPort(wantMixed) {
+		wantMixed = 7770
+	}
+	if reservedPort(wantCtrl) || wantCtrl == wantMixed {
+		wantCtrl = 7771
+	}
 	// Reserve the controller first so the proxy port can never steal it.
 	s.ControllerPort = pickPort(wantCtrl, wantMixed)
 	s.MixedPort = pickPort(wantMixed, s.ControllerPort)
@@ -721,6 +742,14 @@ func (a *App) SetTun(on bool) {
 	}
 	a.saveSettings()
 	if !a.Running {
+		// Another TUN client may already be routing the machine. Warn once
+		// instead of letting both fight over the interface: the later one
+		// silently wins and the other looks broken.
+		if on {
+			if name, ok := foreignTunAdapter(); ok {
+				a.Notify("检测到其它 TUN 正在接管（" + name + "），两者只能生效一个")
+			}
+		}
 		a.Start()
 		return
 	}

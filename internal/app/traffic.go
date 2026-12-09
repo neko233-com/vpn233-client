@@ -24,6 +24,14 @@ type trafficAgg struct {
 	conns    int
 }
 
+// trafficPair is a connection's stable app/host labels, computed once per
+// connection instead of on every poll: process and host never change for a
+// live connection, and the string work showed up in the CPU profile on
+// profiles with hundreds of connections.
+type trafficPair struct {
+	app, host string
+}
+
 const (
 	trafficRankLimit = 200
 	trafficKeyLimit  = 2048
@@ -36,6 +44,7 @@ func (a *App) accumulateTraffic(cur []core.Connection, prev map[string]core.Conn
 	if a.trafficApp == nil {
 		a.trafficApp = make(map[string]*trafficAgg, 64)
 		a.trafficHost = make(map[string]*trafficAgg, 256)
+		a.trafficKey = make(map[string]trafficPair, 256)
 		a.TrafficSince = time.Now()
 	}
 	for _, c := range cur {
@@ -54,9 +63,30 @@ func (a *App) accumulateTraffic(cur []core.Connection, prev map[string]core.Conn
 				continue
 			}
 		}
-		a.bumpTraffic(a.trafficApp, appKey(c), du, dd, fresh)
-		if h := hostKey(c); h != "" {
-			a.bumpTraffic(a.trafficHost, h, du, dd, fresh)
+		pair, ok := a.trafficKey[c.ID]
+		if !ok {
+			if len(a.trafficKey) >= trafficKeyLimit {
+				a.trafficKey = make(map[string]trafficPair, 256)
+			}
+			pair = trafficPair{app: appKey(c), host: hostKey(c)}
+			a.trafficKey[c.ID] = pair
+		}
+		a.bumpTraffic(a.trafficApp, pair.app, du, dd, fresh)
+		if pair.host != "" {
+			a.bumpTraffic(a.trafficHost, pair.host, du, dd, fresh)
+		}
+	}
+	// Forget labels of connections that closed, or the map would grow with
+	// every request the browser makes all session.
+	if len(a.trafficKey) > 512 && len(cur) < len(a.trafficKey)/2 {
+		live := make(map[string]struct{}, len(cur))
+		for _, c := range cur {
+			live[c.ID] = struct{}{}
+		}
+		for id := range a.trafficKey {
+			if _, ok := live[id]; !ok {
+				delete(a.trafficKey, id)
+			}
 		}
 	}
 	a.TrafficApps = topTraffic(a.trafficApp, trafficRankLimit)
