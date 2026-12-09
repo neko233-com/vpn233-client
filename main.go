@@ -145,7 +145,7 @@ func main() {
 		// rules and logs readable without a connect step. Traffic takeover
 		// still follows the user's own switches.
 		if a.ActiveID != "" && (a.Settings.CoreAutostart || a.Settings.AutoConnect) {
-			if a.Settings.SystemProxy || a.Settings.Tun {
+			if a.Settings.Tun {
 				a.Start()
 			} else {
 				a.WarmCore()

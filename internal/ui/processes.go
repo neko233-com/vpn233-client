@@ -88,7 +88,7 @@ func (u *UI) processes(c *ui.Context) {
 		}
 	}
 	if u.exitOpen {
-		switch ui.AlertDialogWith(c, &u.exitOpen, "退出 VPN233？", "会停止 mihomo、还原系统代理并结束 VPN233 进程。",
+		switch ui.AlertDialogWith(c, &u.exitOpen, "退出 VPN233？", "会停止内核并结束 VPN233 进程，网络恢复直连。",
 			ui.AlertButton{Label: "取消"},
 			ui.AlertButton{Label: "退出", Destructive: true}) {
 		case 1:

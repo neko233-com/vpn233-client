@@ -281,7 +281,7 @@ func (u *UI) sidebar(c *ui.Context) {
 				})
 			})
 			ui.Column(c).Gap(1).AlignItems(ui.End).Children(func() {
-				takeover := u.A.Settings.Tun || u.A.Settings.SystemProxy
+				takeover := u.A.Settings.Tun
 				state := t.TextMuted
 				label := "未接管"
 				if u.A.CoreError != "" {
@@ -351,7 +351,7 @@ func (u *UI) header(c *ui.Context) {
 				u.A.SetMode(modeFromIndex(mode))
 			}
 		}
-		takeover := u.A.Settings.Tun || u.A.Settings.SystemProxy
+		takeover := u.A.Settings.Tun
 		// Only two states exist for the user: the network goes through the app
 		// or it does not. The core itself is an implementation detail.
 		status := "未接管"
