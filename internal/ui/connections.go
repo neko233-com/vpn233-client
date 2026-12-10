@@ -94,7 +94,7 @@ func (u *UI) connections(c *ui.Context) {
 
 	ui.Column(c).Fill().Gap(10).Children(func() {
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Segmented(c, &u.connTab,
+			segmented(c, groupFlow, &u.connTab,
 				fmt.Sprintf("活跃 %d", len(a.ActiveConnections)),
 				fmt.Sprintf("已关闭 %d", len(a.ClosedConnections))).Width(216)
 			ui.Spacer(c).Grow(1)

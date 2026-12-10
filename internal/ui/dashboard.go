@@ -88,7 +88,7 @@ func (u *UI) dashboardContent(c *ui.Context) {
 			card(c, func() {
 				cardHeader(c, groupRoute, iconGlobe, "代理模式", "")
 				idx := modeIndex(a.Settings.Mode)
-				if ui.Segmented(c, &idx, "规则", "全局", "直连").FillWidth().Changed() {
+				if segmented(c, groupRoute, &idx, "规则", "全局", "直连").FillWidth().Changed() {
 					a.SetMode(modeFromIndex(idx))
 				}
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(5).Children(func() {

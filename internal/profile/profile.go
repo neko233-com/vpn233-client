@@ -18,6 +18,11 @@ import (
 	"time"
 )
 
+// subscriptionUA identifies the mihomo meta core to subscription portals so
+// they return the full node list; a custom app UA is treated as a generic
+// client and often handed an empty proxies block.
+const subscriptionUA = "mihomo/v1.19.34"
+
 // Profile is one subscription or local config the user imported.
 type Profile struct {
 	ID            string    `json:"id"`
@@ -269,7 +274,11 @@ func fetch(url string) ([]byte, Usage, error) {
 	if err != nil {
 		return nil, usage, err
 	}
-	req.Header.Set("User-Agent", "vpn233/0.1 (clash.meta)")
+	// Subscription portals switch the output format by UA. A composite app UA
+	// is not recognized, so they hand back an empty proxies block; identifying
+	// as the mihomo meta core keeps the full node list. The version tracks
+	// core.PinnedCoreVersion.
+	req.Header.Set("User-Agent", subscriptionUA)
 	client := &http.Client{Timeout: 45 * time.Second}
 	res, err := client.Do(req)
 	if err != nil {

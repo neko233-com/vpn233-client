@@ -104,7 +104,7 @@ func (u *UI) settingsContent(c *ui.Context) {
 					case "debug":
 						level = 3
 					}
-					if ui.Segmented(c, &level, "静默", "错误", "信息", "调试").Width(230).Changed() {
+					if segmented(c, groupSystem, &level, "静默", "错误", "信息", "调试").Width(230).Changed() {
 						a.SetLogLevel([]string{"silent", "error", "info", "debug"}[level])
 					}
 				})

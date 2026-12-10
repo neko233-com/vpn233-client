@@ -3,6 +3,7 @@ package profile
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -132,5 +133,13 @@ func TestConfigureUnknownProfileErrors(t *testing.T) {
 	}
 	if err := store.Remove("nope"); err == nil {
 		t.Fatal("unknown profile remove should error")
+	}
+}
+
+func TestSubscriptionUAIdentifiesMihomo(t *testing.T) {
+	// Portals gate the full node list behind a recognized core UA; a custom
+	// app UA comes back with an empty proxies block.
+	if !strings.HasPrefix(subscriptionUA, "mihomo/") {
+		t.Fatalf("subscription UA must identify mihomo, got %q", subscriptionUA)
 	}
 }

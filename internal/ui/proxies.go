@@ -62,6 +62,11 @@ func (u *UI) proxies(c *ui.Context) {
 	names := make([]string, 0, len(group.All))
 	q := strings.ToLower(strings.TrimSpace(u.nodeQuery))
 	for _, n := range group.All {
+		// Built-in DIRECT/REJECT targets are not selectable proxies; keep them
+		// out of the node cards like Clash Verge does.
+		if isBuiltinTarget(n) {
+			continue
+		}
 		if q == "" || strings.Contains(strings.ToLower(n), q) {
 			names = append(names, n)
 		}
@@ -115,7 +120,7 @@ func (u *UI) proxies(c *ui.Context) {
 						ui.Text(c, group.Name).FontSize(14).Bold()
 						pill(c, groupType(group.Type), t.TextMuted, t.SurfaceHover)
 					})
-					ui.Text(c, fmt.Sprintf("%d 个节点 · 当前 %s", len(group.All), firstNonEmpty(group.Now, "未选择"))).
+					ui.Text(c, fmt.Sprintf("%d 个节点 · 当前 %s", len(names), firstNonEmpty(group.Now, "未选择"))).
 						FontSize(9).TextColor(t.TextMuted).SingleLine()
 				})
 				ui.Spacer(c).Grow(1)
@@ -135,52 +140,65 @@ func (u *UI) proxies(c *ui.Context) {
 				})
 				return
 			}
-			ui.GridView(c, nil, len(names), 236, 56, func(i int) {
-				name := names[i]
-				delay := a.Delays[name]
-				current := name == group.Now
-				bg := t.SurfaceHover.Alpha(0.35)
-				border := t.Border
-				if current {
-					bg = groupTone(c, groupRoute).Soft.Alpha(0.6)
-					border = groupTone(c, groupRoute).Base.Alpha(0.45)
-				}
-				card := ui.Column(c.Key("node-"+group.Name+"-"+name)).FillWidth().Height(56).Background(bg).Border(1, border).Radius(8).Padding(8, 9).Gap(3).Children(func() {
-					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(7).Children(func() {
-						dot(c, delayColor(c, delay), 7)
-						ui.Text(c, name).FontSize(11).Bold().SingleLine().Grow(1)
+			ui.Scroll(c).Grow(1).Children(func() {
+				ui.Column(c).FillWidth().Gap(8).Children(func() {
+					for _, name := range names {
+						delay := a.Delays[name]
+						current := name == group.Now
+						bg := t.SurfaceHover.Alpha(0.35)
+						border := t.Border
 						if current {
-							routeTone := groupTone(c, groupRoute)
-							pill(c, "当前", routeTone.On, routeTone.Base)
+							bg = groupTone(c, groupRoute).Soft.Alpha(0.6)
+							border = groupTone(c, groupRoute).Base.Alpha(0.45)
 						}
-						ui.Text(c, delayText(delay)).FontSize(10).Bold().TextColor(delayColor(c, delay)).Width(48).TextAlign(ui.End)
-					})
-					ui.Row(c).FillWidth().Gap(5).AlignItems(ui.Center).Children(func() {
-						typ := "Proxy"
-						udp := false
-						if p, ok := a.Proxies[name]; ok {
-							if p.Type != "" {
-								typ = p.Type
-							}
-							udp = p.UDP
+						card := ui.Column(c.Key("node-"+group.Name+"-"+name)).FillWidth().Height(60).Background(bg).Border(1, border).Radius(9).Padding(10, 12).Gap(4).Children(func() {
+							ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
+								dot(c, delayColor(c, delay), 7)
+								ui.Text(c, name).FontSize(12).Bold().SingleLine().Grow(1)
+								if current {
+									routeTone := groupTone(c, groupRoute)
+									pill(c, "当前", routeTone.On, routeTone.Base)
+								}
+								ui.Text(c, delayText(delay)).FontSize(10).Bold().TextColor(delayColor(c, delay)).Width(52).TextAlign(ui.End)
+							})
+							ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
+								typ := "Proxy"
+								udp := false
+								if p, ok := a.Proxies[name]; ok {
+									if p.Type != "" {
+										typ = p.Type
+									}
+									udp = p.UDP
+								}
+								pill(c, protoLabel(typ), t.TextMuted, t.SurfaceHover)
+								if udp {
+									pill(c, "UDP", t.Success, t.Success.Alpha(0.12))
+								}
+								ui.Spacer(c).Grow(1)
+								ui.Icon(c, iconSignal).FontSize(9).TextColor(delayColor(c, delay))
+							})
+						})
+						if card.Clicked() {
+							a.SelectNode(group.Name, name)
 						}
-						pill(c, protoLabel(typ), t.TextMuted, t.SurfaceHover)
-						if udp {
-							pill(c, "UDP", t.Success, t.Success.Alpha(0.12))
-						}
-						ui.Spacer(c).Grow(1)
-						ui.Icon(c, iconSignal).FontSize(9).TextColor(delayColor(c, delay))
-					})
+					}
 				})
-				if card.Clicked() {
-					a.SelectNode(group.Name, name)
-				}
-			}).Grow(1)
+			})
 		})
 	})
 }
 
-// nodeSortOptions are the orders the node grid offers. Delay sorts put
+// isBuiltinTarget reports whether name is a core built-in target rather than a
+// selectable proxy. These are listed by GLOBAL but are not node cards.
+func isBuiltinTarget(name string) bool {
+	switch strings.ToUpper(name) {
+	case "DIRECT", "REJECT", "REJECT-DROP", "PASS", "COMPATIBLE":
+		return true
+	}
+	return false
+}
+
+// nodeSortOptions are the orders the node list offers. Delay sorts put
 // untested nodes last so a fresh subscription shows real numbers first.
 var nodeSortOptions = []string{"默认", "延迟", "名称", "地区"}
 

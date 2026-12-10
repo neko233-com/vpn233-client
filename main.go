@@ -162,6 +162,12 @@ func main() {
 			a.SetBackground(true)
 		}
 		a.ScheduleUpdates()
+		// First launch on a machine still running Clash Verge: adopt its
+		// config automatically so the switch is seamless, no manual import.
+		// The import adopts the tunnel and starts the core when it finishes.
+		if a.ActiveID == "" && app.ClashVergeConfig() != "" {
+			a.ImportFromClashVerge()
+		}
 		// Keep the core warm like Clash Verge: opening the app makes nodes,
 		// rules and logs readable without a connect step. Traffic takeover
 		// still follows the user's own switches.

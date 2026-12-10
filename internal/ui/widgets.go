@@ -85,6 +85,30 @@ func muted(c *ui.Context, s string) ui.Element {
 	return ui.Text(c, s).FontSize(11).TextColor(c.Theme().TextMuted)
 }
 
+// segmented renders a radio-group control whose chosen segment reads clearly:
+// the active one takes the group tint with bold group-hue ink, inactive ones
+// stay muted. mygo's default look barely separates the two on light surfaces,
+// so a selection was hard to tell apart from an unselected one.
+func segmented(c *ui.Context, group string, selected *int, labels ...string) ui.Element {
+	t := c.Theme()
+	tone := groupTone(c, group)
+	parts := ui.SegmentedBase(c, selected, len(labels))
+	parts.Track.Background(t.Surface).Border(1, t.Border).Radius(t.Radius).
+		Padding(t.Space(0.5)).Gap(t.Space(0.5)).AlignItems(ui.Stretch)
+	parts.Track.Children(func() {
+		for i, label := range labels {
+			seg := parts.Segment(i).Radius(t.Radius).Padding(6, 10).Center()
+			if i == *selected {
+				seg.Background(tone.Soft)
+				seg.Children(func() { ui.Text(c, label).Bold().TextColor(tone.Base).SingleLine() })
+			} else {
+				seg.Children(func() { ui.Text(c, label).TextColor(t.TextMuted).SingleLine() })
+			}
+		}
+	})
+	return parts.Track
+}
+
 func firstNonEmpty(vals ...string) string {
 	for _, v := range vals {
 		if v != "" {

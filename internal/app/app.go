@@ -1048,6 +1048,12 @@ func (a *App) ImportFromClashVerge() {
 			}
 			a.reloadProfiles()
 			a.useProfile(p.ID)
+			// First adoption on a Verge box: take over the tunnel right away
+			// instead of only warming the core, so traffic does not drop while
+			// Verge is being ended. Start no-ops when the core is already up.
+			if !a.Running && !a.Busy {
+				a.Start()
+			}
 			a.Notify("已导入 Clash Verge 配置")
 		})
 	}()

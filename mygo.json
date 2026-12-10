@@ -1,7 +1,7 @@
 {
   "name": "VPN233",
   "identifier": "com.neko233.vpn233",
-  "version": "0.9.15",
+  "version": "0.9.16",
   "out": "build",
   "windows": {
     "installerInclude": "installer/windows.nsh"
@@ -17,4 +17,5 @@
     "minSdk": 26
   }
 }
+
 

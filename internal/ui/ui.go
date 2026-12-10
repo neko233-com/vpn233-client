@@ -287,12 +287,15 @@ func (u *UI) sidebar(c *ui.Context) {
 				takeover := u.A.Settings.Tun
 				state := t.TextMuted
 				label := "VPN 未开启"
-				if u.A.CoreError != "" {
+				switch {
+				case u.A.CoreError != "":
 					state, label = t.Danger, u.A.CoreError
-				} else if u.A.Busy {
+				case u.A.Busy:
 					state, label = t.Warning, "处理中"
-				} else if takeover {
+				case takeover && u.A.Running:
 					state, label = t.Success, "VPN 已开启"
+				case takeover:
+					state, label = t.Warning, "内核未运行"
 				}
 				ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
 					dot(c, state, 6)
@@ -350,7 +353,7 @@ func (u *UI) header(c *ui.Context) {
 		ui.Spacer(c).Grow(1)
 		if u.Page == PageHome || u.Page == PageProxies || u.Page == PageMap {
 			mode := modeIndex(u.A.Settings.Mode)
-			if ui.Segmented(c, &mode, "规则", "全局", "直连").Width(186).Changed() {
+			if segmented(c, groupRoute, &mode, "规则", "全局", "直连").Width(186).Changed() {
 				u.A.SetMode(modeFromIndex(mode))
 			}
 		}
@@ -361,14 +364,18 @@ func (u *UI) header(c *ui.Context) {
 		status := "VPN 未开启"
 		color := t.TextMuted
 		bg := t.SurfaceHover
-		if u.A.CoreError != "" {
+		switch {
+		case u.A.CoreError != "":
 			status = "VPN 异常"
 			color, bg = t.Danger, t.Danger.Alpha(0.14)
-		} else if takeover {
+		case u.A.Busy:
+			status = "处理中"
+			color, bg = t.Warning, t.Warning.Alpha(0.14)
+		case takeover && u.A.Running:
 			status = "VPN 已开启"
 			color, bg = t.Success, t.Success.Alpha(0.14)
-		} else if u.A.Busy {
-			status = "处理中"
+		case takeover:
+			status = "内核未运行"
 			color, bg = t.Warning, t.Warning.Alpha(0.14)
 		}
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Padding(4, 9).Radius(20).Background(bg).Children(func() {
