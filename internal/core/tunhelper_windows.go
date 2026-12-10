@@ -97,23 +97,23 @@ func installTunTask(dataDir, sid string) {
 		"/grant:r", "*S-1-5-32-544:(OI)(CI)F",
 		"/grant:r", "*S-1-5-18:(OI)(CI)F",
 		"/grant:r", "*S-1-5-32-545:(OI)(CI)RX").CombinedOutput(); err != nil {
-		writeTaskErr(errFile, fmt.Errorf("保护 TUN helper 目录：%v %s", err, strings.TrimSpace(string(out))))
+		writeTaskErr(errFile, fmt.Errorf("保护虚拟网卡 TUN helper 目录：%v %s", err, strings.TrimSpace(string(out))))
 		return
 	}
 	_ = os.Remove(protectedExe)
 	_ = os.Remove(protectedCore)
 	if err := copyFile(exe, protectedExe); err != nil {
-		writeTaskErr(errFile, fmt.Errorf("复制 TUN helper：%w", err))
+		writeTaskErr(errFile, fmt.Errorf("复制虚拟网卡 TUN helper：%w", err))
 		return
 	}
 	if err := copyFile(corePath, protectedCore); err != nil {
-		writeTaskErr(errFile, fmt.Errorf("复制 TUN 内核：%w", err))
+		writeTaskErr(errFile, fmt.Errorf("复制虚拟网卡 TUN 内核：%w", err))
 		return
 	}
 	for _, p := range []string{protectedExe, protectedCore} {
 		if out, err := exec.Command("icacls.exe", p,
 			"/grant:r", "*S-1-5-32-545:RX").CombinedOutput(); err != nil {
-			writeTaskErr(errFile, fmt.Errorf("授权 TUN 文件：%v %s", err, strings.TrimSpace(string(out))))
+			writeTaskErr(errFile, fmt.Errorf("授权虚拟网卡 TUN 文件：%v %s", err, strings.TrimSpace(string(out))))
 			return
 		}
 	}
@@ -129,7 +129,7 @@ func installTunTask(dataDir, sid string) {
 	cmd := exec.Command("schtasks.exe", "/Create", "/XML", xmlPath, "/TN", tunTaskName, "/F")
 	hideWindow(cmd)
 	if out, err := cmd.CombinedOutput(); err != nil {
-		writeTaskErr(errFile, fmt.Errorf("注册 TUN 任务失败：%v %s", err, strings.TrimSpace(string(out))))
+		writeTaskErr(errFile, fmt.Errorf("注册虚拟网卡 TUN 任务失败：%v %s", err, strings.TrimSpace(string(out))))
 		return
 	}
 	_ = os.Remove(errFile)

@@ -28,8 +28,8 @@ func TestWindowRendersAndNavigates(t *testing.T) {
 	if !tt.HasText("开启 VPN") {
 		t.Fatalf("vpn switch missing from %q", tt.Texts())
 	}
-	if strings.Contains(strings.Join(tt.Texts(), "\n"), "TUN") {
-		t.Fatalf("TUN is an implementation detail and must not reach the user: %q", tt.Texts())
+	if bareTUN(tt.Texts()) {
+		t.Fatalf("TUN must always be named 虚拟网卡 TUN: %q", tt.Texts())
 	}
 	if err := tt.Click("连接"); err != nil {
 		t.Fatal(err)
@@ -63,9 +63,15 @@ func TestWindowRendersAndNavigates(t *testing.T) {
 	if !tt.HasText("网络") || !tt.HasText("内核") {
 		t.Fatalf("settings page did not render: %q", tt.Texts())
 	}
-	if !tt.HasText("VPN 开启") || strings.Contains(strings.Join(tt.Texts(), "\n"), "TUN") {
-		t.Fatalf("settings must speak VPN only: %q", tt.Texts())
+	if !tt.HasText("虚拟网卡 TUN") || bareTUN(tt.Texts()) {
+		t.Fatalf("settings must name the switch 虚拟网卡 TUN: %q", tt.Texts())
 	}
+}
+
+// bareTUN reports any TUN mention the user can see that is not spelled out as
+// 虚拟网卡 TUN, the only name the app is allowed to show.
+func bareTUN(texts []string) bool {
+	return strings.Contains(strings.ReplaceAll(strings.Join(texts, "\n"), "虚拟网卡 TUN", ""), "TUN")
 }
 
 func TestSidebarUsesDailyOrder(t *testing.T) {

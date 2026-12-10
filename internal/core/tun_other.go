@@ -8,7 +8,7 @@ import (
 )
 
 func (m *Manager) startElevated(ctx context.Context, configPath string) error {
-	return errors.New("TUN 需要管理员权限；请在具备相应权限的会话中运行")
+	return errors.New("虚拟网卡 TUN 需要管理员权限；请在具备相应权限的会话中运行")
 }
 
 func (m *Manager) stopElevated() error {
