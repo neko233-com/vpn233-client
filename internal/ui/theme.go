@@ -2,12 +2,13 @@ package ui
 
 import (
 	"strings"
+	"sync"
 
 	"github.com/egoist/mygo/ui"
 )
 
-// mapPalette keeps the world map dark in both themes. The map is a data
-// surface, not a page surface, so it owns a separate semantic palette.
+// mapPalette keeps the world map as a calm data surface: it never competes
+// with the page around it, and it follows the system light/dark appearance.
 type mapPalette struct {
 	Background ui.Color
 	Border     ui.Color
@@ -35,89 +36,163 @@ type mapPalette struct {
 func mapColors(c *ui.Context) mapPalette {
 	if c.Theme().Dark {
 		return mapPalette{
-			Background: ui.Hex("#000000"),
-			Border:     ui.Hex("#262626"),
-			Text:       ui.Hex("#EDEDED"),
-			Muted:      ui.Hex("#8F8F8F"),
-			LegendText: ui.Hex("#A3A3A3"),
-			Faint:      ui.Hex("#666666"),
-			Accent:     ui.Hex("#EDEDED"),
-			Land:       ui.Hex("#8F8F8F"),
-			LandAlpha:  0.30,
-			OceanNear:  ui.Hex("#111111"),
-			OceanFar:   ui.Hex("#040404"),
-			Rim:        ui.Hex("#3A3A3A"),
+			Background: ui.Hex("#141416"),
+			Border:     ui.Hex("#38383A"),
+			Text:       ui.Hex("#F5F5F7"),
+			Muted:      ui.Hex("#98989D"),
+			LegendText: ui.Hex("#A1A1A6"),
+			Faint:      ui.Hex("#6E6E73"),
+			Accent:     ui.Hex("#0A84FF"),
+			Land:       ui.Hex("#98989D"),
+			LandAlpha:  0.32,
+			OceanNear:  ui.Hex("#242426"),
+			OceanFar:   ui.Hex("#131315"),
+			Rim:        ui.Hex("#48484A"),
 			Grid:       ui.Hex("#FFFFFF"),
 			GridAlpha:  0.07,
-			Selection:  ui.Hex("#EDEDED"),
+			Selection:  ui.Hex("#0A84FF"),
 			White:      ui.Hex("#FFFFFF"),
-			Unknown:    ui.Hex("#525252"),
-			Idle:       ui.Hex("#7FA6E0"),
-			Fast:       ui.Hex("#45D483"),
-			Warning:    ui.Hex("#F5A623"),
-			Slow:       ui.Hex("#FF5C5C"),
+			Unknown:    ui.Hex("#5A5A5E"),
+			Idle:       ui.Hex("#64D2FF"),
+			Fast:       ui.Hex("#30D158"),
+			Warning:    ui.Hex("#FF9F0A"),
+			Slow:       ui.Hex("#FF453A"),
 		}
 	}
 	return mapPalette{
-		Background: ui.Hex("#FFFFFF"),
-		Border:     ui.Hex("#E5E5E5"),
-		Text:       ui.Hex("#0A0A0A"),
-		Muted:      ui.Hex("#666666"),
-		LegendText: ui.Hex("#737373"),
-		Faint:      ui.Hex("#A3A3A3"),
-		Accent:     ui.Hex("#0A0A0A"),
-		Land:       ui.Hex("#525252"),
-		LandAlpha:  0.40,
+		Background: ui.Hex("#F5F5F7"),
+		Border:     ui.Hex("#E5E5EA"),
+		Text:       ui.Hex("#1D1D1F"),
+		Muted:      ui.Hex("#6E6E73"),
+		LegendText: ui.Hex("#6E6E73"),
+		Faint:      ui.Hex("#AEAEB2"),
+		Accent:     ui.Hex("#007AFF"),
+		Land:       ui.Hex("#8E8E93"),
+		LandAlpha:  0.38,
 		OceanNear:  ui.Hex("#FFFFFF"),
-		OceanFar:   ui.Hex("#F1F1F1"),
-		Rim:        ui.Hex("#D4D4D4"),
+		OceanFar:   ui.Hex("#F2F2F7"),
+		Rim:        ui.Hex("#D1D1D6"),
 		Grid:       ui.Hex("#000000"),
-		GridAlpha:  0.08,
-		Selection:  ui.Hex("#0A0A0A"),
+		GridAlpha:  0.06,
+		Selection:  ui.Hex("#007AFF"),
 		White:      ui.Hex("#FFFFFF"),
-		Unknown:    ui.Hex("#D4D4D4"),
-		Idle:       ui.Hex("#3E56A0"),
-		Fast:       ui.Hex("#0F7B3F"),
-		Warning:    ui.Hex("#B45309"),
-		Slow:       ui.Hex("#D93025"),
+		Unknown:    ui.Hex("#C7C7CC"),
+		Idle:       ui.Hex("#007AFF"),
+		Fast:       ui.Hex("#34C759"),
+		Warning:    ui.Hex("#FF9500"),
+		Slow:       ui.Hex("#FF3B30"),
 	}
 }
 
-// Functional groups. Colour is identity, not decoration: every surface
-// belongs to one group, and the group owns one low-chroma hue. Users find a
-// page by colour before they finish reading its label, and status colours
-// (green/amber/red) stay reserved for state.
+// Semantic groups. Each page owns a hue, and each hue is reusable as an
+// identity in tags, charts and action buttons. The palette follows the
+// system-era Apple system colours: clear, bright, but never neon.
 const (
 	groupHome    = "home"
 	groupRoute   = "route"
+	groupNode    = "node"
+	groupTest    = "test"
+	groupMap     = "map"
 	groupFlow    = "flow"
+	groupTraffic = "traffic"
 	groupPolicy  = "policy"
 	groupDiag    = "diag"
+	groupProcess = "process"
 	groupSystem  = "system"
-	groupTraffic = "traffic"
 )
 
-// pageGroup maps a sidebar page onto its group.
 func pageGroup(page string) string {
 	switch page {
-	case PageProfiles, PageProxies, PageTests, PageMap:
+	case PageProfiles:
 		return groupRoute
+	case PageProxies:
+		return groupNode
+	case PageTests:
+		return groupTest
+	case PageMap:
+		return groupMap
 	case PageConnections:
 		return groupFlow
 	case PageTraffic:
 		return groupTraffic
 	case PageRules:
 		return groupPolicy
-	case PageLogs, PageProcesses:
+	case PageLogs:
 		return groupDiag
+	case PageProcesses:
+		return groupProcess
 	case PageSettings:
 		return groupSystem
 	}
 	return groupHome
 }
 
-// accentTone is one group's colour: Base for icons, rails and chart series,
-// Soft for the tint behind them, On for text sitting on Base.
+// groupHex is the single source of truth for a group's hue. Light and dark
+// share the same hue family; dark lifts lightness and lowers saturation so
+// text on a tinted surface stays readable.
+func groupHex(group string, dark bool) string {
+	if dark {
+		switch group {
+		case groupRoute:
+			return "#7D7AFF"
+		case groupNode:
+			return "#64D2FF"
+		case groupTest:
+			return "#30D158"
+		case groupMap:
+			return "#BF5AF2"
+		case groupFlow:
+			return "#40C8C8"
+		case groupTraffic:
+			return "#FF9F0A"
+		case groupPolicy:
+			return "#A78BFA"
+		case groupDiag:
+			return "#FF6482"
+		case groupProcess:
+			return "#D9A87A"
+		case groupSystem:
+			return "#AEAEB2"
+		}
+		return "#0A84FF"
+	}
+	switch group {
+	case groupRoute:
+		return "#5856D6"
+	case groupNode:
+		return "#007AFF"
+	case groupTest:
+		return "#248A3D"
+	case groupMap:
+		return "#AF52DE"
+	case groupFlow:
+		return "#008A94"
+	case groupTraffic:
+		return "#C27400"
+	case groupPolicy:
+		return "#7D4ADB"
+	case groupDiag:
+		return "#D6104A"
+	case groupProcess:
+		return "#8A6642"
+	case groupSystem:
+		return "#636366"
+	}
+	return "#0071E3"
+}
+
+// groupOn returns the text colour that sits on a solid group fill.
+func groupOn(group string, dark bool) ui.Color {
+	if dark {
+		return ui.Hex("#141416")
+	}
+	switch group {
+	case groupTest, groupTraffic, groupNode, groupFlow:
+		return ui.Hex("#FFFFFF")
+	}
+	return ui.Hex("#FFFFFF")
+}
+
 type accentTone struct {
 	Base ui.Color
 	Soft ui.Color
@@ -128,62 +203,48 @@ func tone(base, soft, on ui.Color) accentTone {
 	return accentTone{Base: base, Soft: soft, On: on}
 }
 
-// groupTone returns the group's hue. All six sit at similar lightness so no
-// single group shouts; saturation stays low enough to read as "muted ink"
-// rather than a dashboard rainbow.
 func groupTone(c *ui.Context, group string) accentTone {
-	if c.Theme().Dark {
-		switch group {
-		case groupRoute:
-			return tone(ui.Hex("#9CB3E8"), ui.Hex("#9CB3E8").Alpha(0.20), ui.Hex("#0A0A0A"))
-		case groupFlow:
-			return tone(ui.Hex("#5FD0BC"), ui.Hex("#5FD0BC").Alpha(0.20), ui.Hex("#0A0A0A"))
-		case groupPolicy:
-			return tone(ui.Hex("#B3A2F0"), ui.Hex("#B3A2F0").Alpha(0.20), ui.Hex("#0A0A0A"))
-		case groupDiag:
-			return tone(ui.Hex("#DE9FBA"), ui.Hex("#DE9FBA").Alpha(0.20), ui.Hex("#0A0A0A"))
-		case groupSystem:
-			return tone(ui.Hex("#B7C2D4"), ui.Hex("#B7C2D4").Alpha(0.20), ui.Hex("#0A0A0A"))
-		case groupTraffic:
-			return tone(ui.Hex("#E0AE6A"), ui.Hex("#E0AE6A").Alpha(0.20), ui.Hex("#0A0A0A"))
-		}
-		return tone(ui.Hex("#ADC7E6"), ui.Hex("#ADC7E6").Alpha(0.20), ui.Hex("#0A0A0A"))
+	dark := c.Theme().Dark
+	base := ui.Hex(groupHex(group, dark))
+	alpha := float32(0.11)
+	if dark {
+		alpha = 0.18
 	}
-	switch group {
-	case groupRoute:
-		return tone(ui.Hex("#3E56A0"), ui.Hex("#3E56A0").Alpha(0.16), ui.Hex("#FFFFFF"))
-	case groupFlow:
-		return tone(ui.Hex("#0F6F66"), ui.Hex("#0F6F66").Alpha(0.16), ui.Hex("#FFFFFF"))
-	case groupPolicy:
-		return tone(ui.Hex("#5F4AAE"), ui.Hex("#5F4AAE").Alpha(0.16), ui.Hex("#FFFFFF"))
-	case groupDiag:
-		return tone(ui.Hex("#8C3F5E"), ui.Hex("#8C3F5E").Alpha(0.16), ui.Hex("#FFFFFF"))
-	case groupSystem:
-		return tone(ui.Hex("#4B5A75"), ui.Hex("#4B5A75").Alpha(0.16), ui.Hex("#FFFFFF"))
-	case groupTraffic:
-		return tone(ui.Hex("#8A5A12"), ui.Hex("#8A5A12").Alpha(0.16), ui.Hex("#FFFFFF"))
-	}
-	return tone(ui.Hex("#3D5678"), ui.Hex("#3D5678").Alpha(0.16), ui.Hex("#FFFFFF"))
+	return tone(base, base.Alpha(alpha), groupOn(group, dark))
 }
 
-// seriesPalette is the ordered colour run used by multi-series charts and
-// ranking bars. It borrows every group hue so a ranking reads like the sidebar:
-// adjacent rows never share a colour, and the whole set still sits at one
-// low-chroma level instead of glowing.
+var (
+	seriesOnce   sync.Once
+	seriesLight  []ui.Color
+	seriesDark   []ui.Color
+	seriesGroups = []string{
+		groupHome, groupRoute, groupNode, groupTest, groupMap,
+		groupFlow, groupTraffic, groupPolicy, groupDiag,
+		groupProcess, groupSystem,
+	}
+)
+
+func buildSeries(dark bool) []ui.Color {
+	out := make([]ui.Color, 0, len(seriesGroups))
+	for _, g := range seriesGroups {
+		out = append(out, ui.Hex(groupHex(g, dark)))
+	}
+	return out
+}
+
+// seriesPalette is cached: ranking tables call it for every row on every
+// poll, and rebuilding eleven colours each time was pure allocation churn.
 func seriesPalette(c *ui.Context) []ui.Color {
-	return []ui.Color{
-		groupTone(c, groupTraffic).Base,
-		groupTone(c, groupRoute).Base,
-		groupTone(c, groupFlow).Base,
-		groupTone(c, groupPolicy).Base,
-		groupTone(c, groupDiag).Base,
-		groupTone(c, groupSystem).Base,
-		groupTone(c, groupHome).Base,
+	seriesOnce.Do(func() {
+		seriesLight = buildSeries(false)
+		seriesDark = buildSeries(true)
+	})
+	if c.Theme().Dark {
+		return seriesDark
 	}
+	return seriesLight
 }
 
-// seriesColor picks a stable colour per rank so the bar keeps its hue while the
-// numbers change between polls.
 func seriesColor(c *ui.Context, rank int) ui.Color {
 	p := seriesPalette(c)
 	if len(p) == 0 {
@@ -195,32 +256,24 @@ func seriesColor(c *ui.Context, rank int) ui.Color {
 	return p[rank%len(p)]
 }
 
-// trafficTones are the two series colours used by every traffic chart, so
-// the legend, sidebar mini chart and home chart never disagree.
 func trafficTones(c *ui.Context) (down, up accentTone) {
 	return groupTone(c, groupFlow), groupTone(c, groupPolicy)
 }
 
-// colorDown and colorUp are the same two series colours for call sites that
-// only need one of them.
 func colorDown(c *ui.Context) ui.Color { return groupTone(c, groupFlow).Base }
 func colorUp(c *ui.Context) ui.Color   { return groupTone(c, groupPolicy).Base }
 
-// actRole says what a control does, and the job owns the hue. A row of grey
-// buttons all read the same until you finished the label; a tinted one reads
-// as "refresh" or "delete" from the corner of the eye, and the label confirms
-// it. Primary CTAs stay black and white, so colour never competes with them.
 type actRole int
 
 const (
-	actNeutral actRole = iota // 复制、打开、取消：不改状态
-	actRoute                  // 线路：更新订阅、切换节点、测速
-	actFlow                   // 流量：测速、连接
-	actPolicy                 // 策略：规则
-	actDiag                   // 诊断：日志、进程
-	actSystem                 // 系统：导入、应用、安装
-	actTraffic                // 流量：清空统计
-	actDanger                 // 删除、结束、退出
+	actNeutral actRole = iota
+	actRoute
+	actFlow
+	actPolicy
+	actDiag
+	actSystem
+	actTraffic
+	actDanger
 )
 
 func (r actRole) group() string {
@@ -241,9 +294,6 @@ func (r actRole) group() string {
 	return ""
 }
 
-// actionPaint is the face set of a role-painted control: Foreground and
-// Border carry the hue, Background is the same hue at 10%, and hover/press
-// step it up without changing the identity.
 type actionPaint struct {
 	Fg     ui.Color
 	Bg     ui.Color
@@ -263,36 +313,40 @@ func actionFaces(c *ui.Context, role actRole) actionPaint {
 	}
 	return actionPaint{
 		Fg:     base,
-		Bg:     base.Alpha(0.14),
-		Hover:  base.Alpha(0.24),
-		Press:  base.Alpha(0.32),
-		Border: base.Alpha(0.34),
+		Bg:     base.Alpha(0.12),
+		Hover:  base.Alpha(0.20),
+		Press:  base.Alpha(0.28),
+		Border: base.Alpha(0.30),
 	}
 }
 
-// protocolTone gives each protocol family its own hue, so a node list is
-// scannable by "what is this" before the name is read. Families reuse the
-// six group inks instead of inventing new ones.
+// protocolTone gives every protocol family its own identity. More families
+// now have a distinct hue: a long node list reads like a legend, not a wall
+// of identical tags.
 func protocolTone(c *ui.Context, proto string) accentTone {
 	switch strings.ToLower(proto) {
-	case "shadowsocks", "ss", "ssr":
-		return groupTone(c, groupFlow)
+	case "shadowsocks", "ss":
+		return groupTone(c, groupTest)
+	case "ssr":
+		return groupTone(c, groupMap)
 	case "vmess":
 		return groupTone(c, groupRoute)
-	case "vless", "socks5":
-		return groupTone(c, groupPolicy)
+	case "vless":
+		return groupTone(c, groupNode)
+	case "socks5", "http":
+		return groupTone(c, groupSystem)
 	case "trojan":
 		return groupTone(c, groupDiag)
 	case "hysteria", "hysteria2":
 		return groupTone(c, groupTraffic)
-	case "tuic", "http":
-		return groupTone(c, groupSystem)
+	case "tuic":
+		return groupTone(c, groupFlow)
+	case "wireguard":
+		return groupTone(c, groupProcess)
 	}
 	return groupTone(c, groupHome)
 }
 
-// kindTone colours a strategy group by how it picks a node. Direct/Reject are
-// real outcomes, so they borrow the status inks; the rest take group hues.
 func kindTone(c *ui.Context, kind string) accentTone {
 	th := c.Theme()
 	switch kind {
@@ -305,7 +359,7 @@ func kindTone(c *ui.Context, kind string) accentTone {
 	case "LoadBalance":
 		return groupTone(c, groupPolicy)
 	case "Relay":
-		return groupTone(c, groupDiag)
+		return groupTone(c, groupMap)
 	case "Direct":
 		return accentTone{Base: th.Success, Soft: th.Success.Alpha(0.14), On: th.Background}
 	case "Reject":
@@ -314,8 +368,6 @@ func kindTone(c *ui.Context, kind string) accentTone {
 	return groupTone(c, groupSystem)
 }
 
-// usageTone turns a quota ratio into a bar hue: identity while there is room,
-// warning near the cap, danger at it. The number is still printed next to it.
 func usageTone(c *ui.Context, fraction float64) accentTone {
 	t := c.Theme()
 	switch {
@@ -324,52 +376,58 @@ func usageTone(c *ui.Context, fraction float64) accentTone {
 	case fraction >= 0.7:
 		return accentTone{Base: t.Warning, Soft: t.Warning.Alpha(0.14), On: t.Background}
 	}
-	return groupTone(c, groupRoute)
+	return groupTone(c, groupTest)
 }
 
-// theme returns the app's look: Vercel-style black and white skeleton,
-// crisp neutral borders, plus six muted group hues. Primary buttons stay
-// black/white; only group identity and state carry colour.
+// theme follows the system appearance. Light is the default face: warm
+// neutral surfaces, white cards, system-blue accent and layered separators.
+// Dark uses the same hues at higher lightness. Primary actions use Accent.
 func theme(c *ui.Context) *ui.Theme {
 	t := *c.Theme()
 	if t.Dark {
-		t.Background = ui.Hex("#000000")
-		t.Surface = ui.Hex("#0A0A0A")
-		t.SurfaceHover = ui.Hex("#141414")
-		t.SurfacePressed = ui.Hex("#1F1F1F")
-		t.Border = ui.Hex("#262626")
-		t.Text = ui.Hex("#EDEDED")
-		t.TextMuted = ui.Hex("#8F8F8F")
-		t.Accent = ui.Hex("#EDEDED")
-		t.AccentHover = ui.Hex("#FFFFFF")
-		t.AccentPressed = ui.Hex("#D4D4D4")
-		t.AccentText = ui.Hex("#000000")
-		t.InactiveAccent = ui.Hex("#333333")
-		t.Danger = ui.Hex("#FF5C5C")
-		t.Warning = ui.Hex("#F5A623")
-		t.Success = ui.Hex("#45D483")
-		t.Inverse = ui.Hex("#EDEDED")
-		t.InverseText = ui.Hex("#000000")
-	} else {
-		t.Background = ui.Hex("#FAFAFA")
-		t.Surface = ui.Hex("#FFFFFF")
-		t.SurfaceHover = ui.Hex("#F2F2F2")
-		t.SurfacePressed = ui.Hex("#E5E5E5")
-		t.Border = ui.Hex("#E5E5E5")
-		t.Text = ui.Hex("#0A0A0A")
-		t.TextMuted = ui.Hex("#666666")
-		t.Accent = ui.Hex("#0A0A0A")
-		t.AccentHover = ui.Hex("#333333")
-		t.AccentPressed = ui.Hex("#000000")
+		t.Background = ui.Hex("#141416")
+		t.Surface = ui.Hex("#1E1E20")
+		t.SurfaceHover = ui.Hex("#2A2A2C")
+		t.SurfacePressed = ui.Hex("#353537")
+		t.Border = ui.Hex("#3A3A3C")
+		t.Text = ui.Hex("#F5F5F7")
+		t.TextMuted = ui.Hex("#98989D")
+		t.Accent = ui.Hex("#0A84FF")
+		t.AccentHover = ui.Hex("#3B9BFF")
+		t.AccentPressed = ui.Hex("#0062CC")
 		t.AccentText = ui.Hex("#FFFFFF")
-		t.InactiveAccent = ui.Hex("#D4D4D4")
-		t.Danger = ui.Hex("#D93025")
-		t.Warning = ui.Hex("#B45309")
-		t.Success = ui.Hex("#0F7B3F")
-		t.Inverse = ui.Hex("#0A0A0A")
+		t.InactiveAccent = ui.Hex("#55555A")
+		t.Danger = ui.Hex("#FF453A")
+		t.Warning = ui.Hex("#FF9F0A")
+		t.Success = ui.Hex("#30D158")
+		t.Inverse = ui.Hex("#F5F5F7")
+		t.InverseText = ui.Hex("#141416")
+		t.Focus = ui.Hex("#0A84FF")
+		t.FocusRingWidth = 2
+		t.FocusRingOffset = 2
+	} else {
+		t.Background = ui.Hex("#F5F5F7")
+		t.Surface = ui.Hex("#FFFFFF")
+		t.SurfaceHover = ui.Hex("#F2F2F7")
+		t.SurfacePressed = ui.Hex("#E9E9EE")
+		t.Border = ui.Hex("#E5E5EA")
+		t.Text = ui.Hex("#1D1D1F")
+		t.TextMuted = ui.Hex("#6E6E73")
+		t.Accent = ui.Hex("#0071E3")
+		t.AccentHover = ui.Hex("#007AFF")
+		t.AccentPressed = ui.Hex("#0056B3")
+		t.AccentText = ui.Hex("#FFFFFF")
+		t.InactiveAccent = ui.Hex("#C7C7CC")
+		t.Danger = ui.Hex("#FF3B30")
+		t.Warning = ui.Hex("#FF9500")
+		t.Success = ui.Hex("#34C759")
+		t.Inverse = ui.Hex("#1D1D1F")
 		t.InverseText = ui.Hex("#FFFFFF")
+		t.Focus = ui.Hex("#0071E3")
+		t.FocusRingWidth = 2
+		t.FocusRingOffset = 2
 	}
-	t.Radius = 6
+	t.Radius = 11
 	t.Spacing = 4
 	return &t
 }

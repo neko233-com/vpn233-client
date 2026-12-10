@@ -182,6 +182,28 @@ func (u *UI) View(c *ui.Context) {
 	t := c.Theme()
 	c.Root().Background(t.Background)
 
+	// Fast navigation: the ten pages are a keyboard row away. Registered in
+	// the root scope so they work regardless of which page is showing.
+	for _, s := range []struct {
+		key  ui.Key
+		page string
+	}{
+		{ui.Key1, PageHome},
+		{ui.Key2, PageProfiles},
+		{ui.Key3, PageProxies},
+		{ui.Key4, PageTests},
+		{ui.Key5, PageMap},
+		{ui.Key6, PageConnections},
+		{ui.Key7, PageTraffic},
+		{ui.Key8, PageRules},
+		{ui.Key9, PageLogs},
+		{ui.Key0, PageSettings},
+	} {
+		page := s.page
+		c.OnShortcut(ui.Ctrl, s.key, func() { u.Page = page })
+	}
+	c.OnShortcut(ui.Ctrl, ui.KeyP, func() { u.Page = PageProcesses })
+
 	if u.A.ToastSeq != u.toastSeq {
 		u.toastSeq = u.A.ToastSeq
 		if u.A.Toast != "" {
@@ -238,8 +260,8 @@ func (u *UI) sidebar(c *ui.Context) {
 	t := c.Theme()
 	ui.Column(c).Width(204).FillHeight().Background(t.Surface).Padding(12, 12).Gap(8).Children(func() {
 		ui.Row(c).Padding(4, 8).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Size(30, 30).Radius(6).Background(t.Inverse).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Icon(c, iconLogo).FontSize(18).TextColor(t.InverseText)
+			ui.Column(c).Size(32, 32).Radius(9).Background(t.Inverse).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+				ui.Icon(c, iconLogo).FontSize(19).TextColor(t.InverseText)
 			})
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, "VPN233").FontSize(15).Bold()
@@ -319,10 +341,10 @@ func (u *UI) navItem(c *ui.Context, page string, icon *ui.SVG, label, badge stri
 		fg = tone.Base
 		bar = tone.Base
 	}
-	row := ui.Row(c.Key("nav-"+page)).FillWidth().Height(36).Padding(7, 10).Radius(6).Gap(8).AlignItems(ui.Center).Background(bg).Children(func() {
-		ui.Column(c).Width(2).Height(16).Radius(1).Background(bar)
+	row := ui.Row(c.Key("nav-"+page)).FillWidth().Height(40).Padding(8, 12).Radius(9).Gap(8).AlignItems(ui.Center).Background(bg).Children(func() {
+		ui.Column(c).Width(3).Height(18).Radius(2).Background(bar)
 		ui.Icon(c, icon).FontSize(16).TextColor(tone.Base)
-		labelEl := ui.Text(c, label).FontSize(12).TextColor(fg)
+		labelEl := ui.Text(c, label).FontSize(12.5).TextColor(fg)
 		if active {
 			labelEl.Bold()
 		}
@@ -346,7 +368,7 @@ func (u *UI) header(c *ui.Context) {
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Width(3).Height(30).Radius(2).Background(groupTone(c, pageGroup(u.Page)).Base)
 			ui.Column(c).Gap(1).Children(func() {
-				ui.Text(c, title).FontSize(20).Bold()
+				ui.Text(c, title).FontSize(21).Bold()
 				ui.Text(c, sub).FontSize(11).TextColor(t.TextMuted).SingleLine()
 			})
 		})
@@ -410,7 +432,7 @@ func (u *UI) header(c *ui.Context) {
 		}
 	})
 	if u.A.CoreError != "" {
-		ui.Row(c).FillWidth().Padding(7, 22).Gap(8).AlignItems(ui.Center).Background(t.Danger.Alpha(0.07)).Children(func() {
+		ui.Row(c).FillWidth().Padding(10, 22).Gap(8).AlignItems(ui.Center).Background(t.Danger.Alpha(0.08)).Radius(10).Children(func() {
 			ui.Icon(c, iconShield).FontSize(12).TextColor(t.Danger)
 			ui.Text(c, "内核状态异常："+u.A.CoreError).FontSize(10).TextColor(t.Danger).Grow(1).SingleLine()
 			if ui.Button(c, "查看进程").Clicked() {

@@ -182,7 +182,7 @@ func (u *UI) connections(c *ui.Context) {
 					chainColor := t.Success
 					if len(conn.Chains) > 0 {
 						chain = strings.Join(conn.Chains, " → ")
-						chainColor = groupTone(c, groupRoute).Base
+						chainColor = groupTone(c, groupNode).Base
 					}
 					ui.Text(c, trim(chain, 30)).FontSize(9).TextColor(chainColor).SingleLine()
 				case 3:

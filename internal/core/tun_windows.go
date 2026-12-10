@@ -41,8 +41,21 @@ func (m *Manager) tunParentPath() string {
 // refuses to start. Call before every core start; the elevated launcher writes
 // a fresh parent file immediately afterwards.
 func (m *Manager) ClearStaleTunState() {
+	paths := []string{m.tunParentPath(), m.tunStopPath(), m.tunPIDPath()}
+	stale := false
+	for _, p := range paths {
+		if _, err := os.Stat(p); err == nil {
+			stale = true
+			break
+		}
+	}
+	// Clean starts are the common case: skip the schtasks round trip when the
+	// previous run left no helper state behind.
+	if !stale {
+		return
+	}
 	_ = endScheduledTask()
-	for _, p := range []string{m.tunParentPath(), m.tunStopPath(), m.tunPIDPath()} {
+	for _, p := range paths {
 		_ = os.Remove(p)
 	}
 }

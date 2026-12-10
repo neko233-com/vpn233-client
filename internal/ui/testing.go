@@ -40,7 +40,7 @@ func (u *UI) serviceTests(c *ui.Context) {
 			pill(c, "尚未就绪", t.TextMuted, t.SurfaceHover)
 		}
 		if a.Node != "" {
-			routeTone := groupTone(c, groupRoute)
+			routeTone := groupTone(c, groupTest)
 			pill(c, a.Node, routeTone.Base, routeTone.Soft)
 		}
 		ui.Spacer(c).Grow(1)
@@ -56,7 +56,7 @@ func (u *UI) serviceTests(c *ui.Context) {
 	if !a.Running {
 		card(c, func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(9).Children(func() {
-				ui.Icon(c, iconTest).FontSize(18).TextColor(groupTone(c, groupRoute).Base)
+				ui.Icon(c, iconTest).FontSize(18).TextColor(groupTone(c, groupTest).Base)
 				ui.Column(c).Grow(1).Gap(1).Children(func() {
 					ui.Text(c, "先选一个节点").FontSize(12).Bold()
 				})
@@ -75,14 +75,14 @@ func (u *UI) serviceTests(c *ui.Context) {
 			}
 			border := t.Border
 			if s.Testing {
-				border = groupTone(c, groupRoute).Base.Alpha(0.45)
+				border = groupTone(c, groupTest).Base.Alpha(0.45)
 			} else if s.Result.Reachable() {
 				border = t.Success.Alpha(0.28)
 			}
 			ui.Column(c.Key("service-"+target.ID)).FillWidth().Background(t.Surface).Border(1, border).Radius(10).Padding(12).Gap(8).Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-					ui.Column(c).Size(30, 30).Radius(8).Background(groupTone(c, groupRoute).Soft).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-						ui.Text(c, serviceInitial(target.Name)).FontSize(12).Bold().TextColor(groupTone(c, groupRoute).Base)
+					ui.Column(c).Size(30, 30).Radius(8).Background(groupTone(c, groupTest).Soft).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+						ui.Text(c, serviceInitial(target.Name)).FontSize(12).Bold().TextColor(groupTone(c, groupTest).Base)
 					})
 					ui.Column(c).Grow(1).Gap(0).Children(func() {
 						ui.Text(c, target.Name).FontSize(13).Bold().SingleLine()

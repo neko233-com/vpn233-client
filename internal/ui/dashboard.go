@@ -144,13 +144,13 @@ func (u *UI) dashboardContent(c *ui.Context) {
 
 	if u.contentWidth(c) < 720 {
 		ui.Column(c).FillWidth().Gap(10).Children(func() {
-			u.quickCard(c, groupRoute, iconGlobe, "世界地图", "", func() { u.Page = PageMap })
+			u.quickCard(c, groupMap, iconGlobe, "世界地图", "", func() { u.Page = PageMap })
 			u.quickCard(c, groupPolicy, iconRules, "规则", "", func() { u.Page = PageRules })
 			u.quickCard(c, groupDiag, iconLogs, "日志", "", func() { u.Page = PageLogs })
 		})
 	} else {
 		ui.Row(c).FillWidth().Gap(12).Children(func() {
-			u.quickCard(c, groupRoute, iconGlobe, "世界地图", "", func() { u.Page = PageMap })
+			u.quickCard(c, groupMap, iconGlobe, "世界地图", "", func() { u.Page = PageMap })
 			u.quickCard(c, groupPolicy, iconRules, "规则", "", func() { u.Page = PageRules })
 			u.quickCard(c, groupDiag, iconLogs, "日志", "", func() { u.Page = PageLogs })
 		})
@@ -252,7 +252,7 @@ func (u *UI) currentNodeCard(c *ui.Context) {
 	loc, located := geo.Locate(a.Node)
 	card(c, func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-			cardHeader(c, groupRoute, iconPin, "当前节点", "")
+			cardHeader(c, groupNode, iconPin, "当前节点", "")
 			ui.Spacer(c).Grow(1)
 			if ui.Button(c, "管理").Clicked() {
 				u.Page = PageProxies
@@ -260,7 +260,7 @@ func (u *UI) currentNodeCard(c *ui.Context) {
 		})
 		if a.Node == "" {
 			ui.Column(c).FillWidth().Center().Padding(12, 0).Gap(6).Children(func() {
-				ui.Icon(c, iconPin).FontSize(28).TextColor(groupTone(c, groupRoute).Base)
+				ui.Icon(c, iconPin).FontSize(28).TextColor(groupTone(c, groupNode).Base)
 				ui.Text(c, "尚未选择节点").FontSize(15).Bold()
 
 				if ui.PrimaryButton(c, "去选择节点").Clicked() {
@@ -275,10 +275,10 @@ func (u *UI) currentNodeCard(c *ui.Context) {
 		})
 		ui.Row(c).FillWidth().Gap(6).Children(func() {
 			if located {
-				pill(c, loc.City, groupTone(c, groupRoute).Base, groupTone(c, groupRoute).Soft)
+				pill(c, loc.City, groupTone(c, groupNode).Base, groupTone(c, groupNode).Soft)
 			}
 			if u.A.PrimaryGroup != "" {
-				tag(c, u.A.PrimaryGroup, groupTone(c, groupRoute))
+				tag(c, u.A.PrimaryGroup, groupTone(c, groupNode))
 			}
 			if p, ok := a.Proxies[a.Node]; ok && p.Type != "" {
 				tag(c, protoLabel(p.Type), protocolTone(c, p.Type))

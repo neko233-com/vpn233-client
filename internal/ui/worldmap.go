@@ -224,7 +224,7 @@ func (u *UI) worldMap(c *ui.Context) {
 			mapCard.Grow(1)
 
 			ui.Row(c).FillWidth().Gap(8).Children(func() {
-				statTile(c, iconGlobe, "覆盖地区", fmt.Sprintf("%d", len(clusters)), "", groupTone(c, groupRoute).Base)
+				statTile(c, iconGlobe, "覆盖地区", fmt.Sprintf("%d", len(clusters)), "", groupTone(c, groupMap).Base)
 				statTile(c, iconServer, "已定位节点", fmt.Sprintf("%d", located), "", t.TextMuted)
 				statTile(c, iconPin, "未定位节点", fmt.Sprintf("%d", unknown), "", t.TextMuted)
 			})
@@ -235,7 +235,7 @@ func (u *UI) worldMap(c *ui.Context) {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 					ui.Text(c, "节点分布").FontSize(13).Bold()
 					ui.Spacer(c).Grow(1)
-					ui.Text(c, fmt.Sprintf("%d", located)).FontSize(11).Bold().TextColor(groupTone(c, groupRoute).Base)
+					ui.Text(c, fmt.Sprintf("%d", located)).FontSize(11).Bold().TextColor(groupTone(c, groupMap).Base)
 				})
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
 					ui.Text(c, "排序").FontSize(9).TextColor(t.TextMuted)
@@ -244,7 +244,7 @@ func (u *UI) worldMap(c *ui.Context) {
 				ui.Divider(c)
 				if len(clusters) == 0 {
 					ui.Column(c).Fill().Center().Gap(5).Children(func() {
-						ui.Icon(c, iconGlobe).FontSize(28).TextColor(groupTone(c, groupRoute).Base)
+						ui.Icon(c, iconGlobe).FontSize(28).TextColor(groupTone(c, groupMap).Base)
 						ui.Text(c, "还没有可定位的节点").FontSize(11).Bold()
 						ui.Text(c, "开启 VPN 后显示节点位置").FontSize(9).TextColor(t.TextMuted)
 						if ui.PrimaryButton(c, "去添加订阅").Clicked() {
@@ -261,8 +261,8 @@ func (u *UI) worldMap(c *ui.Context) {
 							bg := ui.Transparent
 							border := ui.Transparent
 							if active {
-								bg = groupTone(c, groupRoute).Soft
-								border = groupTone(c, groupRoute).Base.Alpha(0.35)
+								bg = groupTone(c, groupMap).Soft
+								border = groupTone(c, groupMap).Base.Alpha(0.35)
 							}
 							row := ui.Column(c.Key("map-"+cl.Place.Key)).FillWidth().Background(bg).Border(1, border).Radius(8).Padding(7, 8).Gap(2).Children(func() {
 								ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(7).Children(func() {
@@ -272,7 +272,7 @@ func (u *UI) worldMap(c *ui.Context) {
 										ui.Text(c, cl.Place.Country).FontSize(8).TextColor(t.TextMuted).SingleLine()
 									})
 									if cl.Current {
-										mapTone := groupTone(c, groupRoute)
+										mapTone := groupTone(c, groupMap)
 										pill(c, "当前", mapTone.On, mapTone.Base)
 									} else {
 										ui.Text(c, fmt.Sprintf("%d", len(cl.Nodes))).FontSize(9).TextColor(t.TextMuted)
@@ -325,7 +325,7 @@ func codeBadge(c *ui.Context, code string, active bool) {
 	bg := t.SurfaceHover
 	fg := t.TextMuted
 	if active {
-		mapTone := groupTone(c, groupRoute)
+		mapTone := groupTone(c, groupMap)
 		bg = mapTone.Base
 		fg = mapTone.On
 	}

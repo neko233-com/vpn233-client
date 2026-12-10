@@ -44,18 +44,18 @@ var (
 
 func card(c *ui.Context, fn func()) ui.Element {
 	t := c.Theme()
-	return ui.Column(c).FillWidth().Background(t.Surface).Border(1, t.Border).Radius(10).Padding(14).Gap(10).Children(fn)
+	return ui.Column(c).FillWidth().Background(t.Surface).Border(1, t.Border).Radius(12).Padding(16).Gap(12).Children(fn)
 }
 
 func cardHeader(c *ui.Context, group string, icon *ui.SVG, title, sub string) {
 	t := c.Theme()
 	tone := groupTone(c, group)
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(9).Children(func() {
-		ui.Column(c).Size(26, 26).Radius(7).Background(tone.Soft).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			ui.Icon(c, icon).FontSize(14).TextColor(tone.Base)
+		ui.Column(c).Size(28, 28).Radius(9).Background(tone.Soft).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+			ui.Icon(c, icon).FontSize(15).TextColor(tone.Base)
 		})
 		ui.Column(c).Gap(0).Children(func() {
-			ui.Text(c, title).FontSize(13).Bold()
+			ui.Text(c, title).FontSize(14).Bold()
 			if sub != "" {
 				ui.Text(c, sub).FontSize(9).TextColor(t.TextMuted)
 			}
@@ -83,7 +83,7 @@ func pill(c *ui.Context, label string, fg, bg ui.Color) ui.Element {
 
 // pillS is pill at another type size, for dense rows like the log tail.
 func pillS(c *ui.Context, label string, fg, bg ui.Color, size float32) ui.Element {
-	return ui.Text(c, label).FontSize(size).TextColor(fg).Background(bg).Padding(3, 8).Radius(20).SingleLine()
+	return ui.Text(c, label).FontSize(size).TextColor(fg).Background(bg).Padding(4, 10).Radius(20).SingleLine()
 }
 
 // tag is a pill in a group's own ink: Base text on a Soft ground. Use it for
@@ -139,7 +139,7 @@ func segmented(c *ui.Context, group string, selected *int, labels ...string) ui.
 		Padding(t.Space(0.5)).Gap(t.Space(0.5)).AlignItems(ui.Stretch)
 	parts.Track.Children(func() {
 		for i, label := range labels {
-			seg := parts.Segment(i).Radius(t.Radius).Padding(6, 10).Center()
+			seg := parts.Segment(i).Radius(t.Radius).Padding(7, 12).Center()
 			if i == *selected {
 				seg.Background(tone.Soft)
 				seg.Children(func() { ui.Text(c, label).Bold().TextColor(tone.Base).SingleLine() })
@@ -235,16 +235,16 @@ func shortTime(t time.Time) string {
 	return t.Format("01-02 15:04")
 }
 
-// statTile is one quiet metric tile: neutral surface, status color only on
-// the icon. Numbers stay high-contrast like Vercel's dashboard cards.
+// statTile is one quiet metric tile: neutral surface, colour only on the
+// icon. Numbers stay high-contrast like a system-settings summary card.
 func statTile(c *ui.Context, icon *ui.SVG, label, value, sub string, color ui.Color) {
 	t := c.Theme()
-	ui.Column(c).Grow(1).Background(t.SurfaceHover.Alpha(0.55)).Border(1, t.Border).Radius(8).Padding(10).Gap(2).Children(func() {
+	ui.Column(c).Grow(1).Background(t.SurfaceHover.Alpha(0.55)).Border(1, t.Border).Radius(11).Padding(12).Gap(2).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(5).Children(func() {
 			ui.Icon(c, icon).FontSize(11).TextColor(color)
 			ui.Text(c, label).FontSize(9).TextColor(t.TextMuted)
 		})
-		ui.Text(c, value).FontSize(17).Bold().TextColor(t.Text).SingleLine()
+		ui.Text(c, value).FontSize(18).Bold().TextColor(t.Text).SingleLine()
 		if sub != "" {
 			ui.Text(c, sub).FontSize(9).TextColor(t.TextMuted).SingleLine()
 		}
@@ -259,10 +259,10 @@ func progressBar(c *ui.Context, fraction float64, tone accentTone) {
 	if fraction > 1 {
 		fraction = 1
 	}
-	ui.Column(c).FillWidth().Height(6).Radius(3).Background(c.Theme().SurfaceHover).Draw(func(p *ui.Painter, r ui.Rect) {
-		p.Fill(r, c.Theme().SurfaceHover, 3)
+	ui.Column(c).FillWidth().Height(7).Radius(4).Background(c.Theme().SurfaceHover).Draw(func(p *ui.Painter, r ui.Rect) {
+		p.Fill(r, c.Theme().SurfaceHover, 4)
 		if fraction > 0 {
-			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W * float32(fraction), H: r.H}, tone.Base, 3)
+			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W * float32(fraction), H: r.H}, tone.Base, 4)
 		}
 	})
 }
