@@ -21,7 +21,7 @@ func set(exe string, on bool) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return fmt.Errorf("创建 autostart 目录失败: %w", err)
 	}
-	exec := `"` + strings.ReplaceAll(exe, `"`, `\"`) + `" --hidden`
+	exec := `"` + strings.ReplaceAll(exe, `"`, `\"`) + `"`
 	desktop := "[Desktop Entry]\n" +
 		"Type=Application\n" +
 		"Name=VPN233\n" +

@@ -143,7 +143,9 @@ func (m *Manager) ReapOrphans() int {
 		keep = m.cmd.Process.Pid
 	}
 	m.mu.Unlock()
-	out, err := exec.Command("tasklist", "/NH", "/FO", "CSV", "/FI", "IMAGENAME eq "+exeName()).Output()
+	tasklist := exec.Command("tasklist", "/NH", "/FO", "CSV", "/FI", "IMAGENAME eq "+exeName())
+	hideWindow(tasklist)
+	out, err := tasklist.Output()
 	if err != nil {
 		return 0
 	}

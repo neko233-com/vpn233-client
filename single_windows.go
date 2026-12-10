@@ -16,9 +16,16 @@ var mutexHandle windows.Handle
 
 var (
 	user32            = syscall.NewLazyDLL("user32.dll")
-	procFindWindow    = user32.NewProc("FindWindowW")
+	procEnumWindows   = user32.NewProc("EnumWindows")
+	procGetWindowText = user32.NewProc("GetWindowTextW")
+	procGetWindowLen  = user32.NewProc("GetWindowTextLengthW")
+	procIsIconic      = user32.NewProc("IsIconic")
 	procShowWindow    = user32.NewProc("ShowWindow")
 	procSetForeground = user32.NewProc("SetForegroundWindow")
+	procBringToTop    = user32.NewProc("BringWindowToTop")
+	procGetThreadPID  = user32.NewProc("GetWindowThreadProcessId")
+	procAttachInput   = user32.NewProc("AttachThreadInput")
+	procGetForeground = user32.NewProc("GetForegroundWindow")
 )
 
 // acquireSingleInstance reports whether this process may run. MyGo's own lock
@@ -43,17 +50,57 @@ func acquireSingleInstance() bool {
 }
 
 // focusExistingWindow brings the copy that owns the mutex back to the front,
-// so a second click on the icon looks like the first one waking up.
+// so a second click on the icon looks like the first one waking up. The
+// window may be minimized or hidden to the tray, so restore and show it
+// before handing it the foreground; a plain SetForegroundWindow on a
+// background process is silently rejected by Windows without the thread
+// input attach.
 func focusExistingWindow() {
-	title, err := windows.UTF16PtrFromString("VPN233")
-	if err != nil {
-		return
-	}
-	hwnd, _, _ := procFindWindow.Call(0, uintptr(unsafe.Pointer(title)))
+	hwnd := findMainWindow()
 	if hwnd == 0 {
 		return
 	}
-	const swRestore = 9
-	procShowWindow.Call(hwnd, swRestore)
+	const (
+		swRestore = 9
+		swShow    = 5
+	)
+	// Restore first when minimized, then make sure it is visible even when
+	// it was hidden to the tray.
+	if iconic, _, _ := procIsIconic.Call(hwnd); iconic != 0 {
+		procShowWindow.Call(hwnd, swRestore)
+	}
+	procShowWindow.Call(hwnd, swShow)
+
+	fg, _, _ := procGetForeground.Call()
+	foreThread, _, _ := procGetThreadPID.Call(fg)
+	appThread, _, _ := procGetThreadPID.Call(hwnd)
+	procAttachInput.Call(foreThread, appThread, 1)
+	procBringToTop.Call(hwnd)
 	procSetForeground.Call(hwnd)
+	procAttachInput.Call(foreThread, appThread, 0)
+}
+
+// findMainWindow returns the top-level window whose title identifies
+// VPN233, walking every top-level window rather than relying on an exact
+// FindWindow match (the webview may suffix the title in some builds).
+func findMainWindow() uintptr {
+	var found uintptr
+	cb := syscall.NewCallback(func(hwnd uintptr, lparam uintptr) uintptr {
+		if lparam != 0 {
+			return 0
+		}
+		length, _, _ := procGetWindowLen.Call(hwnd)
+		if length == 0 {
+			return 1
+		}
+		buf := make([]uint16, length+1)
+		procGetWindowText.Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), uintptr(length+1))
+		if syscall.UTF16ToString(buf) == "VPN233" {
+			found = hwnd
+			return 0
+		}
+		return 1
+	})
+	procEnumWindows.Call(cb, 0)
+	return found
 }

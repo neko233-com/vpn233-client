@@ -92,11 +92,13 @@ func installTunTask(dataDir, sid string) {
 	// Apply the directory ACL before writing the helper files so they inherit
 	// the read/execute ACE for normal users. The scheduled task runs as the
 	// logged-on user, not as the elevated installer.
-	if out, err := exec.Command("icacls.exe", protectedDir,
+	icaclsDir := exec.Command("icacls.exe", protectedDir,
 		"/inheritance:r",
 		"/grant:r", "*S-1-5-32-544:(OI)(CI)F",
 		"/grant:r", "*S-1-5-18:(OI)(CI)F",
-		"/grant:r", "*S-1-5-32-545:(OI)(CI)RX").CombinedOutput(); err != nil {
+		"/grant:r", "*S-1-5-32-545:(OI)(CI)RX")
+	hideWindow(icaclsDir)
+	if out, err := icaclsDir.CombinedOutput(); err != nil {
 		writeTaskErr(errFile, fmt.Errorf("保护虚拟网卡 TUN helper 目录：%v %s", err, strings.TrimSpace(string(out))))
 		return
 	}
@@ -111,8 +113,10 @@ func installTunTask(dataDir, sid string) {
 		return
 	}
 	for _, p := range []string{protectedExe, protectedCore} {
-		if out, err := exec.Command("icacls.exe", p,
-			"/grant:r", "*S-1-5-32-545:RX").CombinedOutput(); err != nil {
+		icaclsFile := exec.Command("icacls.exe", p,
+			"/grant:r", "*S-1-5-32-545:RX")
+		hideWindow(icaclsFile)
+		if out, err := icaclsFile.CombinedOutput(); err != nil {
 			writeTaskErr(errFile, fmt.Errorf("授权虚拟网卡 TUN 文件：%v %s", err, strings.TrimSpace(string(out))))
 			return
 		}
@@ -334,7 +338,9 @@ func reclaimClashVerge(dataDir string) {
 // runs elevated, so only it can end a core the UI lost track of. Clash Verge
 // ships verge-mihomo.exe, so the image name is a safe filter here.
 func killStaleCores() {
-	out, err := exec.Command("tasklist.exe", "/NH", "/FO", "CSV", "/FI", "IMAGENAME eq "+exeName()).Output()
+	tasklist := exec.Command("tasklist.exe", "/NH", "/FO", "CSV", "/FI", "IMAGENAME eq "+exeName())
+	hideWindow(tasklist)
+	out, err := tasklist.Output()
 	if err != nil {
 		return
 	}
@@ -373,8 +379,12 @@ func uninstallCleanup() {
 		return
 	}
 
-	_ = exec.Command("schtasks.exe", "/End", "/TN", tunTaskName).Run()
-	_ = exec.Command("schtasks.exe", "/Delete", "/TN", tunTaskName, "/F").Run()
+	endTask := exec.Command("schtasks.exe", "/End", "/TN", tunTaskName)
+	hideWindow(endTask)
+	_ = endTask.Run()
+	delTask := exec.Command("schtasks.exe", "/Delete", "/TN", tunTaskName, "/F")
+	hideWindow(delTask)
+	_ = delTask.Run()
 	time.Sleep(300 * time.Millisecond)
 
 	programData := os.Getenv("ProgramData")
@@ -384,9 +394,13 @@ func uninstallCleanup() {
 	_ = os.RemoveAll(filepath.Join(programData, "VPN233"))
 	_ = os.Remove(filepath.Join(programData, "Microsoft", "Windows", "Start Menu", "Programs", "VPN233.lnk"))
 
-	key := `HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\com.neko233.vpn233`
-	_ = exec.Command("reg.exe", "delete", key, "/f").Run()
-	_ = exec.Command("reg.exe", "delete", `HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\com.neko233.vpn233`, "/f").Run()
+	regDel := func(key string) {
+		cmd := exec.Command("reg.exe", "delete", key, "/f")
+		hideWindow(cmd)
+		_ = cmd.Run()
+	}
+	regDel(`HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\com.neko233.vpn233`)
+	regDel(`HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\com.neko233.vpn233`)
 
 	profile := os.Getenv("USERPROFILE")
 	if profile != "" {

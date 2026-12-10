@@ -105,10 +105,15 @@ func main() {
 	)
 
 	mygo.App.OnSecondInstance(func([]string, string) {
-		if win != nil {
-			win.Show()
-			win.Focus()
+		if win == nil {
+			return
 		}
+		if win.IsMinimized() {
+			win.Restore()
+		}
+		a.SetBackground(false)
+		win.Show()
+		win.Focus()
 	})
 	mygo.App.OnWindowAllClosed(func() {
 		if tray == nil {
@@ -139,6 +144,10 @@ func main() {
 		}
 		a.Post = win.Update
 		u.Attach(win)
+		// The main window opens in the foreground by default: a normal launch
+		// must not leave the app sitting as a background-only process.
+		win.Show()
+		win.Focus()
 		win.OnClose(func(e *mygo.CloseEvent) {
 			if !hideOnClose(tray != nil, quitRequested) {
 				return

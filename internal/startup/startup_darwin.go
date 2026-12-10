@@ -28,7 +28,7 @@ func set(exe string, on bool) error {
 <dict>
 	<key>Label</key><string>com.vpn233.client</string>
 	<key>ProgramArguments</key>
-	<array><string>%s</string><string>--hidden</string></array>
+	<array><string>%s</string></array>
 	<key>RunAtLoad</key><true/>
 </dict>
 </plist>

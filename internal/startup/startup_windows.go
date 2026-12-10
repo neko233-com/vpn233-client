@@ -34,5 +34,8 @@ func set(exe string, on bool) error {
 }
 
 func windowsRunCommand(exe string) string {
-	return `"` + exe + `" --hidden`
+	// Login launch shows the main window in the foreground, same as a normal
+	// double click; --hidden stays available for callers that really want a
+	// tray-only start.
+	return `"` + exe + `"`
 }

@@ -567,6 +567,18 @@ func (a *App) onCoreExit(reason string) {
 	})
 }
 
+// dropConnections tells the running core to close every live TCP/UDP
+// connection before the tunnel goes away, so stale sessions cannot linger and
+// disturb other apps. Best effort: a stopped or unreachable core is ignored.
+func (a *App) dropConnections() {
+	if !a.Core.Running() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	_ = a.client().CloseAllConnections(ctx)
+}
+
 // Stop stops the core and turns off the system proxy.
 func (a *App) Stop() {
 	if !a.Running && !a.Busy {
@@ -575,6 +587,7 @@ func (a *App) Stop() {
 	a.stopPolling()
 	a.Busy = true
 	go func() {
+		a.dropConnections()
 		_ = a.Core.Stop()
 		a.mu.Lock()
 		hadProxy := a.proxySet
@@ -600,6 +613,10 @@ func (a *App) Disconnect() {
 	tunWasOn := a.Settings.Tun
 	a.Settings.Tun = false
 	a.saveSettings()
+	// Drop every live session before the tunnel comes down; otherwise old
+	// TCP/UDP connections keep pointing at a gone adapter and other apps
+	// see a broken network until they reconnect.
+	a.dropConnections()
 	if a.Settings.SystemProxy {
 		a.SetSystemProxy(false)
 	}
@@ -616,6 +633,7 @@ func (a *App) Restart() {
 	a.stopPolling()
 	a.Busy = true
 	go func() {
+		a.dropConnections()
 		_ = a.Core.Stop()
 		a.mu.Lock()
 		proxySet := a.proxySet
@@ -1426,6 +1444,7 @@ func (a *App) Shutdown() {
 	proxySet := a.proxySet
 	a.proxySet = false
 	a.mu.Unlock()
+	a.dropConnections()
 	_ = a.Core.Stop()
 	if proxySet {
 		_ = sysproxy.Disable()
