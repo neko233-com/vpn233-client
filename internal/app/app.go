@@ -613,10 +613,9 @@ func (a *App) Disconnect() {
 	tunWasOn := a.Settings.Tun
 	a.Settings.Tun = false
 	a.saveSettings()
-	// Drop every live session before the tunnel comes down; otherwise old
-	// TCP/UDP connections keep pointing at a gone adapter and other apps
-	// see a broken network until they reconnect.
-	a.dropConnections()
+	// Drop stale sessions off the UI thread; tunnel teardown happens in
+	// applyTunLive's goroutine, and a proxy-only drop stays async too.
+	go a.dropConnections()
 	if a.Settings.SystemProxy {
 		a.SetSystemProxy(false)
 	}
