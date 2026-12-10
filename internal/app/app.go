@@ -621,7 +621,7 @@ func (a *App) Disconnect() {
 		a.SetSystemProxy(false)
 	}
 	if tunWasOn {
-		a.SetNetwork()
+		a.applyTunLive(false)
 	}
 }
 
@@ -784,7 +784,35 @@ func (a *App) SetTun(on bool) {
 		a.Start()
 		return
 	}
-	a.SetNetwork()
+	a.applyTunLive(on)
+}
+
+// applyTunLive toggles the virtual NIC without killing the core when the
+// running kernel already holds the needed token. Reload keeps the process,
+// controller and proxy port up, so another app's existing session is not
+// cut by a restart. A non-elevated warm core cannot gain the token through
+// reload, and any rejected change falls back to a full restart.
+func (a *App) applyTunLive(on bool) {
+	if !a.Running || a.Busy || a.Installing {
+		return
+	}
+	if on && !a.Core.ElevatedTun() {
+		a.Restart()
+		return
+	}
+	a.Busy = true
+	go func() {
+		a.dropConnections()
+		if a.reloadCore() {
+			a.post(func() { a.Busy = false })
+			return
+		}
+		a.post(func() {
+			a.Busy = false
+			a.Notify("热更新失败，正在重启内核")
+			a.Restart()
+		})
+	}()
 }
 
 // SetSystemProxy turns the system proxy on or off now.
@@ -1143,35 +1171,54 @@ func (a *App) reloadProfiles() {
 	a.ActiveName = a.activeName()
 }
 
-// reloadActive swaps the running config for the updated active profile.
-func (a *App) reloadActive() {
+// writeRuntimeConfig re-patches the active profile with the current settings
+// and writes runtime.yaml, returning its path.
+func (a *App) writeRuntimeConfig() (string, error) {
 	p, ok := a.activeProfile()
 	if !ok {
-		return
+		return "", fmt.Errorf("没有可用配置")
 	}
 	body, err := os.ReadFile(p.Path)
 	if err != nil {
-		return
+		return "", err
 	}
 	patched, err := core.PatchConfig(body, a.configOptions())
 	if err != nil {
-		a.Notify("配置无法加载：" + firstLine(err.Error()))
-		return
+		return "", err
 	}
 	runtimePath := filepath.Join(a.Store.Dir(), "runtime.yaml")
 	if err := os.WriteFile(runtimePath, patched, 0o600); err != nil {
+		return "", err
+	}
+	return runtimePath, nil
+}
+
+// reloadCore asks the running core to re-read the runtime config in place.
+// It keeps the core process, controller and local proxy port up, so other
+// apps' sessions are not cut by a process restart. Returns false when the
+// reload could not be applied and a restart is the safe fallback.
+func (a *App) reloadCore() bool {
+	path, err := a.writeRuntimeConfig()
+	if err != nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	return a.client().Reload(ctx, path) == nil
+}
+
+// reloadActive swaps the running config for the updated active profile.
+func (a *App) reloadActive() {
+	if _, ok := a.activeProfile(); !ok {
 		return
 	}
-	c := a.client()
-	path := runtimePath
 	go func() {
-		err := c.Reload(context.Background(), path)
-		a.post(func() {
-			if err != nil {
+		if !a.reloadCore() {
+			a.post(func() {
 				a.Notify("热重载失败，正在重启内核")
 				a.Restart()
-			}
-		})
+			})
+		}
 	}()
 }
 

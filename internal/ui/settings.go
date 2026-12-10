@@ -32,12 +32,12 @@ func (u *UI) settingsContent(c *ui.Context) {
 			card(c, func() {
 				cardHeader(c, groupSystem, iconShield, "系统", "")
 				ui.Divider(c)
-				settingRow(c, "虚拟网卡 TUN", "全部系统流量走 VPN，关闭后恢复直连", func() {
+				settingRow(c, "虚拟网卡", "全部系统流量走 VPN，关闭后恢复直连", func() {
 					on := a.Settings.Tun
-					ui.Switch(c, &on).Tooltip("虚拟网卡 TUN").OnChange(func() { a.SetTun(on) })
+					ui.Switch(c, &on).Tooltip("虚拟网卡").OnChange(func() { a.SetTun(on) })
 				})
 				ui.Divider(c)
-				settingRow(c, "开机启动", "登录后自动在托盘运行", func() {
+				settingRow(c, "开机启动", "登录后自动启动并显示主窗口", func() {
 					on := a.Settings.LaunchAtLogin
 					ui.Switch(c, &on).OnChange(func() { a.SetStartup(on) })
 				})

@@ -89,6 +89,16 @@ func (m *Manager) Running() bool {
 	return m.running
 }
 
+// ElevatedTun reports whether the live core was launched through the
+// elevated helper, so it already holds the token needed to own a virtual
+// NIC. A normal warm core does not: enabling the NIC from it needs a
+// restart through the helper, a reload cannot raise that privilege.
+func (m *Manager) ElevatedTun() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.running && m.tunTask
+}
+
 // PID is the live core process id, or 0 when it is not running.
 func (m *Manager) PID() int {
 	m.mu.Lock()

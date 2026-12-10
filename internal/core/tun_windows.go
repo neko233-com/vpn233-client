@@ -58,7 +58,7 @@ func (m *Manager) startElevated(ctx context.Context, configPath string) error {
 		}
 	}
 	if err := os.WriteFile(m.tunParentPath(), []byte(strconv.Itoa(os.Getpid())), 0o644); err != nil {
-		return fmt.Errorf("记录虚拟网卡 TUN 父进程：%w", err)
+		return fmt.Errorf("记录虚拟网卡父进程：%w", err)
 	}
 	_ = os.Remove(m.tunStopPath())
 	_ = os.Remove(m.tunPIDPath())
@@ -71,7 +71,7 @@ func (m *Manager) startElevated(ctx context.Context, configPath string) error {
 			return e
 		}
 		if e := runScheduledTask(); e != nil {
-			return fmt.Errorf("启动虚拟网卡 TUN 内核：%w", e)
+			return fmt.Errorf("启动虚拟网卡内核：%w", e)
 		}
 	}
 
@@ -117,7 +117,7 @@ func (m *Manager) watchElevated() {
 			m.mu.Lock()
 			m.running = false
 			m.tunTask = false
-			m.lastErr = "虚拟网卡 TUN 内核没有启动"
+			m.lastErr = "虚拟网卡内核没有启动"
 			m.mu.Unlock()
 			return
 		}
@@ -158,7 +158,7 @@ func (m *Manager) stopElevated() error {
 	m.mu.Unlock()
 	_ = os.Remove(m.tunPIDPath())
 	if stillAlive {
-		return errors.New("虚拟网卡 TUN 内核没有停止")
+		return errors.New("虚拟网卡内核没有停止")
 	}
 	return nil
 }
@@ -187,7 +187,7 @@ func (m *Manager) ensureTunTask(ctx context.Context) error {
 		cmd := exec.Command(exe, "--install-tun-task", "--data", dataDir, "--sid", sid)
 		hideWindow(cmd)
 		if out, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("注册虚拟网卡 TUN 任务：%v %s", err, strings.TrimSpace(string(out)))
+			return fmt.Errorf("注册虚拟网卡任务：%v %s", err, strings.TrimSpace(string(out)))
 		}
 	} else {
 		if err := shellRunAs(exe, args); err != nil {
@@ -209,7 +209,7 @@ func (m *Manager) ensureTunTask(ctx context.Context) error {
 		}
 		time.Sleep(250 * time.Millisecond)
 	}
-	return errors.New("虚拟网卡 TUN 授权没有完成")
+	return errors.New("虚拟网卡授权没有完成")
 }
 
 func scheduledTaskExists() bool {

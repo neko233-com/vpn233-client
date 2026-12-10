@@ -99,17 +99,17 @@ func installTunTask(dataDir, sid string) {
 		"/grant:r", "*S-1-5-32-545:(OI)(CI)RX")
 	hideWindow(icaclsDir)
 	if out, err := icaclsDir.CombinedOutput(); err != nil {
-		writeTaskErr(errFile, fmt.Errorf("保护虚拟网卡 TUN helper 目录：%v %s", err, strings.TrimSpace(string(out))))
+		writeTaskErr(errFile, fmt.Errorf("保护虚拟网卡 helper 目录：%v %s", err, strings.TrimSpace(string(out))))
 		return
 	}
 	_ = os.Remove(protectedExe)
 	_ = os.Remove(protectedCore)
 	if err := copyFile(exe, protectedExe); err != nil {
-		writeTaskErr(errFile, fmt.Errorf("复制虚拟网卡 TUN helper：%w", err))
+		writeTaskErr(errFile, fmt.Errorf("复制虚拟网卡 helper：%w", err))
 		return
 	}
 	if err := copyFile(corePath, protectedCore); err != nil {
-		writeTaskErr(errFile, fmt.Errorf("复制虚拟网卡 TUN 内核：%w", err))
+		writeTaskErr(errFile, fmt.Errorf("复制虚拟网卡内核：%w", err))
 		return
 	}
 	for _, p := range []string{protectedExe, protectedCore} {
@@ -117,7 +117,7 @@ func installTunTask(dataDir, sid string) {
 			"/grant:r", "*S-1-5-32-545:RX")
 		hideWindow(icaclsFile)
 		if out, err := icaclsFile.CombinedOutput(); err != nil {
-			writeTaskErr(errFile, fmt.Errorf("授权虚拟网卡 TUN 文件：%v %s", err, strings.TrimSpace(string(out))))
+			writeTaskErr(errFile, fmt.Errorf("授权虚拟网卡文件：%v %s", err, strings.TrimSpace(string(out))))
 			return
 		}
 	}
@@ -133,7 +133,7 @@ func installTunTask(dataDir, sid string) {
 	cmd := exec.Command("schtasks.exe", "/Create", "/XML", xmlPath, "/TN", tunTaskName, "/F")
 	hideWindow(cmd)
 	if out, err := cmd.CombinedOutput(); err != nil {
-		writeTaskErr(errFile, fmt.Errorf("注册虚拟网卡 TUN 任务失败：%v %s", err, strings.TrimSpace(string(out))))
+		writeTaskErr(errFile, fmt.Errorf("注册虚拟网卡任务失败：%v %s", err, strings.TrimSpace(string(out))))
 		return
 	}
 	_ = os.Remove(errFile)
@@ -148,7 +148,7 @@ func tunTaskXML(exe, dataDir, sid string) string {
 	return `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>VPN233 TUN core helper</Description>
+    <Description>VPN233 虚拟网卡 helper</Description>
   </RegistrationInfo>
   <Triggers />
   <Principals>

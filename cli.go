@@ -116,7 +116,7 @@ func runCLI(dataDir string, args []string) int {
 			fmt.Fprintln(out, "settings not saved:", err)
 			return 1
 		}
-		fmt.Fprintf(out, "takeover %s (tun); restart VPN233 to apply\n", args[1])
+		fmt.Fprintf(out, "takeover %s (虚拟网卡); restart VPN233 to apply\n", args[1])
 		return 0
 
 	default:
