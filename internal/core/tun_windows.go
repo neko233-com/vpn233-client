@@ -35,6 +35,18 @@ func (m *Manager) tunParentPath() string {
 	return filepath.Join(m.taskDataDir(), "tun.parent")
 }
 
+// ClearStaleTunState drops heartbeat files left by a previous app run and
+// ends a helper that still watches a dead parent PID. Without it the helper
+// kills a freshly started core within seconds, which looks like a kernel that
+// refuses to start. Call before every core start; the elevated launcher writes
+// a fresh parent file immediately afterwards.
+func (m *Manager) ClearStaleTunState() {
+	_ = endScheduledTask()
+	for _, p := range []string{m.tunParentPath(), m.tunStopPath(), m.tunPIDPath()} {
+		_ = os.Remove(p)
+	}
+}
+
 // StartElevated starts the core through the hidden TUN task. The task is
 // created on first use with one UAC prompt; it is reused afterwards.
 func (m *Manager) startElevated(ctx context.Context, configPath string) error {

@@ -429,12 +429,34 @@ func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 	// is the only thing that can hold 7770/7771, and probing first would send
 	// us to 7773/7774 for no reason.
 	a.Core.ReapOrphans()
+	// A previous app run may have left tun.parent pointing at a dead PID. Its
+	// elevated helper would kill this fresh core seconds after it starts.
+	a.Core.ClearStaleTunState()
 	// Reserve the controller first so the proxy port can never steal it.
 	s.ControllerPort = pickPort(wantCtrl, wantMixed)
 	s.MixedPort = pickPort(wantMixed, s.ControllerPort)
 	body, err := os.ReadFile(p.Path)
 	if err != nil {
 		return "", fmt.Errorf("读取配置：%w", err)
+	}
+	if !profile.HasNodes(body) && p.Kind == "remote" && p.URL != "" {
+		// The periodic refresh may not have run yet. A cached profile with an
+		// empty proxies block kills the core before it can answer the API, so
+		// fetch the node list now instead of starting a doomed kernel.
+		a.updateMu.Lock()
+		updated, uerr := a.Store.Update(p.ID)
+		a.updateMu.Unlock()
+		if uerr != nil {
+			return "", fmt.Errorf("订阅没有节点且刷新失败：%w", uerr)
+		}
+		body, err = os.ReadFile(updated.Path)
+		if err != nil {
+			return "", err
+		}
+		a.post(func() { a.reloadProfiles() })
+	}
+	if !profile.HasNodes(body) {
+		return "", fmt.Errorf("订阅 %s 没有可用节点", p.Name)
 	}
 	opts := core.ConfigOptions{
 		MixedPort:      s.MixedPort,
@@ -1103,8 +1125,14 @@ func (a *App) updateMany(ids []string) {
 					break
 				}
 			}
-			if a.Running && activeUpdated {
-				a.reloadActive()
+			if activeUpdated {
+				if a.Running {
+					a.reloadActive()
+				} else if a.Settings.CoreAutostart {
+					// A start that failed on a stale, empty profile recovers as
+					// soon as the fresh subscription lands; no app restart needed.
+					a.Start()
+				}
 			}
 			if failed > 0 {
 				a.Notify(fmt.Sprintf("更新完成，%d 个失败", failed))

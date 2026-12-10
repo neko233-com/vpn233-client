@@ -7,6 +7,9 @@ import (
 	"errors"
 )
 
+// ClearStaleTunState is a no-op off Windows: there is no elevated helper.
+func (m *Manager) ClearStaleTunState() {}
+
 func (m *Manager) startElevated(ctx context.Context, configPath string) error {
 	return errors.New("虚拟网卡需要管理员权限；请在具备相应权限的会话中运行")
 }

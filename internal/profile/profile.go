@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"gopkg.in/yaml.v3"
 )
 
 // subscriptionUA identifies the mihomo meta core to subscription portals so
@@ -320,6 +322,24 @@ func parseUserinfo(s string) Usage {
 		}
 	}
 	return u
+}
+
+// HasNodes reports whether a profile actually declares usable proxies.
+// A subscription portal may return valid YAML with an empty proxies map;
+// mihomo then exits with "cannot unmarshal !!map into []map[string]interface {}"
+// and the app appears to have a broken kernel.
+func HasNodes(body []byte) bool {
+	var doc map[string]any
+	if err := yaml.Unmarshal(body, &doc); err != nil || doc == nil {
+		return false
+	}
+	if proxies, ok := doc["proxies"].([]any); ok && len(proxies) > 0 {
+		return true
+	}
+	if providers, ok := doc["proxy-providers"].(map[string]any); ok && len(providers) > 0 {
+		return true
+	}
+	return false
 }
 
 func validateYAML(body []byte) error {
