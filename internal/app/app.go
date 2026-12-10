@@ -467,7 +467,7 @@ func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 	}
 	if startErr != nil {
 		if s.Tun {
-			return "", fmt.Errorf("TUN 启动失败（需要管理员授权）：%w", startErr)
+			return "", fmt.Errorf("VPN 启动失败（需要管理员授权）：%w", startErr)
 		}
 		return "", startErr
 	}
@@ -760,7 +760,7 @@ func (a *App) SetTun(on bool) {
 		// silently wins and the other looks broken.
 		if on {
 			if name, ok := foreignTunAdapter(); ok {
-				a.Notify("检测到其它 TUN 正在接管（" + name + "），两者只能生效一个")
+				a.Notify("检测到其它 VPN 正在运行（" + name + "），两者只能开启一个")
 			}
 		}
 		a.Start()
@@ -777,7 +777,7 @@ func (a *App) SetSystemProxy(on bool) {
 		var err error
 		if on {
 			if !a.Running {
-				a.post(func() { a.Notify("内核正在启动，代理稍后自动接管") })
+				a.post(func() { a.Notify("内核正在启动，VPN 稍后自动生效") })
 				return
 			}
 			err = sysproxy.Enable(a.Settings.MixedPort)

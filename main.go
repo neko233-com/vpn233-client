@@ -184,7 +184,7 @@ func newTray(a *app.App, win func() *mygo.Window) *mygo.Tray {
 			}
 		}},
 		mygo.Separator(),
-		{Label: "TUN 模式", Type: mygo.MenuItemCheckbox, Checked: a.Settings.Tun,
+		{Label: "开启 VPN", Type: mygo.MenuItemCheckbox, Checked: a.Settings.Tun,
 			Click: func(it *mygo.MenuItem, _ *mygo.Window) { a.SetTun(it.Checked) }},
 		mygo.Separator(),
 		updater.MenuItem(),

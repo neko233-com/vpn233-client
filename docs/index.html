@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VPN233 — 干净利落的 mihomo 桌面客户端</title>
-<meta name="description" content="VPN233 是一个用 Go 与 MyGo 写的 mihomo 桌面客户端。原生界面、单文件、无 Electron、无账号。支持订阅、策略组、可直接点选的地球仪节点预览、Google/ChatGPT/Claude/Gemini 连通性测试、实时连接与已关闭历史、规则、日志详情、后台进程、开机启动与独占 TUN。">
+<meta name="description" content="VPN233 是一个用 Go 与 MyGo 写的 mihomo 桌面客户端。原生界面、单文件、无 Electron、无账号。支持订阅、策略组、可直接点选的地球仪节点预览、Google/ChatGPT/Claude/Gemini 连通性测试、实时连接与已关闭历史、规则、日志详情、后台进程、开机启动与一键开启 VPN（开启时自动让出 Clash Verge）。">
 <link rel="canonical" href="https://vpn.neko233.com/">
 <link rel="icon" type="image/png" href="assets/icon.png">
 <meta property="og:type" content="website">
@@ -410,8 +410,8 @@
         <article class="feature reveal">
           <div class="num mono">02 — CORE</div>
           <h3>内核，够硬</h3>
-          <p>安装包内置固定 mihomo 版本，装完打开就有节点，选中即生效，不依赖首次下载。规则、全局、直连三种模式，fake-ip DNS 与 TUN 都接好了。</p>
-          <div class="chips"><span class="chip">mihomo v1.19.34</span><span class="chip">TUN 独占</span><span class="chip">接管即退出 Clash Verge</span></div>
+          <p>安装包内置固定 mihomo 版本，装完打开就有节点，选中即生效，不依赖首次下载。规则、全局、直连三种模式，fake-ip DNS 与全局接管都接好了，你只需要点一下「开启 VPN」。</p>
+          <div class="chips"><span class="chip">mihomo v1.19.34</span><span class="chip">一键开启 VPN</span><span class="chip">接管即退出 Clash Verge</span></div>
         </article>
         <article class="feature reveal">
           <div class="num mono">03 — DAILY</div>
@@ -585,7 +585,7 @@
             <div class="spec-row"><span>架构</span><b>x64 · arm64</b></div>
             <div class="spec-row"><span>磁盘</span><b>约 140 MB（含内置与运行内核）</b></div>
             <div class="spec-row"><span>首次启动</span><b>本地释放内置内核</b></div>
-            <div class="spec-row"><span>权限</span><b>安装器管理员；TUN 运行时零 UAC</b></div>
+            <div class="spec-row"><span>权限</span><b>安装器管理员；开启 VPN 时零 UAC</b></div>
           </div>
         </div>
       </div>
@@ -612,12 +612,12 @@
           <p>支持标准 Clash / Mihomo YAML，需要至少包含 <code>proxies</code>、<code>proxy-groups</code> 或 <code>proxy-providers</code>。导入后会保留你的节点与规则，只覆写端口、控制器、DNS 等运行时字段。</p>
         </details>
         <details>
-          <summary>TUN 模式还需要管理员吗？<span class="plus"></span></summary>
-          <p>TUN 需要创建虚拟网卡。VPN233 安装器在安装阶段以管理员身份注册隐藏的 helper 任务；之后启用 TUN 直接启动高权限内核，客户端保持普通权限，不再弹 UAC，也不需要管理员重启。安装器本身会请求一次管理员授权。</p>
+          <summary>开启 VPN 还需要管理员吗？<span class="plus"></span></summary>
+          <p>全局接管需要创建虚拟网卡。VPN233 安装器在安装阶段以管理员身份注册隐藏的 helper 任务；之后点「开启 VPN」直接启动高权限内核，客户端保持普通权限，不再弹 UAC，也不需要管理员重启。安装器本身会请求一次管理员授权。</p>
         </details>
         <details>
           <summary>和 Clash Verge 一起装会互相打架吗？<span class="plus"></span></summary>
-          <p>不会。两者可以同时装着，但 TUN 只有一个能生效。VPN233 开 TUN 前会先结束 Clash Verge 的内核与窗口（设置里能关掉这个行为），等它的虚拟网卡消失再启动自己的内核，结果是一次只留一个隧道。端口也不重叠：VPN233 默认 7770/7771，Clash Verge 的 7890 系列和 9090 系列一律不占。</p>
+          <p>不会。装在一起也没关系，但同一时刻只能有一个 VPN 生效。VPN233 开启前会先停掉 Clash Verge 的服务、结束它的内核与窗口（设置里能关掉这个行为），等它的虚拟网卡消失再启动自己的，结果是一次只留一个隧道，之后它也不会自己回来。端口也不重叠：VPN233 默认 7770/7771，Clash Verge 的 7890 系列和 9090 系列一律不占。</p>
         </details>
         <details>
           <summary>地图上的位置准吗？<span class="plus"></span></summary>

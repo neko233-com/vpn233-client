@@ -286,13 +286,13 @@ func (u *UI) sidebar(c *ui.Context) {
 			ui.Column(c).Gap(1).AlignItems(ui.End).Children(func() {
 				takeover := u.A.Settings.Tun
 				state := t.TextMuted
-				label := "未接管"
+				label := "VPN 未开启"
 				if u.A.CoreError != "" {
 					state, label = t.Danger, u.A.CoreError
 				} else if u.A.Busy {
 					state, label = t.Warning, "处理中"
 				} else if takeover {
-					state, label = t.Success, "已接管"
+					state, label = t.Success, "VPN 已开启"
 				}
 				ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
 					dot(c, state, 6)
@@ -355,16 +355,17 @@ func (u *UI) header(c *ui.Context) {
 			}
 		}
 		takeover := u.A.Settings.Tun
-		// Only two states exist for the user: the network goes through the app
-		// or it does not. The core itself is an implementation detail.
-		status := "未接管"
+		// Only two states exist for the user: the VPN is on and all traffic
+		// runs through it, or it is off and traffic goes out directly. How the
+		// tunnel is built is our business, never a word the user has to learn.
+		status := "VPN 未开启"
 		color := t.TextMuted
 		bg := t.SurfaceHover
 		if u.A.CoreError != "" {
-			status = u.A.CoreError
+			status = "VPN 异常"
 			color, bg = t.Danger, t.Danger.Alpha(0.14)
 		} else if takeover {
-			status = "已接管"
+			status = "VPN 已开启"
 			color, bg = t.Success, t.Success.Alpha(0.14)
 		} else if u.A.Busy {
 			status = "处理中"
@@ -374,24 +375,28 @@ func (u *UI) header(c *ui.Context) {
 			dot(c, color, 6)
 			ui.Text(c, status).FontSize(10).TextColor(color)
 		})
-		// One switch, one meaning. There is no connect step, no core to start
-		// by hand, and no second takeover mode: the button says TUN and the
-		// pill next to it says whether traffic is going through it.
+		// One switch, one meaning: the VPN is on or off. Solid while it is off
+		// (the one thing worth doing), quiet outline while it is on, so the bar
+		// never reads as "cancel".
 		if u.Page != PageProxies {
-			label := "TUN 模式"
+			label := "开启 VPN"
+			if takeover {
+				label = "关闭 VPN"
+			}
 			if u.A.Busy {
 				label = "处理中…"
 			}
-			// Solid while the switch is off (the one thing worth doing), quiet
-			// outline while it is on, so the bar never reads as "cancel".
-			// Build exactly one of the two: each call already appends to the row.
+			tip := "开启后全部流量走 VPN"
+			if takeover {
+				tip = "关闭后恢复直连"
+			}
 			var btn ui.Element
 			if takeover {
 				btn = ui.Button(c, label)
 			} else {
 				btn = ui.PrimaryButton(c, label)
 			}
-			btn = btn.Width(96).Tooltip("TUN").Disabled(u.A.Busy || u.A.Installing)
+			btn = btn.Width(96).Tooltip(tip).Disabled(u.A.Busy || u.A.Installing)
 			if btn.Clicked() {
 				u.A.Takeover()
 			}

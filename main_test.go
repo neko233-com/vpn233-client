@@ -22,8 +22,14 @@ func TestWindowRendersAndNavigates(t *testing.T) {
 	if !tt.HasText("VPN233") {
 		t.Fatalf("brand missing from %q", tt.Texts())
 	}
-	if !tt.HasText("未接管") {
+	if !tt.HasText("VPN 未开启") {
 		t.Fatalf("core state missing from %q", tt.Texts())
+	}
+	if !tt.HasText("开启 VPN") {
+		t.Fatalf("vpn switch missing from %q", tt.Texts())
+	}
+	if strings.Contains(strings.Join(tt.Texts(), "\n"), "TUN") {
+		t.Fatalf("TUN is an implementation detail and must not reach the user: %q", tt.Texts())
 	}
 	if err := tt.Click("连接"); err != nil {
 		t.Fatal(err)
@@ -56,6 +62,9 @@ func TestWindowRendersAndNavigates(t *testing.T) {
 	}
 	if !tt.HasText("网络") || !tt.HasText("内核") {
 		t.Fatalf("settings page did not render: %q", tt.Texts())
+	}
+	if !tt.HasText("VPN 开启") || strings.Contains(strings.Join(tt.Texts(), "\n"), "TUN") {
+		t.Fatalf("settings must speak VPN only: %q", tt.Texts())
 	}
 }
 

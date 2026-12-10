@@ -38,7 +38,7 @@ func (a *App) clearTunOwnership(s settings.Settings) {
 		_ = os.Remove(marker)
 		joined := strings.Join(names, ", ")
 		a.enqueueLog("app", "已退出 Clash Verge："+joined)
-		a.post(func() { a.Notify("已退出 Clash Verge，VPN233 接管 TUN") })
+		a.post(func() { a.Notify("已退出 Clash Verge，VPN233 已开启") })
 	}
 }
 
@@ -53,5 +53,5 @@ func (a *App) reportTunOwnership() {
 	_ = os.Remove(path)
 	joined := strings.TrimSpace(string(b))
 	a.enqueueLog("app", "已退出 Clash Verge："+joined)
-	a.post(func() { a.Notify("已退出 Clash Verge，VPN233 接管 TUN") })
+	a.post(func() { a.Notify("已退出 Clash Verge，VPN233 已开启") })
 }

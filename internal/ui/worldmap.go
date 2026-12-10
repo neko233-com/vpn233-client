@@ -246,7 +246,7 @@ func (u *UI) worldMap(c *ui.Context) {
 					ui.Column(c).Fill().Center().Gap(5).Children(func() {
 						ui.Icon(c, iconGlobe).FontSize(28).TextColor(groupTone(c, groupRoute).Base)
 						ui.Text(c, "还没有可定位的节点").FontSize(11).Bold()
-						ui.Text(c, "接管后显示节点位置").FontSize(9).TextColor(t.TextMuted)
+						ui.Text(c, "开启 VPN 后显示节点位置").FontSize(9).TextColor(t.TextMuted)
 						if ui.PrimaryButton(c, "去添加订阅").Clicked() {
 							u.Page = PageProfiles
 						}

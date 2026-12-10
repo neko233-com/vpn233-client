@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.10
+
+- 界面不再出现 TUN 这个词：顶栏与首页只有一个「开启 VPN／关闭 VPN」，状态显示「VPN 已开启／未开启」；设置页、托盘、提示、报错与官网文案同步改写成 VPN 开关。
+- 开启 VPN 时把 Clash Verge 服务置为按需启动（`sc config clash_verge_service start= demand`），重启后它也不会自己回来抢隧道；需要恢复 Clash Verge 时执行 `sc config clash_verge_service start= auto`。
+- 冲突提示改为「检测到其它 VPN 正在运行」；启动失败提示改为「VPN 启动失败（需要管理员授权）」。
+
 ## 0.9.9
 
 - 地图直接选点：地区圆点可点击，悬停变手型并显示城市名，点一下选中并转视角，再点一次切该地区最快节点；拖动不误触。

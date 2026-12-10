@@ -74,8 +74,12 @@ func (u *UI) dashboardContent(c *ui.Context) {
 	networkRow := func() {
 		ui.Column(c).Grow(1).Children(func() {
 			card(c, func() {
-				cardHeader(c, groupSystem, iconShield, "网络接管", "")
-				u.takeoverButton(c, iconBolt, "TUN 模式", "", a.Settings.Tun, func() {
+				cardHeader(c, groupSystem, iconShield, "VPN", "")
+				title, sub := "开启 VPN", "点一下，全部流量走 VPN 出口"
+				if a.Settings.Tun {
+					title, sub = "关闭 VPN", "正在运行，流量全部经 VPN 出口"
+				}
+				u.takeoverButton(c, iconBolt, title, sub, a.Settings.Tun, func() {
 					a.SetTun(!a.Settings.Tun)
 				})
 			})
@@ -306,7 +310,7 @@ func (u *UI) takeoverButton(c *ui.Context, icon *ui.SVG, title, sub string, acti
 		border = tone.Base.Alpha(0.45)
 		fg = tone.Base
 	}
-	btn := ui.Column(c).Grow(1).Background(bg).Border(1, border).Radius(9).Padding(10).Gap(3).Tooltip("TUN").Children(func() {
+	btn := ui.Column(c).Grow(1).Background(bg).Border(1, border).Radius(9).Padding(10).Gap(3).Tooltip("VPN").Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
 			ui.Icon(c, icon).FontSize(13).TextColor(fg)
 			ui.Text(c, title).FontSize(11).Bold().TextColor(fg)

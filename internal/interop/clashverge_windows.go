@@ -103,9 +103,10 @@ func Quit(wait time.Duration) []string {
 	return changed
 }
 
-// stopServices stops every Clash Verge service that answers, then waits for
-// its process to leave. Without administrator rights sc fails and the caller
-// just gets nothing back; the elevated helper is where this normally runs.
+// stopServices stops every Clash Verge service that answers and leaves it on
+// demand start, so a reboot cannot hand the tunnel back before VPN233 is up.
+// The binary stays installed; restoring it is one command:
+// sc config clash_verge_service start= auto
 func stopServices() []string {
 	var stopped []string
 	for _, name := range vergeServices {
@@ -114,6 +115,9 @@ func stopServices() []string {
 		if cmd.Run() == nil {
 			stopped = append(stopped, name)
 		}
+		cfg := exec.Command("sc.exe", "config", name, "start=", "demand")
+		hide(cfg)
+		_ = cfg.Run()
 	}
 	if len(stopped) == 0 {
 		return nil
