@@ -1,6 +1,10 @@
 package ui
 
-import "github.com/egoist/mygo/ui"
+import (
+	"strings"
+
+	"github.com/egoist/mygo/ui"
+)
 
 // mapPalette keeps the world map dark in both themes. The map is a data
 // surface, not a page surface, so it owns a separate semantic palette.
@@ -201,6 +205,127 @@ func trafficTones(c *ui.Context) (down, up accentTone) {
 // only need one of them.
 func colorDown(c *ui.Context) ui.Color { return groupTone(c, groupFlow).Base }
 func colorUp(c *ui.Context) ui.Color   { return groupTone(c, groupPolicy).Base }
+
+// actRole says what a control does, and the job owns the hue. A row of grey
+// buttons all read the same until you finished the label; a tinted one reads
+// as "refresh" or "delete" from the corner of the eye, and the label confirms
+// it. Primary CTAs stay black and white, so colour never competes with them.
+type actRole int
+
+const (
+	actNeutral actRole = iota // 复制、打开、取消：不改状态
+	actRoute                  // 线路：更新订阅、切换节点、测速
+	actFlow                   // 流量：测速、连接
+	actPolicy                 // 策略：规则
+	actDiag                   // 诊断：日志、进程
+	actSystem                 // 系统：导入、应用、安装
+	actTraffic                // 流量：清空统计
+	actDanger                 // 删除、结束、退出
+)
+
+func (r actRole) group() string {
+	switch r {
+	case actRoute:
+		return groupRoute
+	case actFlow:
+		return groupFlow
+	case actPolicy:
+		return groupPolicy
+	case actDiag:
+		return groupDiag
+	case actSystem:
+		return groupSystem
+	case actTraffic:
+		return groupTraffic
+	}
+	return ""
+}
+
+// actionPaint is the face set of a role-painted control: Foreground and
+// Border carry the hue, Background is the same hue at 10%, and hover/press
+// step it up without changing the identity.
+type actionPaint struct {
+	Fg     ui.Color
+	Bg     ui.Color
+	Hover  ui.Color
+	Press  ui.Color
+	Border ui.Color
+}
+
+func actionFaces(c *ui.Context, role actRole) actionPaint {
+	t := c.Theme()
+	if role == actNeutral || role.group() == "" {
+		return actionPaint{Fg: t.Text, Bg: t.Surface, Hover: t.SurfaceHover, Press: t.SurfacePressed, Border: t.Border}
+	}
+	base := t.Danger
+	if role != actDanger {
+		base = groupTone(c, role.group()).Base
+	}
+	return actionPaint{
+		Fg:     base,
+		Bg:     base.Alpha(0.14),
+		Hover:  base.Alpha(0.24),
+		Press:  base.Alpha(0.32),
+		Border: base.Alpha(0.34),
+	}
+}
+
+// protocolTone gives each protocol family its own hue, so a node list is
+// scannable by "what is this" before the name is read. Families reuse the
+// six group inks instead of inventing new ones.
+func protocolTone(c *ui.Context, proto string) accentTone {
+	switch strings.ToLower(proto) {
+	case "shadowsocks", "ss", "ssr":
+		return groupTone(c, groupFlow)
+	case "vmess":
+		return groupTone(c, groupRoute)
+	case "vless", "socks5":
+		return groupTone(c, groupPolicy)
+	case "trojan":
+		return groupTone(c, groupDiag)
+	case "hysteria", "hysteria2":
+		return groupTone(c, groupTraffic)
+	case "tuic", "http":
+		return groupTone(c, groupSystem)
+	}
+	return groupTone(c, groupHome)
+}
+
+// kindTone colours a strategy group by how it picks a node. Direct/Reject are
+// real outcomes, so they borrow the status inks; the rest take group hues.
+func kindTone(c *ui.Context, kind string) accentTone {
+	th := c.Theme()
+	switch kind {
+	case "Selector":
+		return groupTone(c, groupRoute)
+	case "URLTest":
+		return groupTone(c, groupFlow)
+	case "Fallback":
+		return groupTone(c, groupTraffic)
+	case "LoadBalance":
+		return groupTone(c, groupPolicy)
+	case "Relay":
+		return groupTone(c, groupDiag)
+	case "Direct":
+		return accentTone{Base: th.Success, Soft: th.Success.Alpha(0.14), On: th.Background}
+	case "Reject":
+		return accentTone{Base: th.Danger, Soft: th.Danger.Alpha(0.14), On: th.Background}
+	}
+	return groupTone(c, groupSystem)
+}
+
+// usageTone turns a quota ratio into a bar hue: identity while there is room,
+// warning near the cap, danger at it. The number is still printed next to it.
+func usageTone(c *ui.Context, fraction float64) accentTone {
+	t := c.Theme()
+	switch {
+	case fraction >= 0.9:
+		return accentTone{Base: t.Danger, Soft: t.Danger.Alpha(0.14), On: t.Background}
+	case fraction >= 0.7:
+		return accentTone{Base: t.Warning, Soft: t.Warning.Alpha(0.14), On: t.Background}
+	}
+	return groupTone(c, groupRoute)
+}
 
 // theme returns the app's look: Vercel-style black and white skeleton,
 // crisp neutral borders, plus six muted group hues. Primary buttons stay

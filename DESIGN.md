@@ -51,13 +51,34 @@ VPN233 是一个“安静的工具”：冷静、直接、工程感、低噪音�
 
 规则：
 
-- 组色只出现在：侧栏导航图标与选中底、页头左侧 3px 竖条、卡片头图标（26px 圆角底）、统计 tile 图标、选中卡边与 pill、图表线。
+- 组色只出现在：侧栏导航图标与选中底、页头左侧 3px 竖条、卡片头图标（26px 圆角底）、统计 tile 图标、选中卡边与 pill、图表线、动作按钮与标签（见 2.3）、卡片左侧 3px 状态条。
 - 正文、卡片标题、表格文字永远用 `Text`/`TextMuted`，不给正文染色。
 - 状态 pill 仍用 Success/Warning/Danger，不用组色冒充状态；组色 pill 只表示“使用中/当前/选中”。
 - 图表：下载用 Flow，上传用 Policy；图例、侧栏 mini chart、首页曲线必须同色。
 - 大面积背景只用 `Background`/`Surface`，组色总面积不超过一屏的 10%。
 - 页面里出现 `ui.Hex("#...")` 视为违规；颜色先进 `theme.go` 的 `groupTone()`，再以组名使用。
 - 地图颜色在 `mapColors(c)` 里按明暗主题切换，页面不得硬编码；地图是数据面，保持灰阶。
+
+### 2.3 动作色与标识色
+
+按钮和标签也带颜色：颜色先说明“这是干什么的”，文字再确认。新增颜色只允许走下面三组，不新造色相。
+
+| 动作角色 | 用色 | 典型按钮 |
+| --- | --- | --- |
+| `actRoute` | Route 组色 | 全部更新、更新订阅、换一个、测速全部 |
+| `actFlow` | Flow 组色 | 测速、测速本组 |
+| `actPolicy` | Policy 组色 | 刷新规则 |
+| `actDiag` | Diag 组色 | 重启内核、清空历史 |
+| `actSystem` | System 组色 | 导入文件、从 Verge 导入、应用端口、检查更新 |
+| `actTraffic` | Traffic 组色 | 清空流量统计 |
+| `actDanger` | `Danger` | 删除、结束、关闭全部、退出、结束内核 |
+
+- 主 CTA（添加订阅、使用、开启 VPN）永远是黑白 Primary，动作色不得抢它。
+- 协议标签 `protocolTone()`：SS=Flow，VMess=Route，VLESS/SOCKS5=Policy，Trojan=Diag，Hysteria=Traffic，TUIC/HTTP=System。同一协议在任何页面同色。
+- 策略组图标 `kindTone()`：手动=Route，自动=Flow，故障转移=Traffic，负载均衡=Policy，链式=Diag；直连=Success，拒绝=Danger（这两个是真结果）。
+- 左侧 3px 色条 `rail()`：节点卡=延迟状态色；订阅卡=使用中 Route，本地 System。
+- 额度条 `usageTone()`：<70% Route，70–90% Warning，≥90% Danger；百分比数字同色，不能只靠颜色。
+- 动作色总面积仍受“一屏组色 ≤10%”约束；正文、标题、表格文字不染色。
 
 ## 3. 字体
 
@@ -99,9 +120,9 @@ VPN233 是一个“安静的工具”：冷静、直接、工程感、低噪音�
 ### 按钮
 
 - Primary：`Accent` 底 + `AccentText`，高 30–32，圆角 6–8；一屏最多一个主按钮。
-- Secondary：`SurfaceHover` 底 + `Border` 边；用于次级动作。
+- 动作色 Secondary：`actionButton()` 按“这个按钮干什么”取色，底色是同色 14%、边 34%、字 `Base`；hover 24%、pressed 32%。角色见 2.3。
 - Ghost：透明底，仅文字/图标；用于表格行内“复制/打开”。
-- Danger：`Danger` 文字或底；删除必须二次确认。
+- Danger：`actDanger` 角色或 `Danger` 文字；删除必须二次确认。
 - 状态：default / hover / pressed / disabled；disabled 降低对比度但保持可读，不响应点击。
 
 ### 卡片

@@ -78,7 +78,49 @@ func dot(c *ui.Context, color ui.Color, size float32) ui.Element {
 }
 
 func pill(c *ui.Context, label string, fg, bg ui.Color) ui.Element {
-	return ui.Text(c, label).FontSize(10).TextColor(fg).Background(bg).Padding(3, 8).Radius(20).SingleLine()
+	return pillS(c, label, fg, bg, 10)
+}
+
+// pillS is pill at another type size, for dense rows like the log tail.
+func pillS(c *ui.Context, label string, fg, bg ui.Color, size float32) ui.Element {
+	return ui.Text(c, label).FontSize(size).TextColor(fg).Background(bg).Padding(3, 8).Radius(20).SingleLine()
+}
+
+// tag is a pill in a group's own ink: Base text on a Soft ground. Use it for
+// identity ("订阅", "VMess"), never for state.
+func tag(c *ui.Context, label string, tone accentTone) ui.Element {
+	return pill(c, label, tone.Base, tone.Soft)
+}
+
+// actionButton paints a button with the hue of its job. mygo's own hover face
+// only applies to buttons that kept their build colour, so the hover and press
+// steps are set here while the view is built; reading Hovered() rebuilds the
+// view, the same way a nav row does.
+func actionButton(c *ui.Context, label string, role actRole) ui.Element {
+	if role == actNeutral {
+		return ui.Button(c, label)
+	}
+	p := actionFaces(c, role)
+	btn := ui.Button(c, label).Background(p.Bg).TextColor(p.Fg).Border(1, p.Border)
+	switch {
+	case btn.Pressed():
+		btn.Background(p.Press)
+	case btn.Hovered():
+		btn.Background(p.Hover)
+	}
+	return btn
+}
+
+// rail is the 3px colour edge that tags a card with its state or group before
+// the title is read. It sits flush against the card's left border.
+func rail(c *ui.Context, color ui.Color) ui.Element {
+	return ui.Column(c).Width(3).FillHeight().Background(color)
+}
+
+// delayTone is a delay's state ink plus a 12% ground for the chip it sits in.
+func delayTone(c *ui.Context, ms int) (ui.Color, ui.Color) {
+	fg := delayColor(c, ms)
+	return fg, fg.Alpha(0.12)
 }
 
 func muted(c *ui.Context, s string) ui.Element {

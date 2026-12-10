@@ -501,7 +501,8 @@ func (u *UI) dialogs(c *ui.Context) {
 		ui.Modal(c, &u.logDetailOpen, func() {
 			ui.Column(c).Width(660).Gap(12).Children(func() {
 				ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, levelLabel(u.logDetail.Level)).FontSize(10).Bold().TextColor(levelColor(c, u.logDetail.Level))
+					lt := levelTone(c, levelLabel(u.logDetail.Level))
+					pill(c, levelLabel(u.logDetail.Level), lt.Base, lt.Soft)
 					ui.Text(c, u.logDetail.Time.Format("2006-01-02 15:04:05")).FontSize(10).TextColor(t.TextMuted)
 					ui.Spacer(c).Grow(1)
 					if ui.Button(c, "复制").Clicked() {

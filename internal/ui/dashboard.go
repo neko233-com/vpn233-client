@@ -202,10 +202,12 @@ func (u *UI) profileCard(c *ui.Context) {
 		kvRow(c, "更新时间", shortTime(active.Updated))
 		if active.Total > 0 {
 			used := active.Used()
+			ratio := float64(used) / float64(active.Total)
+			usedTone := usageTone(c, ratio)
 			kvRow(c, "已用 / 总量", fmt.Sprintf("%s / %s", formatBytes(used), formatBytes(active.Total)))
-			progressBar(c, float64(used)/float64(active.Total), groupTone(c, groupRoute))
+			progressBar(c, ratio, usedTone)
 			ui.Row(c).FillWidth().Children(func() {
-				ui.Text(c, fmt.Sprintf("%.1f%% 已使用", float64(used)/float64(active.Total)*100)).FontSize(9).TextColor(t.TextMuted)
+				ui.Text(c, fmt.Sprintf("%.1f%% 已使用", ratio*100)).FontSize(9).TextColor(usedTone.Base)
 				ui.Spacer(c).Grow(1)
 				ui.Text(c, expireText(active.Expire)).FontSize(9).TextColor(expireColor(c, active.Expire))
 			})
@@ -215,7 +217,7 @@ func (u *UI) profileCard(c *ui.Context) {
 		}
 		ui.Row(c).FillWidth().Gap(7).Children(func() {
 			if active.Kind == "remote" {
-				if ui.Button(c, "更新订阅").Clicked() {
+				if actionButton(c, "更新订阅", actRoute).Clicked() {
 					a.UpdateProfile(active.ID)
 				}
 			}
@@ -276,10 +278,10 @@ func (u *UI) currentNodeCard(c *ui.Context) {
 				pill(c, loc.City, groupTone(c, groupRoute).Base, groupTone(c, groupRoute).Soft)
 			}
 			if u.A.PrimaryGroup != "" {
-				pill(c, u.A.PrimaryGroup, t.TextMuted, t.SurfaceHover)
+				tag(c, u.A.PrimaryGroup, groupTone(c, groupRoute))
 			}
 			if p, ok := a.Proxies[a.Node]; ok && p.Type != "" {
-				pill(c, protoLabel(p.Type), t.TextMuted, t.SurfaceHover)
+				tag(c, protoLabel(p.Type), protocolTone(c, p.Type))
 			}
 			if p, ok := a.Proxies[a.Node]; ok && p.UDP {
 				pill(c, "UDP", t.Success, t.Success.Alpha(0.12))
@@ -287,10 +289,10 @@ func (u *UI) currentNodeCard(c *ui.Context) {
 		})
 		ui.Divider(c)
 		ui.Row(c).FillWidth().Gap(7).Children(func() {
-			if ui.Button(c, "测速").Clicked() {
+			if actionButton(c, "测速", actFlow).Clicked() {
 				a.TestGroup(a.PrimaryGroup)
 			}
-			if ui.Button(c, "换一个").Clicked() {
+			if actionButton(c, "换一个", actRoute).Clicked() {
 				a.SelectNextNode()
 			}
 			ui.Spacer(c).Grow(1)
@@ -334,11 +336,13 @@ func (u *UI) quickCard(c *ui.Context, group string, icon *ui.SVG, title, sub str
 	t := c.Theme()
 	tone := groupTone(c, group)
 	item := ui.Column(c).Grow(1).Background(t.Surface).Border(1, t.Border).Radius(10).Padding(12).Gap(3).Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(7).Children(func() {
-			ui.Icon(c, icon).FontSize(14).TextColor(tone.Base)
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
+			ui.Column(c).Size(24, 24).Radius(6).Background(tone.Soft).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+				ui.Icon(c, icon).FontSize(13).TextColor(tone.Base)
+			})
 			ui.Text(c, title).FontSize(12).Bold()
 			ui.Spacer(c).Grow(1)
-			ui.Icon(c, iconChevron).FontSize(11).TextColor(t.TextMuted)
+			ui.Icon(c, iconChevron).FontSize(11).TextColor(tone.Base.Alpha(0.7))
 		})
 		if sub != "" {
 			ui.Text(c, sub).FontSize(9).TextColor(t.TextMuted).SingleLine()

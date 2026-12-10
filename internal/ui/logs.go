@@ -73,7 +73,7 @@ func (u *UI) logs(c *ui.Context) {
 				count += fmt.Sprintf(" · 丢弃 %d", dropped)
 			}
 			ui.Text(c, count).FontSize(9).TextColor(t.TextMuted).Width(138).TextAlign(ui.End)
-			if ui.Button(c, "清空").Clicked() {
+			if actionButton(c, "清空", actDanger).Clicked() {
 				a.ClearLogs()
 			}
 		})
@@ -107,7 +107,8 @@ func (u *UI) logs(c *ui.Context) {
 						u.logDetailOpen = true
 					}).Children(func() {
 					ui.Text(c, l.Time.Format("01-02 15:04:05")).FontSize(8).TextColor(t.TextMuted).Width(78)
-					ui.Text(c, level).FontSize(8).Bold().TextColor(levelColor(c, l.Level)).Width(54)
+					lt := levelTone(c, level)
+					pillS(c, level, lt.Base, lt.Soft, 8).Width(62)
 					ui.Text(c, l.Message).FontSize(10).TextColor(t.Text).Grow(1).SingleLine()
 				})
 			}).Grow(1)
@@ -130,16 +131,20 @@ func levelLabel(l string) string {
 	}
 }
 
-func levelColor(c *ui.Context, l string) ui.Color {
+// levelTone gives each level a chip colour: the two that need attention keep
+// the status inks, CORE/DEBUG take group hues, INFO stays blue route ink so a
+// tail of normal lines still reads as one calm stream.
+func levelTone(c *ui.Context, level string) accentTone {
 	t := c.Theme()
-	switch strings.ToLower(l) {
-	case "error":
-		return t.Danger
-	case "warning", "warn":
-		return t.Warning
-	case "debug":
-		return t.TextMuted
-	default:
-		return t.Text
+	switch level {
+	case "ERROR":
+		return accentTone{Base: t.Danger, Soft: t.Danger.Alpha(0.14)}
+	case "WARNING":
+		return accentTone{Base: t.Warning, Soft: t.Warning.Alpha(0.14)}
+	case "CORE":
+		return groupTone(c, groupDiag)
+	case "DEBUG":
+		return groupTone(c, groupSystem)
 	}
+	return groupTone(c, groupRoute)
 }

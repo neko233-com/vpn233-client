@@ -67,7 +67,7 @@ func (u *UI) settingsContent(c *ui.Context) {
 						ui.Text(c, "混合端口").FontSize(11).Bold()
 					})
 					ui.NumberInput(c, &u.portValue, 1, 65535, 1).Width(128)
-					if ui.Button(c, "应用").Clicked() {
+					if actionButton(c, "应用", actSystem).Clicked() {
 						a.Settings.MixedPort = int(u.portValue)
 						a.SetNetwork()
 					}
@@ -182,7 +182,7 @@ func (u *UI) settingsContent(c *ui.Context) {
 						}
 					}
 					ui.Row(c).FillWidth().Gap(7).Children(func() {
-						if ui.Button(c, "检查更新").Clicked() {
+						if actionButton(c, "检查更新", actSystem).Clicked() {
 							u.UpdateCheck()
 						}
 						if ui.Button(c, "打开发布页").Clicked() {
@@ -200,7 +200,7 @@ func (u *UI) settingsContent(c *ui.Context) {
 				kvRow(c, "控制器", fmt.Sprintf("127.0.0.1:%d", a.Settings.ControllerPort))
 				kvRow(c, "路径", filepath.Join("core", "mihomo.exe"))
 				ui.Row(c).FillWidth().Gap(7).Children(func() {
-					if ui.Button(c, "安装 / 更新内核").Clicked() {
+					if actionButton(c, "安装 / 更新内核", actRoute).Clicked() {
 						a.InstallCore()
 					}
 					if ui.Button(c, "打开数据目录").Clicked() {

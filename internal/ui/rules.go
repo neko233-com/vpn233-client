@@ -11,6 +11,22 @@ import (
 
 var ruleSortOptions = []string{"默认", "类型", "策略", "域名"}
 
+// proxyPill tags a rule's target. DIRECT and REJECT are outcomes with their
+// own status ink; a named policy group takes the policy hue, so a rule list
+// can be scanned for "how does this get out" by colour alone.
+func proxyPill(c *ui.Context, name string) ui.Element {
+	t := c.Theme()
+	switch strings.ToUpper(name) {
+	case "DIRECT":
+		return pill(c, name, t.Success, t.Success.Alpha(0.12))
+	case "REJECT", "REJECT-DROP":
+		return pill(c, name, t.Danger, t.Danger.Alpha(0.12))
+	case "—":
+		return pill(c, name, t.TextMuted, t.SurfaceHover)
+	}
+	return tag(c, name, groupTone(c, groupPolicy))
+}
+
 // sortRules orders rows in place by the toolbar choice. "默认" keeps the
 // subscription's own order, which is the order the core matches them in.
 func sortRules(rows []core.Rule, mode string) {
@@ -69,7 +85,7 @@ func (u *UI) rules(c *ui.Context) {
 			ui.TextInput(c, &u.ruleQuery).Label("过滤规则").Placeholder("过滤类型、域名或策略").Grow(1)
 			ui.Select(c, &u.ruleSort, ruleSortOptions).Width(96)
 			ui.Text(c, fmt.Sprintf("%d / %d", len(rows), len(all))).FontSize(9).TextColor(t.TextMuted).Width(64).TextAlign(ui.End)
-			if ui.Button(c, "刷新").Clicked() {
+			if actionButton(c, "刷新", actPolicy).Clicked() {
 				a.RefreshRules()
 			}
 		})
@@ -95,7 +111,7 @@ func (u *UI) rules(c *ui.Context) {
 					ui.Text(c, fmt.Sprintf("%d", i+1)).FontSize(9).TextColor(t.TextMuted).Width(28).TextAlign(ui.End)
 					ui.Text(c, firstNonEmpty(r.Payload, "—")).FontSize(11).TextColor(t.Text).Grow(1).SingleLine()
 					ui.Text(c, r.Type).FontSize(9).TextColor(t.TextMuted).Width(112).SingleLine()
-					pill(c, firstNonEmpty(r.Proxy, "—"), t.TextMuted, t.SurfaceHover)
+					proxyPill(c, firstNonEmpty(r.Proxy, "—"))
 				})
 			}).Grow(1)
 		})

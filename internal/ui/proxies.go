@@ -79,7 +79,8 @@ func (u *UI) proxies(c *ui.Context) {
 
 	ui.Row(c).Fill().Gap(12).Children(func() {
 		ui.Column(c).Width(224).FillHeight().Background(t.Surface).Border(1, t.Border).Radius(10).Padding(10).Gap(6).Children(func() {
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Padding(2, 4).Children(func() {
+			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Padding(2, 4).Children(func() {
+				ui.Icon(c, iconNodes).FontSize(12).TextColor(groupTone(c, groupRoute).Base)
 				ui.Text(c, "策略组").FontSize(12).Bold()
 				ui.Spacer(c).Grow(1)
 				pill(c, fmt.Sprintf("%d", len(a.Groups)), t.TextMuted, t.SurfaceHover)
@@ -89,17 +90,23 @@ func (u *UI) proxies(c *ui.Context) {
 					for _, g := range a.Groups {
 						g := g
 						active := g.Name == u.Group
+						kind := kindTone(c, g.Type)
 						bg := ui.Transparent
+						bar := ui.Transparent
 						if active {
-							bg = groupTone(c, groupRoute).Soft.Alpha(0.7)
+							bg = kind.Soft.Alpha(0.7)
+							bar = kind.Base
 						}
-						row := ui.Column(c.Key("group-"+g.Name)).FillWidth().Padding(7, 8).Radius(7).Background(bg).Gap(2).Children(func() {
-							ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-								ui.Icon(c, groupIcon(g.Type)).FontSize(12).TextColor(groupTint(c, active))
-								ui.Text(c, g.Name).FontSize(11).Bold().SingleLine().Grow(1)
-								ui.Text(c, fmt.Sprintf("%d", len(g.All))).FontSize(8).TextColor(t.TextMuted)
+						row := ui.Row(c.Key("group-"+g.Name)).FillWidth().Padding(1, 0).Radius(7).Background(bg).Gap(0).Children(func() {
+							ui.Column(c).Width(2).Height(26).Radius(1).Background(bar)
+							ui.Column(c).Grow(1).Padding(6, 6).Gap(2).Children(func() {
+								ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+									ui.Icon(c, groupIcon(g.Type)).FontSize(12).TextColor(kind.Base)
+									ui.Text(c, g.Name).FontSize(11).Bold().SingleLine().Grow(1)
+									pill(c, fmt.Sprintf("%d", len(g.All)), kind.Base, kind.Soft)
+								})
+								ui.Text(c, groupType(g.Type)+" · "+firstNonEmpty(g.Now, "未选择")).FontSize(8).TextColor(t.TextMuted).SingleLine()
 							})
-							ui.Text(c, groupType(g.Type)+" · "+firstNonEmpty(g.Now, "未选择")).FontSize(8).TextColor(t.TextMuted).SingleLine()
 						})
 						if !active && row.Hovered() {
 							row.Background(t.SurfaceHover)
@@ -118,22 +125,25 @@ func (u *UI) proxies(c *ui.Context) {
 				ui.Column(c).Gap(1).Children(func() {
 					ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
 						ui.Text(c, group.Name).FontSize(14).Bold()
-						pill(c, groupType(group.Type), t.TextMuted, t.SurfaceHover)
+						tag(c, groupType(group.Type), kindTone(c, group.Type))
 					})
 					ui.Text(c, fmt.Sprintf("%d 个节点 · 当前 %s", len(names), firstNonEmpty(group.Now, "未选择"))).
 						FontSize(9).TextColor(t.TextMuted).SingleLine()
 				})
 				ui.Spacer(c).Grow(1)
-				ui.Select(c, &u.nodeSort, nodeSortOptions).Width(92)
-				ui.TextInput(c, &u.nodeQuery).Label("搜索节点").Placeholder("搜索节点").Width(150)
-				if ui.Button(c, "测速全部").Clicked() {
+				if actionButton(c, "测速全部", actRoute).Clicked() {
 					a.TestAll()
 				}
-				if ui.Button(c, "测速本组").Clicked() {
+				if actionButton(c, "测速本组", actFlow).Clicked() {
 					a.TestGroup(group.Name)
 				}
 			})
 			ui.Divider(c)
+			ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+				ui.TextInput(c, &u.nodeQuery).Label("搜索节点").Placeholder("搜索节点").Grow(1)
+				ui.Select(c, &u.nodeSort, nodeSortOptions).Width(92)
+				ui.Text(c, fmt.Sprintf("%d 个", len(names))).FontSize(9).TextColor(t.TextMuted).SingleLine()
+			})
 			if len(names) == 0 {
 				ui.Column(c).Fill().Center().Children(func() {
 					ui.Text(c, "没有匹配的节点").FontSize(11).TextColor(t.TextMuted)
@@ -145,37 +155,40 @@ func (u *UI) proxies(c *ui.Context) {
 					for _, name := range names {
 						delay := a.Delays[name]
 						current := name == group.Now
+						stateColor, stateBg := delayTone(c, delay)
 						bg := t.SurfaceHover.Alpha(0.35)
 						border := t.Border
 						if current {
 							bg = groupTone(c, groupRoute).Soft.Alpha(0.6)
 							border = groupTone(c, groupRoute).Base.Alpha(0.45)
 						}
-						card := ui.Column(c.Key("node-"+group.Name+"-"+name)).FillWidth().Height(60).Background(bg).Border(1, border).Radius(9).Padding(10, 12).Gap(4).Children(func() {
-							ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-								dot(c, delayColor(c, delay), 7)
-								ui.Text(c, name).FontSize(12).Bold().SingleLine().Grow(1)
-								if current {
-									routeTone := groupTone(c, groupRoute)
-									pill(c, "当前", routeTone.On, routeTone.Base)
-								}
-								ui.Text(c, delayText(delay)).FontSize(10).Bold().TextColor(delayColor(c, delay)).Width(52).TextAlign(ui.End)
-							})
-							ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
-								typ := "Proxy"
-								udp := false
-								if p, ok := a.Proxies[name]; ok {
-									if p.Type != "" {
-										typ = p.Type
+						card := ui.Row(c.Key("node-"+group.Name+"-"+name)).FillWidth().Height(64).Background(bg).Border(1, border).Radius(9).Clip().Children(func() {
+							rail(c, stateColor)
+							ui.Column(c).Grow(1).Padding(9, 12).Gap(4).Children(func() {
+								ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
+									ui.Text(c, name).FontSize(12).Bold().SingleLine().Grow(1)
+									if current {
+										routeTone := groupTone(c, groupRoute)
+										pill(c, "当前", routeTone.On, routeTone.Base)
 									}
-									udp = p.UDP
-								}
-								pill(c, protoLabel(typ), t.TextMuted, t.SurfaceHover)
-								if udp {
-									pill(c, "UDP", t.Success, t.Success.Alpha(0.12))
-								}
-								ui.Spacer(c).Grow(1)
-								ui.Icon(c, iconSignal).FontSize(9).TextColor(delayColor(c, delay))
+									pill(c, delayText(delay), stateColor, stateBg)
+								})
+								ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
+									typ := "Proxy"
+									udp := false
+									if p, ok := a.Proxies[name]; ok {
+										if p.Type != "" {
+											typ = p.Type
+										}
+										udp = p.UDP
+									}
+									tag(c, protoLabel(typ), protocolTone(c, typ))
+									if udp {
+										pill(c, "UDP", t.Success, t.Success.Alpha(0.12))
+									}
+									ui.Spacer(c).Grow(1)
+									ui.Icon(c, iconSignal).FontSize(9).TextColor(stateColor)
+								})
 							})
 						})
 						if card.Clicked() {
@@ -307,12 +320,4 @@ func groupIcon(t string) *ui.SVG {
 	default:
 		return iconNodes
 	}
-}
-
-func groupTint(c *ui.Context, active bool) ui.Color {
-	t := c.Theme()
-	if active {
-		return groupTone(c, groupRoute).Base
-	}
-	return t.TextMuted
 }

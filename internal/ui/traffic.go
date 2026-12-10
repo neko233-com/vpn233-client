@@ -30,7 +30,7 @@ func (u *UI) traffic(c *ui.Context) {
 			trafficRankCard(c, "应用", iconProcess, "按进程累计", a.TrafficApps, total, func() {
 				ui.Spacer(c).Grow(1)
 				ui.Text(c, sinceText(a.TrafficSince)).FontSize(9).TextColor(t.TextMuted)
-				if ui.Button(c, "清空").Width(58).Clicked() {
+				if actionButton(c, "清空", actTraffic).Width(58).Clicked() {
 					a.ResetTraffic()
 				}
 			})

@@ -111,7 +111,7 @@ func (u *UI) serviceTests(c *ui.Context) {
 					}
 					ui.Text(c, "上次测试 "+label).FontSize(8).TextColor(t.TextMuted).SingleLine()
 					ui.Spacer(c).Grow(1)
-					if ui.Button(c, "重测").Disabled(!a.Running || s.Testing).Clicked() {
+					if actionButton(c, "重测", actRoute).Disabled(!a.Running || s.Testing).Clicked() {
 						u.runServiceTests([]string{target.ID})
 					}
 				})

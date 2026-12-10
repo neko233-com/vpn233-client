@@ -45,10 +45,10 @@ func (u *UI) profiles(c *ui.Context) {
 		if len(a.Profiles) > 1 {
 			ui.Select(c, &u.profSort, profileSortOptions).Width(104)
 		}
-		if ui.Button(c, "全部更新").Clicked() {
+		if actionButton(c, "全部更新", actRoute).Clicked() {
 			a.UpdateAll()
 		}
-		if ui.Button(c, "导入文件").Clicked() {
+		if actionButton(c, "导入文件", actSystem).Clicked() {
 			go func() {
 				paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
 					Parent: u.win,
@@ -64,7 +64,7 @@ func (u *UI) profiles(c *ui.Context) {
 		}
 		// One click from an existing Verge install: same node list, same rules.
 		if app.ClashVergeConfig() != "" {
-			if ui.Button(c, "从 Clash Verge 导入").Clicked() {
+			if actionButton(c, "从 Clash Verge 导入", actSystem).Clicked() {
 				a.ImportFromClashVerge()
 			}
 		}
@@ -97,97 +97,112 @@ func (u *UI) profiles(c *ui.Context) {
 		for _, p := range list {
 			p := p
 			active := p.ID == a.ActiveID
+			routeTone := groupTone(c, groupRoute)
+			systemTone := groupTone(c, groupSystem)
+			ownTone := routeTone
+			if p.Kind != "remote" {
+				ownTone = systemTone
+			}
 			border := t.Border
 			bg := t.Surface
+			edge := ownTone.Base.Alpha(0.6)
 			if active {
-				border = groupTone(c, groupRoute).Base.Alpha(0.45)
-				bg = groupTone(c, groupRoute).Soft.Alpha(0.5)
+				border = routeTone.Base.Alpha(0.45)
+				bg = routeTone.Soft.Alpha(0.5)
+				edge = routeTone.Base
 			}
-			ui.Column(c.Key("profile-"+p.ID)).FillWidth().Background(bg).Border(1, border).Radius(10).Padding(12).Gap(6).Children(func() {
-				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(7).Children(func() {
-					ui.Icon(c, iconLayers).FontSize(13).TextColor(func() ui.Color {
+			ui.Row(c.Key("profile-"+p.ID)).FillWidth().Background(bg).Border(1, border).Radius(10).Clip().Children(func() {
+				rail(c, edge)
+				ui.Column(c).Grow(1).Padding(11, 12).Gap(6).Children(func() {
+					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(7).Children(func() {
+						ui.Icon(c, iconLayers).FontSize(13).TextColor(ownTone.Base)
+						ui.Text(c, p.Name).FontSize(13).Bold().SingleLine().Grow(1)
 						if active {
-							return groupTone(c, groupRoute).Base
+							pill(c, "使用中", routeTone.On, routeTone.Base)
 						}
-						return t.TextMuted
-					}())
-					ui.Text(c, p.Name).FontSize(13).Bold().SingleLine().Grow(1)
-					if active {
-						tone := groupTone(c, groupRoute)
-						pill(c, "使用中", tone.On, tone.Base)
-					}
-					if p.Kind == "remote" {
-						pill(c, "订阅", t.TextMuted, t.SurfaceHover)
-					} else {
-						pill(c, "本地", t.TextMuted, t.SurfaceHover)
-					}
-				})
-
-				ui.Text(c, profileSource(p)).FontSize(9).TextColor(t.TextMuted).SingleLine()
-
-				if p.Kind == "remote" {
-					ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, "自动更新").FontSize(8).TextColor(t.TextMuted)
-						on := p.AutoUpdate
-						ui.Switch(c, &on).OnChange(func() {
-							a.ConfigureProfile(p.ID, on, p.IntervalHours)
-						})
-						interval := intervalLabel(p.IntervalHours)
-						ui.Select(c, &interval, intervalOptions).Width(92).Disabled(!p.AutoUpdate).OnChange(func() {
-							a.ConfigureProfile(p.ID, p.AutoUpdate, parseInterval(interval))
-						})
-						ui.Spacer(c).Grow(1)
-
+						if p.Kind == "remote" {
+							tag(c, "订阅", routeTone)
+						} else {
+							tag(c, "本地", systemTone)
+						}
 					})
-				}
 
-				if p.Total > 0 {
-					used := p.Used()
+					ui.Text(c, profileSource(p)).FontSize(9).TextColor(t.TextMuted).SingleLine()
+
+					if p.Kind == "remote" {
+						ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
+							ui.Icon(c, iconRefresh).FontSize(10).TextColor(systemTone.Base)
+							ui.Text(c, "自动更新").FontSize(8).TextColor(t.TextMuted)
+							on := p.AutoUpdate
+							ui.Switch(c, &on).OnChange(func() {
+								a.ConfigureProfile(p.ID, on, p.IntervalHours)
+							})
+							interval := intervalLabel(p.IntervalHours)
+							ui.Select(c, &interval, intervalOptions).Width(92).Disabled(!p.AutoUpdate).OnChange(func() {
+								a.ConfigureProfile(p.ID, p.AutoUpdate, parseInterval(interval))
+							})
+							ui.Spacer(c).Grow(1)
+
+						})
+					}
+
+					if p.Total > 0 {
+						used := p.Used()
+						ratio := float64(used) / float64(p.Total)
+						usedTone := usageTone(c, ratio)
+						ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
+							ui.Icon(c, iconSignal).FontSize(10).TextColor(usedTone.Base)
+							ui.Spacer(c).Width(4)
+							ui.Text(c, formatBytes(used)+" / "+formatBytes(p.Total)).FontSize(9).TextColor(t.Text)
+							ui.Spacer(c).Grow(1)
+							pill(c, fmt.Sprintf("%.1f%%", ratio*100), usedTone.Base, usedTone.Soft)
+						})
+						progressBar(c, ratio, usedTone)
+					} else if p.Traffic != "" {
+						ui.Row(c).FillWidth().Gap(4).AlignItems(ui.Center).Children(func() {
+							ui.Icon(c, iconSignal).FontSize(10).TextColor(t.TextMuted)
+							ui.Text(c, p.Traffic).FontSize(9).TextColor(t.TextMuted)
+						})
+					}
+
 					ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-						ui.Text(c, formatBytes(used)+" / "+formatBytes(p.Total)).FontSize(9).TextColor(t.Text)
+						ui.Icon(c, iconClock).FontSize(9).TextColor(t.TextMuted)
+						ui.Spacer(c).Width(3)
+						ui.Text(c, "更新 "+shortTime(p.Updated)).FontSize(8).TextColor(t.TextMuted)
 						ui.Spacer(c).Grow(1)
-						ui.Text(c, fmt.Sprintf("%.1f%%", float64(used)/float64(p.Total)*100)).FontSize(9).TextColor(t.TextMuted)
+						if p.Expire > 0 {
+							ui.Text(c, "到期 "+time.Unix(p.Expire, 0).Format("2006-01-02")).FontSize(8).TextColor(expireColor(c, p.Expire))
+						}
 					})
-					progressBar(c, float64(used)/float64(p.Total), groupTone(c, groupRoute))
-				} else if p.Traffic != "" {
-					ui.Text(c, p.Traffic).FontSize(9).TextColor(t.TextMuted)
-				}
 
-				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "更新 "+shortTime(p.Updated)).FontSize(8).TextColor(t.TextMuted)
-					ui.Spacer(c).Grow(1)
-					if p.Expire > 0 {
-						ui.Text(c, "到期 "+time.Unix(p.Expire, 0).Format("2006-01-02")).FontSize(8).TextColor(t.TextMuted)
-					}
-				})
-
-				ui.Divider(c)
-				ui.Row(c).FillWidth().Gap(6).Children(func() {
-					if p.Kind == "remote" {
-						if ui.Button(c, "更新").Clicked() {
-							a.UpdateProfile(p.ID)
+					ui.Divider(c)
+					ui.Row(c).FillWidth().Gap(6).Children(func() {
+						if p.Kind == "remote" {
+							if actionButton(c, "更新", actRoute).Clicked() {
+								a.UpdateProfile(p.ID)
+							}
+						} else {
+							if ui.Button(c, "打开").Clicked() {
+								_ = mygo.Shell.OpenPath(p.Path)
+							}
 						}
-					} else {
-						if ui.Button(c, "打开").Clicked() {
-							_ = mygo.Shell.OpenPath(p.Path)
+						if !active {
+							if ui.PrimaryButton(c, "使用").Clicked() {
+								a.UseProfile(p.ID)
+							}
 						}
-					}
-					if !active {
-						if ui.PrimaryButton(c, "使用").Clicked() {
-							a.UseProfile(p.ID)
+						ui.Spacer(c).Grow(1)
+						if p.URL != "" {
+							if ui.Button(c, "复制").Clicked() {
+								c.WriteClipboard(p.URL)
+								a.Notify("订阅地址已复制")
+							}
 						}
-					}
-					ui.Spacer(c).Grow(1)
-					if p.URL != "" {
-						if ui.Button(c, "复制").Clicked() {
-							c.WriteClipboard(p.URL)
-							a.Notify("订阅地址已复制")
+						if actionButton(c, "删除", actDanger).Clicked() {
+							u.delID = p.ID
+							u.delOpen = true
 						}
-					}
-					if ui.Button(c, "删除").Clicked() {
-						u.delID = p.ID
-						u.delOpen = true
-					}
+					})
 				})
 			})
 		}

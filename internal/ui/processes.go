@@ -28,7 +28,7 @@ func (u *UI) processes(c *ui.Context) {
 		if ui.Button(c, "打开数据目录").Clicked() {
 			_ = mygo.Shell.OpenPath(a.DataDir)
 		}
-		if ui.Button(c, "退出 VPN233").TextColor(t.Danger).Clicked() {
+		if actionButton(c, "退出 VPN233", actDanger).Clicked() {
 			u.exitOpen = true
 		}
 	})
@@ -44,17 +44,17 @@ func (u *UI) processes(c *ui.Context) {
 					u.win.Hide()
 				}
 			}
-			if ui.Button(c, "退出应用").TextColor(t.Danger).Clicked() {
+			if actionButton(c, "退出应用", actDanger).Clicked() {
 				u.exitOpen = true
 			}
 		})
 
 		u.processCard(c, "mihomo", "代理内核 "+shortCoreVersion(a.CoreVersion), corePID, coreStarted, coreMem, coreRunning, func() {
 			if coreRunning {
-				if ui.Button(c, "结束内核").TextColor(t.Danger).Disabled(a.Busy).Clicked() {
+				if actionButton(c, "结束内核", actDanger).Disabled(a.Busy).Clicked() {
 					u.killOpen = true
 				}
-				if ui.Button(c, "重启内核").Disabled(a.Busy || a.ActiveID == "").Clicked() {
+				if actionButton(c, "重启内核", actDiag).Disabled(a.Busy || a.ActiveID == "").Clicked() {
 					a.Restart()
 				}
 			} else {
@@ -107,8 +107,8 @@ func (u *UI) processCard(c *ui.Context, name, role string, pid int, started time
 	}
 	ui.Column(c.Key("process-"+name)).FillWidth().Background(t.Surface).Border(1, t.Border).Radius(8).Padding(14).Gap(10).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {
-			ui.Column(c).Size(30, 30).Radius(6).Background(t.SurfaceHover).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Icon(c, iconProcess).FontSize(15).TextColor(t.Text)
+			ui.Column(c).Size(30, 30).Radius(6).Background(groupTone(c, groupDiag).Soft).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+				ui.Icon(c, iconProcess).FontSize(15).TextColor(groupTone(c, groupDiag).Base)
 			})
 			ui.Column(c).Grow(1).Gap(1).Children(func() {
 				ui.Text(c, name).FontSize(13).Bold().SingleLine()

@@ -104,10 +104,10 @@ func (u *UI) connections(c *ui.Context) {
 			ui.Text(c, formatSpeed(a.UpSpeed)).FontSize(10).TextColor(t.TextMuted)
 			ui.TextInput(c, &u.connQuery).Label("过滤连接").Placeholder("过滤主机、进程、规则").Width(220)
 			if u.connTab == 0 {
-				if ui.PrimaryButton(c, "关闭全部").Disabled(len(a.ActiveConnections) == 0).Clicked() {
+				if actionButton(c, "关闭全部", actDanger).Disabled(len(a.ActiveConnections) == 0).Clicked() {
 					a.CloseAllConnections()
 				}
-			} else if ui.Button(c, "清空历史").Disabled(len(a.ClosedConnections) == 0).Clicked() {
+			} else if actionButton(c, "清空历史", actDiag).Disabled(len(a.ClosedConnections) == 0).Clicked() {
 				a.ClearClosedConnections()
 			}
 		})
@@ -179,10 +179,12 @@ func (u *UI) connections(c *ui.Context) {
 					})
 				case 2:
 					chain := "DIRECT"
+					chainColor := t.Success
 					if len(conn.Chains) > 0 {
 						chain = strings.Join(conn.Chains, " → ")
+						chainColor = groupTone(c, groupRoute).Base
 					}
-					ui.Text(c, trim(chain, 30)).FontSize(9).TextColor(t.TextMuted).SingleLine()
+					ui.Text(c, trim(chain, 30)).FontSize(9).TextColor(chainColor).SingleLine()
 				case 3:
 					ui.Text(c, trim(conn.Rule, 22)).FontSize(9).TextColor(t.TextMuted).SingleLine()
 				case 4:
@@ -197,7 +199,7 @@ func (u *UI) connections(c *ui.Context) {
 					if item.closed {
 						return
 					}
-					if ui.Button(c, "结束").Width(64).Clicked() {
+					if actionButton(c, "结束", actDanger).Width(64).Clicked() {
 						a.CloseConnection(conn.ID)
 					}
 				}
