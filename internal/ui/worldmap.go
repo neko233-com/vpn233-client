@@ -61,16 +61,64 @@ func (u *UI) mapClusters() ([]mapCluster, int, int) {
 		}
 		out = append(out, *cl)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Current != out[j].Current {
-			return out[i].Current
-		}
-		if len(out[i].Nodes) != len(out[j].Nodes) {
-			return len(out[i].Nodes) > len(out[j].Nodes)
-		}
-		return out[i].Place.City < out[j].Place.City
-	})
+	sortMapClusters(out, u.mapSort)
 	return out, located, unknown
+}
+
+// clusterOf returns the cluster for a region key, or nil.
+func clusterOf(cs []mapCluster, key string) *mapCluster {
+	for i := range cs {
+		if cs[i].Place.Key == key {
+			return &cs[i]
+		}
+	}
+	return nil
+}
+
+// mapSortOptions are the orders the region list offers. "延迟" puts untested
+// regions last so measured places lead even after a fresh subscription import.
+var mapSortOptions = []string{"默认", "延迟", "地区", "节点数"}
+
+func sortMapClusters(cs []mapCluster, mode string) {
+	switch mode {
+	case "延迟":
+		sort.SliceStable(cs, func(i, j int) bool {
+			di, dj := cs[i].Best, cs[j].Best
+			switch {
+			case di <= 0 && dj <= 0:
+				return len(cs[i].Nodes) > len(cs[j].Nodes)
+			case di <= 0:
+				return false
+			case dj <= 0:
+				return true
+			case di == dj:
+				return len(cs[i].Nodes) > len(cs[j].Nodes)
+			default:
+				return di < dj
+			}
+		})
+	case "地区":
+		sort.SliceStable(cs, func(i, j int) bool {
+			return cs[i].Place.City < cs[j].Place.City
+		})
+	case "节点数":
+		sort.SliceStable(cs, func(i, j int) bool {
+			if len(cs[i].Nodes) != len(cs[j].Nodes) {
+				return len(cs[i].Nodes) > len(cs[j].Nodes)
+			}
+			return cs[i].Place.City < cs[j].Place.City
+		})
+	default:
+		sort.SliceStable(cs, func(i, j int) bool {
+			if cs[i].Current != cs[j].Current {
+				return cs[i].Current
+			}
+			if len(cs[i].Nodes) != len(cs[j].Nodes) {
+				return len(cs[i].Nodes) > len(cs[j].Nodes)
+			}
+			return cs[i].Place.City < cs[j].Place.City
+		})
+	}
 }
 
 func (u *UI) worldMap(c *ui.Context) {
@@ -111,12 +159,23 @@ func (u *UI) worldMap(c *ui.Context) {
 					darkPill(c, fmt.Sprintf("%d 个地区", len(clusters)), m.Accent)
 					darkPill(c, fmt.Sprintf("%d 个节点", located), m.Text)
 				})
+				hoverKey := ""
 				globe := ui.Column(c).Grow(1).FillWidth().Cursor(ui.CursorGrab).Clip().Draw(func(p *ui.Painter, r ui.Rect) {
-					drawGlobe(p, r, clusters, u.mapRegion, m, u.mapYaw)
+					drawGlobe(p, r, clusters, u.mapRegion, hoverKey, m, u.mapYaw)
 				})
+				px, py, over := globe.PointerPosition()
+				if over {
+					if key, hit := mapMarkerAt(clusters, u.mapYaw, globe.Bounds(), px, py); hit {
+						hoverKey = key
+						globe.Cursor(ui.CursorPointer)
+					}
+				}
 				dx, _, held := globe.Dragged()
 				if held {
 					globe.Cursor(ui.CursorGrabbing)
+					if dx != 0 {
+						u.mapDragged = true
+					}
 				}
 				if dx != 0 {
 					w := globe.Bounds().W
@@ -125,6 +184,32 @@ func (u *UI) worldMap(c *ui.Context) {
 					}
 					u.mapYaw = wrapYaw(u.mapYaw - float64(dx)/float64(w)*220)
 					u.mapYawSet = true
+				}
+				// A dot under the pointer is the map's own place picker: one
+				// click moves the yaw to that region and selects it, exactly
+				// like the row on the right, without leaving the globe.
+				if globe.Clicked() {
+					if !u.mapDragged && over {
+						if key, hit := mapMarkerAt(clusters, u.mapYaw, globe.Bounds(), px, py); hit {
+							// First click picks the region, the second takes its
+							// fastest node, the same two-step as the list row.
+							if u.mapRegion == key {
+								if cl := clusterOf(clusters, key); cl != nil && len(cl.Nodes) > 0 {
+									a.SelectNodeAnywhere(cl.bestNode().Name)
+								}
+							} else {
+								u.mapRegion = key
+							}
+							u.mapYaw = wrapYaw(mapFocusYaw(clusters, key))
+							u.mapYawSet = true
+							hoverKey = key
+						}
+					}
+					u.mapDragged = false
+				} else if !held {
+					// A drag that ended away from a dot still resets the flag,
+					// or the next plain click would be swallowed.
+					u.mapDragged = false
 				}
 				if globe.DoubleClicked() {
 					u.mapYaw = mapFocusYaw(clusters, u.mapRegion)
@@ -151,6 +236,10 @@ func (u *UI) worldMap(c *ui.Context) {
 					ui.Text(c, "节点分布").FontSize(13).Bold()
 					ui.Spacer(c).Grow(1)
 					ui.Text(c, fmt.Sprintf("%d", located)).FontSize(11).Bold().TextColor(groupTone(c, groupRoute).Base)
+				})
+				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
+					ui.Text(c, "排序").FontSize(9).TextColor(t.TextMuted)
+					ui.Select(c, &u.mapSort, mapSortOptions).Width(92)
 				})
 				ui.Divider(c)
 				if len(clusters) == 0 {

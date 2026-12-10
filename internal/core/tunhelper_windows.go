@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf16"
+
+	"github.com/neko233-com/vpn233-client/internal/interop"
 )
 
 // HandleTunArgs runs the two privileged helper modes before the GUI starts.
@@ -252,6 +254,7 @@ func runTunHelper(dataDir string) {
 	// started, so it is also the only place able to clear a core left over
 	// from a force-quit: that process keeps 7770/7771 bound and the next
 	// launch would silently drift to 7773/7774.
+	reclaimClashVerge(dataDir)
 	killStaleCores()
 
 	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
@@ -308,6 +311,23 @@ func runTunHelper(dataDir string) {
 func cleanupHelper(pidPath, stopPath string) {
 	_ = os.Remove(pidPath)
 	_ = os.Remove(stopPath)
+}
+
+// reclaimClashVerge ends Clash Verge before our core takes the tunnel. The
+// app writes the marker only while "replace Clash Verge" is on, and only the
+// elevated helper can end a Verge core that its service started as SYSTEM.
+// The names it killed are written back for the window to report once.
+func reclaimClashVerge(dataDir string) {
+	marker := filepath.Join(dataDir, "tun.replace")
+	if _, err := os.Stat(marker); err != nil {
+		return
+	}
+	_ = os.Remove(marker)
+	names := interop.Quit(6 * time.Second)
+	if len(names) == 0 {
+		return
+	}
+	_ = os.WriteFile(filepath.Join(dataDir, "clash-verge.replaced"), []byte(strings.Join(names, ", ")), 0o644)
 }
 
 // killStaleCores terminates core processes from earlier runs. Only this helper

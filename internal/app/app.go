@@ -454,6 +454,7 @@ func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 	if err := os.WriteFile(runtimePath, patched, 0o600); err != nil {
 		return "", err
 	}
+	a.clearTunOwnership(s)
 	var startErr error
 	if s.Tun && !sysproxy.IsElevated() {
 		// The first TUN start registers a hidden high-token task; later
@@ -492,6 +493,7 @@ func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 			wait += 20 * time.Millisecond
 		}
 	}
+	a.reportTunOwnership()
 	if s.MixedPort != wantMixed || s.ControllerPort != wantCtrl {
 		// Tell the user once, but never persist the temporary ports: writing
 		// them back would make one busy moment permanent, and the app would

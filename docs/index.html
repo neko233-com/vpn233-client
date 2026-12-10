@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VPN233 — 干净利落的 mihomo 桌面客户端</title>
-<meta name="description" content="VPN233 是一个用 Go 与 MyGo 写的 mihomo 桌面客户端。原生界面、单文件、无 Electron、无账号。支持订阅、策略组、可拖动地球仪节点预览、Google/ChatGPT/Claude/Gemini 连通性测试、实时连接与已关闭历史、规则、日志详情、后台进程、开机启动与系统代理/TUN。">
+<meta name="description" content="VPN233 是一个用 Go 与 MyGo 写的 mihomo 桌面客户端。原生界面、单文件、无 Electron、无账号。支持订阅、策略组、可直接点选的地球仪节点预览、Google/ChatGPT/Claude/Gemini 连通性测试、实时连接与已关闭历史、规则、日志详情、后台进程、开机启动与独占 TUN。">
 <link rel="canonical" href="https://vpn.neko233.com/">
 <link rel="icon" type="image/png" href="assets/icon.png">
 <meta property="og:type" content="website">
@@ -410,13 +410,13 @@
         <article class="feature reveal">
           <div class="num mono">02 — CORE</div>
           <h3>内核，够硬</h3>
-          <p>安装包内置固定 mihomo 版本，装完打开就有节点，选中即生效，不依赖首次下载。规则、全局、直连三种模式，fake-ip DNS、TUN 与系统代理都接好了。</p>
-          <div class="chips"><span class="chip">mihomo v1.19.34</span><span class="chip">TUN</span><span class="chip">系统代理</span></div>
+          <p>安装包内置固定 mihomo 版本，装完打开就有节点，选中即生效，不依赖首次下载。规则、全局、直连三种模式，fake-ip DNS 与 TUN 都接好了。</p>
+          <div class="chips"><span class="chip">mihomo v1.19.34</span><span class="chip">TUN 独占</span><span class="chip">接管即退出 Clash Verge</span></div>
         </article>
         <article class="feature reveal">
           <div class="num mono">03 — DAILY</div>
           <h3>该有的都有</h3>
-          <p>每个远程订阅可单独开关自动更新，间隔从 6 小时到 7 天；策略组切换、节点测速、可拖动地球仪、Google / ChatGPT / Claude / Gemini 连通性测试、实时连接与已关闭历史、规则搜索、单行日志详情、后台进程、真实开机启动、托盘常驻。客户端自身也支持签名自动更新，Windows 全新安装默认落在 C:\VPN\VPN233。没有演示订阅，也没有多余占位。</p>
+          <p>每个远程订阅可单独开关自动更新，间隔从 6 小时到 7 天；策略组切换、节点测速、可点击选择的地球仪、Google / ChatGPT / Claude / Gemini 连通性测试、实时连接与已关闭历史、规则搜索、单行日志详情、后台进程、真实开机启动、托盘常驻。客户端自身也支持签名自动更新，Windows 全新安装默认落在 C:\VPN\VPN233。没有演示订阅，也没有多余占位。</p>
           <div class="chips"><span class="chip">客户端自动更新</span><span class="chip">C:\VPN\VPN233</span><span class="chip">订阅自动更新</span><span class="chip">连接历史</span><span class="chip">日志详情</span><span class="chip">测试</span><span class="chip">进程</span></div>
         </article>
       </div>
@@ -440,7 +440,7 @@
         <a class="shot-link" href="assets/map.png" data-lightbox>
           <img src="assets/map.png" alt="VPN233 地图页：可拖动旋转的地球仪，节点分布与当前出口">
         </a>
-        <figcaption><span><b>地图</b> — 拖动地球旋转，看节点落在世界哪个角落；再点一次切到该地区最快节点</span><span class="mono">MAP</span></figcaption>
+        <figcaption><span><b>地图</b> — 拖动地球旋转，直接点地区圆点选中并转过去；右侧分布可按延迟、地区、节点数排序</span><span class="mono">MAP</span></figcaption>
       </figure>
       <div class="shot-grid">
         <figure class="reveal">
@@ -616,8 +616,12 @@
           <p>TUN 需要创建虚拟网卡。VPN233 安装器在安装阶段以管理员身份注册隐藏的 helper 任务；之后启用 TUN 直接启动高权限内核，客户端保持普通权限，不再弹 UAC，也不需要管理员重启。安装器本身会请求一次管理员授权。</p>
         </details>
         <details>
+          <summary>和 Clash Verge 一起装会互相打架吗？<span class="plus"></span></summary>
+          <p>不会。两者可以同时装着，但 TUN 只有一个能生效。VPN233 开 TUN 前会先结束 Clash Verge 的内核与窗口（设置里能关掉这个行为），等它的虚拟网卡消失再启动自己的内核，结果是一次只留一个隧道。端口也不重叠：VPN233 默认 7770/7771，Clash Verge 的 7890 系列和 9090 系列一律不占。</p>
+        </details>
+        <details>
           <summary>地图上的位置准吗？<span class="plus"></span></summary>
-          <p>地球仪按节点名称里的城市或国家离线推断位置，不请求 GeoIP 服务；名称里没有地名时会显示「未定位」。按住地球左右拖动可以转会看另一半球，双击回到当前节点。它只用于预览分布，不代表真实出口 IP 的精确位置。</p>
+          <p>地球仪按节点名称里的城市或国家离线推断位置，不请求 GeoIP 服务；名称里没有地名时会显示「未定位」。按住地球左右拖动可以转会看另一半球，双击回到当前节点；圆点可以直接点击选中，悬停会高亮并显示城市名。它只用于预览分布，不代表真实出口 IP 的精确位置。</p>
         </details>
         <details>
           <summary>连接页为什么是空的？<span class="plus"></span></summary>

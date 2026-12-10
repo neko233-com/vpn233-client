@@ -48,19 +48,55 @@ func yawLabel(lon float64) string {
 	return fmt.Sprintf("%.0f°E", lon)
 }
 
-func drawGlobe(p *ui.Painter, r ui.Rect, clusters []mapCluster, selectedKey string, m mapPalette, yaw float64) {
+// globeGeometry is the one place that decides where the sphere sits and how
+// big it is, so the drawing and the pointer hit test can never drift apart.
+func globeGeometry(r ui.Rect) (cx, cy, radius float32, ok bool) {
 	if r.W < 120 || r.H < 110 {
-		return
+		return 0, 0, 0, false
 	}
-	radius := r.W * 0.43
+	radius = r.W * 0.43
 	if h := r.H * 0.45; h < radius {
 		radius = h
 	}
 	if radius < 56 {
+		return 0, 0, 0, false
+	}
+	return r.X + r.W/2, r.Y + r.H/2, radius, true
+}
+
+// mapMarkerAt finds the region marker under a point of the globe's box.
+// pointer coordinates are relative to the element, so the box origin is added
+// here. Only the near hemisphere can be picked: a marker behind the sphere is
+// invisible and must not steal the click.
+func mapMarkerAt(clusters []mapCluster, yaw float64, r ui.Rect, px, py float32) (string, bool) {
+	cx, cy, radius, ok := globeGeometry(r)
+	if !ok {
+		return "", false
+	}
+	px += r.X
+	py += r.Y
+	bestKey := ""
+	best := float32(17)
+	for _, cl := range clusters {
+		q := projectGlobe(cl.Place.Lat, cl.Place.Lon, yaw, cx, cy, radius)
+		if q.Z <= 0.03 {
+			continue
+		}
+		dx := float64(q.X - px)
+		dy := float64(q.Y - py)
+		if d := float32(math.Hypot(dx, dy)); d <= best {
+			best = d
+			bestKey = cl.Place.Key
+		}
+	}
+	return bestKey, bestKey != ""
+}
+
+func drawGlobe(p *ui.Painter, r ui.Rect, clusters []mapCluster, selectedKey, hoverKey string, m mapPalette, yaw float64) {
+	cx, cy, radius, ok := globeGeometry(r)
+	if !ok {
 		return
 	}
-	cx := r.X + r.W/2
-	cy := r.Y + r.H/2
 	globe := ui.Rect{X: cx - radius, Y: cy - radius, W: radius * 2, H: radius * 2}
 
 	// A quiet halo separates the sphere from the card without a hard shadow.
@@ -90,7 +126,7 @@ func drawGlobe(p *ui.Painter, r ui.Rect, clusters []mapCluster, selectedKey stri
 			},
 		}, radius)
 
-		drawMarkers(p, clusters, selectedKey, m, yaw, cx, cy, radius)
+		drawMarkers(p, clusters, selectedKey, hoverKey, m, yaw, cx, cy, radius)
 	})
 
 	p.Stroke(globe, m.Rim.Alpha(0.85), radius, 1)
@@ -245,7 +281,7 @@ func drawCoast(p *ui.Painter, cx, cy, radius float32, yaw float64, m mapPalette)
 	}
 }
 
-func drawMarkers(p *ui.Painter, clusters []mapCluster, selectedKey string, m mapPalette, yaw float64, cx, cy, radius float32) {
+func drawMarkers(p *ui.Painter, clusters []mapCluster, selectedKey, hoverKey string, m mapPalette, yaw float64, cx, cy, radius float32) {
 	for _, cl := range clusters {
 		q := projectGlobe(cl.Place.Lat, cl.Place.Lon, yaw, cx, cy, radius)
 		if q.Z <= 0.03 {
@@ -254,6 +290,9 @@ func drawMarkers(p *ui.Painter, clusters []mapCluster, selectedKey string, m map
 		x, y := q.X, q.Y
 		col := delayForMap(cl.Best, m)
 		active := cl.Place.Key == selectedKey
+		// The pointer ring is the promise that the dot can be clicked; without
+		// it a 5pt marker reads as decoration rather than a target.
+		hovered := !active && cl.Place.Key == hoverKey
 		if active {
 			// The picked region gets a bright ring and a wide halo so it reads
 			// at a glance against the untested dots.
@@ -261,6 +300,10 @@ func drawMarkers(p *ui.Painter, clusters []mapCluster, selectedKey string, m map
 			p.Fill(ui.Rect{X: x - 12, Y: y - 12, W: 24, H: 24}, m.Selection.Alpha(0.22), 12)
 			p.Stroke(ui.Rect{X: x - 13, Y: y - 13, W: 26, H: 26}, m.Selection.Alpha(0.95), 13, 1.6)
 			p.Fill(ui.Rect{X: x - 5.4, Y: y - 5.4, W: 10.8, H: 10.8}, m.Idle, 5.4)
+		} else if hovered {
+			p.Fill(ui.Rect{X: x - 14, Y: y - 14, W: 28, H: 28}, m.Selection.Alpha(0.12), 14)
+			p.Stroke(ui.Rect{X: x - 9, Y: y - 9, W: 18, H: 18}, m.Selection.Alpha(0.72), 9, 1.3)
+			p.Fill(ui.Rect{X: x - 4, Y: y - 4, W: 8, H: 8}, col, 4)
 		} else if cl.Current {
 			p.Fill(ui.Rect{X: x - 8.5, Y: y - 8.5, W: 17, H: 17}, col.Alpha(0.14), 8.5)
 			p.Stroke(ui.Rect{X: x - 7.5, Y: y - 7.5, W: 15, H: 15}, m.Selection.Alpha(0.92), 7.5, 1.2)
@@ -271,7 +314,7 @@ func drawMarkers(p *ui.Painter, clusters []mapCluster, selectedKey string, m map
 		if len(cl.Nodes) > 1 {
 			p.Text(x+6, y-7, fmt.Sprintf("%d", len(cl.Nodes)), 8, m.Selection.Alpha(0.58))
 		}
-		if active {
+		if active || hovered {
 			label := cl.Place.City
 			tw, _ := p.MeasureText(0, ui.Span{Text: label, Size: 9})
 			lx := x + 8

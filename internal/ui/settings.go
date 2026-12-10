@@ -37,9 +37,17 @@ func (u *UI) settingsContent(c *ui.Context) {
 					ui.Switch(c, &on).Tooltip("TUN").OnChange(func() { a.SetTun(on) })
 				})
 				ui.Divider(c)
-				settingRow(c, "开机启动", "", func() {
+				settingRow(c, "开机启动", "登录后自动在托盘运行", func() {
 					on := a.Settings.LaunchAtLogin
 					ui.Switch(c, &on).OnChange(func() { a.SetStartup(on) })
+				})
+				ui.Divider(c)
+				settingRow(c, "接管时退出 Clash Verge", "两者只会有一个 TUN 生效", func() {
+					on := a.Settings.ReplaceClashVerge
+					ui.Switch(c, &on).OnChange(func() {
+						a.Settings.ReplaceClashVerge = on
+						a.Save()
+					})
 				})
 				ui.Divider(c)
 				settingRow(c, "随应用启动", "", func() {

@@ -16,6 +16,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/neko233-com/vpn233-client/internal/app"
 	"github.com/neko233-com/vpn233-client/internal/core"
+	"github.com/neko233-com/vpn233-client/internal/startup"
 	appui "github.com/neko233-com/vpn233-client/internal/ui"
 )
 
@@ -66,6 +67,14 @@ func main() {
 	a, err := app.New(dataDir)
 	if err != nil {
 		log.Fatal(err)
+	}
+	// Autostart is a default, not a one-time choice: a reinstall to a new path
+	// or a cleaned Run key heals on the next launch. A dev run must not write
+	// the throwaway binary into the login item.
+	if !mygo.IsDev() && a.Settings.LaunchAtLogin {
+		if err := startup.Set(true); err != nil {
+			log.Print("startup item: ", err)
+		}
 	}
 	if dir, err := mygo.App.Path(mygo.PathResources); err == nil {
 		a.UseBundledCore(dir)

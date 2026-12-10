@@ -55,10 +55,12 @@ type UI struct {
 	connQuery string
 	connTab   int
 
-	mapRegion string
-	mapYaw    float64
-	mapYawSet bool
-	startPage string
+	mapRegion  string
+	mapYaw     float64
+	mapYawSet  bool
+	mapSort    string
+	mapDragged bool
+	startPage  string
 
 	addOpen  bool
 	addName  string
@@ -97,6 +99,7 @@ func New(a *app.App) *UI {
 		Page:       PageHome,
 		nodeIndex:  -1,
 		nodeSort:   "默认",
+		mapSort:    "默认",
 		ruleSort:   "默认",
 		logSort:    "默认",
 		profSort:   "默认",

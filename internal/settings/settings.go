@@ -22,15 +22,19 @@ type Settings struct {
 	AutoConnect    bool   `json:"autoConnect"`
 	// CoreAutostart keeps mihomo running with the app, like Clash Verge:
 	// nodes, rules and logs are readable without pressing "connect" first.
-	CoreAutostart bool   `json:"coreAutostart"`
-	AutoUpdate    bool   `json:"autoUpdate"`
-	UpdateHours   int    `json:"updateHours"`
-	LaunchAtLogin bool   `json:"launchAtLogin"`
-	Language      string `json:"language"`
-	StartPage     string `json:"startPage"`
-	CorePath      string `json:"corePath"`
-	Secret        string `json:"secret"`
-	ActiveProfile string `json:"activeProfile"`
+	CoreAutostart bool `json:"coreAutostart"`
+	AutoUpdate    bool `json:"autoUpdate"`
+	UpdateHours   int  `json:"updateHours"`
+	LaunchAtLogin bool `json:"launchAtLogin"`
+	// ReplaceClashVerge ends a running Clash Verge when VPN233 takes TUN over.
+	// Two TUN clients cannot both route the machine, so the other one is
+	// closed instead of being left to fight for the adapter.
+	ReplaceClashVerge bool   `json:"replaceClashVerge"`
+	Language          string `json:"language"`
+	StartPage         string `json:"startPage"`
+	CorePath          string `json:"corePath"`
+	Secret            string `json:"secret"`
+	ActiveProfile     string `json:"activeProfile"`
 }
 
 // Default returns the settings of a fresh install.
@@ -46,6 +50,10 @@ func Default() Settings {
 		Language:       "zh",
 		StartPage:      "home",
 		Secret:         NewSecret(),
+		// A desktop proxy is expected to be there after a reboot; the login
+		// item is written on first launch and can still be switched off.
+		LaunchAtLogin:     true,
+		ReplaceClashVerge: true,
 	}
 }
 

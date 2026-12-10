@@ -21,6 +21,28 @@ func TestDefaultIsCleanInstall(t *testing.T) {
 	if !regexp.MustCompile(`^[0-9a-f]{32}$`).MatchString(s.Secret) {
 		t.Fatalf("secret should be 32 hex chars, got %q", s.Secret)
 	}
+	// A fresh install is expected to come back after a reboot and to own the
+	// tunnel without a second client on it.
+	if !s.LaunchAtLogin {
+		t.Fatal("fresh install should launch at login")
+	}
+	if !s.ReplaceClashVerge {
+		t.Fatal("fresh install should replace Clash Verge on takeover")
+	}
+}
+
+func TestLoadKeepsReplacementOptOut(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"replaceClashVerge":false}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.ReplaceClashVerge {
+		t.Fatal("explicit opt-out was overwritten by the default")
+	}
 }
 
 func TestLoadEmptyDirDoesNotSeedProfiles(t *testing.T) {
