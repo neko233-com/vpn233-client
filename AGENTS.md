@@ -60,8 +60,14 @@ go tool mygo build      # 本机出包
 
 - 提交前：`gofmt -w .`、`go test ./...`、`go tool mygo vet .`。
 - 版本在 `mygo.json`；tag 用 `vX.Y.Z`。
-- 发布：`go tool mygo build -version vX.Y.Z`，产物在 `build/windows-amd64/`；然后 `gh release create` / `gh release upload`。
+- 发布：push tag `vX.Y.Z` 会触发 `.github/workflows/build.yml`：三平台交叉构建、生成签名更新清单、自动创建 release 并上传产物。不要在 CI 之外重复 `gh release create`。本地只做 `go tool mygo build -version vX.Y.Z` 自检，产物在 `build/windows-amd64/`。
 - 官网在 `docs/`（源文件随 GitHub 仓库托管，Cloudflare Worker `vpn233` 发布），发布用 `cf deploy docs`，域名 `vpn.neko233.com`。改 UI 文案或功能时同步更新 `docs/index.html` 与 README。
+
+## 网络与 git 代理
+
+- **不要设置 git 全局 `http.proxy` / `https.proxy`**：代理端口会随客户端变化，客户端卸载后旧端口会让 clone / push 全部失败。确实需要代理时只在单次命令里临时指定：`git -c http.proxy=http://127.0.0.1:<port> clone ...`，用完即弃。
+- 本机当前代理客户端是 VPN233，混合端口 `127.0.0.1:7770`；旧 Clash Verge（7897）已卸载，不要再引用它的端口。
+- 修改源码后若本机已安装旧版，需升级安装到同一版本再验收；CI 只证明能构建，不等于本机行为已验证。
 
 ## 不要做
 
