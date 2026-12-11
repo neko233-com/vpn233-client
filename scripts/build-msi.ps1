@@ -128,7 +128,7 @@ $template = @'
   <Product Id="*" Name="VPN233" Language="2052" Version="__VERSION__" Manufacturer="neko233" UpgradeCode="{B7B4C2C1-6F5E-4B7A-9C3D-2E1F0A9B8C7D}">
     <Package Id="*" InstallerVersion="500" Compressed="yes" InstallScope="__SCOPE__" />
     <MajorUpgrade DowngradeErrorMessage="A newer version of VPN233 is already installed." />
-    <MediaTemplate EmbedCab="yes" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
     <Property Id="ARPNOMODIFY" Value="1" />
     <Directory Id="TARGETDIR" Name="SourceDir">
 __DIRECTORY__
@@ -165,3 +165,4 @@ if ($LASTEXITCODE -ne 0) { throw "candle failed" }
 if ($LASTEXITCODE -ne 0) { throw "light failed" }
 
 Write-Host ("built " + $msiPath + " (" + [math]::Round((Get-Item $msiPath).Length / 1MB, 1) + " MB, " + $Scope + ")")
+Write-Host ("sha256 " + (Get-FileHash $msiPath -Algorithm SHA256).Hash)

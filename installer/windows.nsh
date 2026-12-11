@@ -1,3 +1,5 @@
+!include "FileFunc.nsh"
+
 ; VPN233 is a system-wide, administrator-installed app. The installer starts
 ; per-user because MyGo generates RequestExecutionLevel=user; this hook
 ; relaunches it once through UAC, then continues with an elevated token.
@@ -53,7 +55,8 @@ vpn233KeepInstallDir:
 
   ; System-wide Add/Remove Programs entry.
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\com.neko233.vpn233" "DisplayName" "VPN233"
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\com.neko233.vpn233" "DisplayVersion" "0.8.1"
+  ${GetFileVersion} "$INSTDIR\VPN233.exe" $0
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\com.neko233.vpn233" "DisplayVersion" "$0"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\com.neko233.vpn233" "InstallLocation" "$INSTDIR"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\com.neko233.vpn233" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\com.neko233.vpn233" "DisplayIcon" "$INSTDIR\VPN233.exe"
