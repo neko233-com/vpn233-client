@@ -69,6 +69,12 @@ $sb = New-Object System.Text.StringBuilder
 [void]$sb.AppendLine(('    <File Id="MihomoExe" Source="{0}" KeyPath="yes" />' -f (XmlEscape (Join-Path $SourceDir "mihomo.exe"))))
 [void]$sb.AppendLine('  </Component>')
 $fileList = Join-Path $SourceDir ".mygo-files"
+if (-not (Test-Path $fileList)) {
+    # GitHub artifact uploads skip dotfiles unless asked; regenerate the list
+    # from the files this package installs so updates can replace them.
+    $fileList = Join-Path $work ".mygo-files"
+    Set-Content -Path $fileList -Value @("VPN233.exe", "geo", "icon.png", "mihomo.exe") -Encoding ASCII
+}
 if (Test-Path $fileList) {
     [void]$sb.AppendLine('  <Component Id="MyGoFileList" Guid="{A6666666-6666-4666-8666-666666666666}">')
     [void]$sb.AppendLine(('    <File Id="MyGoFiles" Source="{0}" KeyPath="yes" />' -f (XmlEscape $fileList)))

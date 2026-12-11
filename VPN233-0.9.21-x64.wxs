@@ -1,0 +1,70 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+    <Product Id="{D69C0FB0-F9EF-4222-B872-0D663C8C6F09}" Language="2052" Manufacturer="neko233" Name="VPN233" UpgradeCode="{B7B4C2C1-6F5E-4B7A-9C3D-2E1F0A9B8C7D}" Version="0.9.21.0">
+        <Package Comments="This installer database contains the logic and data required to install VPN233." Compressed="yes" Description="VPN233" InstallerVersion="500" Languages="2052" Manufacturer="neko233" Platform="x64" />
+        <CustomAction Id="GrantModify" Directory="INSTALLFOLDER" ExeCommand="icacls &quot;[INSTALLFOLDER].&quot; /grant *S-1-5-32-545:(OI)(CI)M" Return="ignore" Execute="deferred" Impersonate="no" />
+        <CustomAction Id="UninstallCleanup" FileKey="VPN233Exe" ExeCommand="--uninstall-cleanup" Return="ignore" Execute="deferred" Impersonate="no" />
+        <Directory Id="TARGETDIR" Name="SourceDir">
+            <Directory Id="VPNRoot" Name="VPN">
+                <Directory Id="INSTALLFOLDER" Name="VPN233">
+                    <Component Id="MainExecutable" Guid="{A1111111-1111-4111-8111-111111111111}" Win64="yes">
+                        <File Id="VPN233Exe" Name="VPN233.exe" KeyPath="yes" DiskId="1" Source="C:\Users\14170\Desktop\Code\neko233-Projects\vpn233-client\.local_data\msi-fallback\File\VPN233Exe" />
+                        <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+                        <Shortcut Id="StartMenuShortcut" Directory="ApplicationProgramsFolder" Name="VPN233" WorkingDirectory="INSTALLFOLDER" Advertise="yes" />
+                    </Component>
+                    <Component Id="CoreExecutable" Guid="{A2222222-2222-4222-8222-222222222222}" Win64="yes">
+                        <File Id="MihomoExe" Name="mihomo.exe" KeyPath="yes" DiskId="1" Source="C:\Users\14170\Desktop\Code\neko233-Projects\vpn233-client\.local_data\msi-fallback\File\MihomoExe" />
+                    </Component>
+                    <Component Id="MyGoFileList" Guid="{A6666666-6666-4666-8666-666666666666}" Win64="yes">
+                        <File Id="MyGoFiles" Name=".mygo-files" KeyPath="yes" ShortName="svydlm9a.myg" DiskId="1" Source="C:\Users\14170\Desktop\Code\neko233-Projects\vpn233-client\.local_data\msi-fallback\File\MyGoFiles" />
+                    </Component>
+                    <Component Id="AppIcon" Guid="{A3333333-3333-4333-8333-333333333333}" Win64="yes">
+                        <File Id="IconPng" Name="icon.png" DiskId="1" Source="C:\Users\14170\Desktop\Code\neko233-Projects\vpn233-client\.local_data\msi-fallback\File\IconPng" />
+                        <RegistryValue Id="reg64A449DBA3222BB1A93DE4C3166D9248" Root="HKLM" Key="Software\neko233\VPN233" Name="AppIcon" Value="1" Type="integer" KeyPath="yes" />
+                    </Component>
+                    <Directory Id="GeoFolder" Name="geo">
+                        <Component Id="Geo0" Guid="{A4444444-4444-4444-8444-444444444440}" Win64="yes">
+                            <File Id="GeoFile0" Name="Country.mmdb" KeyPath="yes" ShortName="-j1palno.mmd" DiskId="1" Source="C:\Users\14170\Desktop\Code\neko233-Projects\vpn233-client\.local_data\msi-fallback\File\GeoFile0" />
+                            <RemoveFolder Id="RemoveGeoFolder" Directory="GeoFolder" On="uninstall" />
+                        </Component>
+                        <Component Id="Geo1" Guid="{A4444444-4444-4444-8444-444444444441}" Win64="yes">
+                            <File Id="GeoFile1" Name="geosite.dat" KeyPath="yes" DiskId="1" Source="C:\Users\14170\Desktop\Code\neko233-Projects\vpn233-client\.local_data\msi-fallback\File\GeoFile1" />
+                        </Component>
+                        <Component Id="Geo2" Guid="{A4444444-4444-4444-8444-444444444442}" Win64="yes">
+                            <File Id="GeoFile2" Name="geoip.metadb" KeyPath="yes" ShortName="b8wjjtek.met" DiskId="1" Source="C:\Users\14170\Desktop\Code\neko233-Projects\vpn233-client\.local_data\msi-fallback\File\GeoFile2" />
+                        </Component>
+                    </Directory>
+                </Directory>
+            </Directory>
+            <Directory Id="ProgramMenuFolder">
+                <Directory Id="ApplicationProgramsFolder" Name="VPN233">
+                    <Component Id="ApplicationShortcut" Guid="{A5555555-5555-4555-8555-555555555555}" Win64="yes">
+                        <RegistryValue Id="reg9ADBBF217EA81748E248A2D3E4DCA2B7" Root="HKCU" Key="Software\neko233\VPN233" Name="startmenu" Value="1" Type="integer" KeyPath="yes" />
+                        <RemoveFolder Id="RemoveApplicationProgramsFolder" Directory="ApplicationProgramsFolder" On="uninstall" />
+                    </Component>
+                </Directory>
+            </Directory>
+        </Directory>
+        <Feature Id="MainFeature" Level="1" Title="VPN233">
+            <ComponentRef Id="MainExecutable" Primary="yes" />
+            <ComponentRef Id="CoreExecutable" />
+            <ComponentRef Id="MyGoFileList" />
+            <ComponentRef Id="AppIcon" />
+            <ComponentRef Id="Geo0" />
+            <ComponentRef Id="Geo1" />
+            <ComponentRef Id="Geo2" />
+            <ComponentRef Id="ApplicationShortcut" />
+        </Feature>
+        <MajorUpgrade DowngradeErrorMessage="A newer version of VPN233 is already installed." Schedule="afterInstallValidate" />
+        <Media Id="1" Cabinet="cab1.cab" EmbedCab="yes" />
+        <Property Id="ALLUSERS" Value="1" />
+        <Property Id="ARPNOMODIFY" Value="1" />
+        <Property Id="ARPNOREPAIR" Value="1" />
+        <Property Id="WIX_DOWNGRADE_DETECTED" Secure="yes" />
+        <Property Id="WIX_UPGRADE_DETECTED" Secure="yes" />
+        <InstallExecuteSequence>
+            <Custom Action="UninstallCleanup" Before="RemoveFiles">REMOVE="ALL"</Custom>
+            <Custom Action="GrantModify" After="InstallFiles">NOT Installed OR REINSTALL</Custom>
+        </InstallExecuteSequence>
+    </Product>
+</Wix>
