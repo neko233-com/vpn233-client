@@ -129,14 +129,14 @@ openspec/                  spec-driven 变更与能力规范
 
 ```powershell
 task check
-go tool mygo build -version v0.9.21
+go tool mygo build -version v0.9.21 -skip-installer
 .\scripts\build-msi.ps1 -Version v0.9.21   # Windows 本机安装验收
 # 安装 MSI 并验证 VPN 开关、节点、测试、托盘后：
 git tag v0.9.21
 git push origin main --tags
 ```
 
-推送 tag 后，GitHub Actions 会在 Windows / macOS / Linux 三端构建并上传到对应 Release。也可以本地打包后手动 `gh release upload`。
+推送 tag 后，GitHub Actions 会在 Windows / macOS / Linux 三端构建并上传到对应 Release；Windows 只上传系统级 MSI。
 
 ## 已知限制
 
