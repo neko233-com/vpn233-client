@@ -40,6 +40,17 @@ func PatchConfig(body []byte, o ConfigOptions) ([]byte, error) {
 	doc["mode"] = o.Mode
 	doc["log-level"] = o.LogLevel
 	doc["external-controller"] = o.ControllerAddr
+	// A profile imported from Clash Verge can carry its sidecar pipe or a
+	// TLS/Unix controller. Mihomo then opens that transport instead of the
+	// TCP controller we just asked for, and every API poll looks like a dead
+	// kernel. The app talks HTTP on localhost only; drop the alternatives.
+	delete(doc, "external-controller-pipe")
+	delete(doc, "external-controller-unix")
+	delete(doc, "external-controller-tls")
+	delete(doc, "external-controller-cors")
+	delete(doc, "external-ui")
+	delete(doc, "external-ui-name")
+	delete(doc, "external-ui-url")
 	doc["secret"] = o.Secret
 	// The app owns bind-address: the controller never leaves localhost.
 	doc["bind-address"] = "127.0.0.1"

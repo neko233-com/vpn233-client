@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/neko233-com/vpn233-client/internal/core"
@@ -38,6 +39,33 @@ func indexOf(args []string, want string) int {
 	return -1
 }
 
+// runtimePortsFile records the ports the running core actually bound after
+// a busy port moved it. CLI commands run in another process, so settings
+// alone would point at the requested port instead of the live one.
+type runtimePortsFile struct {
+	Mixed      int `json:"mixed"`
+	Controller int `json:"controller"`
+}
+
+func runtimePorts(dataDir string, s settings.Settings) (mixed, controller int) {
+	mixed, controller = s.MixedPort, s.ControllerPort
+	b, err := os.ReadFile(filepath.Join(dataDir, "runtime-ports.json"))
+	if err != nil {
+		return mixed, controller
+	}
+	var rp runtimePortsFile
+	if json.Unmarshal(b, &rp) != nil {
+		return mixed, controller
+	}
+	if rp.Mixed > 0 {
+		mixed = rp.Mixed
+	}
+	if rp.Controller > 0 {
+		controller = rp.Controller
+	}
+	return mixed, controller
+}
+
 // runCLI serves the headless entry points. Exit code 0 means healthy.
 func runCLI(dataDir string, args []string) int {
 	attachConsole()
@@ -63,15 +91,16 @@ func runCLI(dataDir string, args []string) int {
 	}
 	switch args[0] {
 	case "state":
+		mixed, controller := runtimePorts(dataDir, s)
 		st := CLIState{
 			DataDir:        dataDir,
 			ActiveProfile:  s.ActiveProfile,
-			MixedPort:      s.MixedPort,
-			ControllerPort: s.ControllerPort,
+			MixedPort:      mixed,
+			ControllerPort: controller,
 			SystemProxy:    s.SystemProxy,
 			Tun:            s.Tun,
 		}
-		c := core.NewClient(fmt.Sprintf("127.0.0.1:%d", s.ControllerPort), s.Secret)
+		c := core.NewClient(fmt.Sprintf("127.0.0.1:%d", controller), s.Secret)
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		if v, err := c.Version(ctx); err == nil {
@@ -97,7 +126,8 @@ func runCLI(dataDir string, args []string) int {
 			fmt.Fprintln(out, "usage: vpn233 --cli http <url> [--out file]")
 			return 2
 		}
-		return runHTTPThroughProxy(out, s.MixedPort, args[1])
+		mixed, _ := runtimePorts(dataDir, s)
+		return runHTTPThroughProxy(out, mixed, args[1])
 
 	case "takeover":
 		if len(args) < 2 || (args[1] != "on" && args[1] != "off") {

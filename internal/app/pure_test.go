@@ -8,6 +8,7 @@ import (
 
 	"github.com/neko233-com/vpn233-client/internal/core"
 	"github.com/neko233-com/vpn233-client/internal/profile"
+	"github.com/neko233-com/vpn233-client/internal/settings"
 )
 
 func TestCleanVersionStripsCorePrefix(t *testing.T) {
@@ -162,5 +163,22 @@ func TestSortedNodesReadsGroupAll(t *testing.T) {
 	}
 	if got := a.SortedNodes("nope"); got != nil {
 		t.Errorf("unknown group = %v", got)
+	}
+}
+
+func TestRuntimePortsOverrideSettingsAfterDrift(t *testing.T) {
+	a := &App{Settings: settings.Settings{MixedPort: 7770, ControllerPort: 7771}}
+	if got := a.MixedPort(); got != 7770 {
+		t.Fatalf("before start mixed port = %d, want 7770", got)
+	}
+	if got := a.ControllerPort(); got != 7771 {
+		t.Fatalf("before start controller port = %d, want 7771", got)
+	}
+	a.setRuntimePorts(7773, 7774)
+	if got := a.MixedPort(); got != 7773 {
+		t.Fatalf("after drift mixed port = %d, want 7773", got)
+	}
+	if got := a.ControllerPort(); got != 7774 {
+		t.Fatalf("after drift controller port = %d, want 7774", got)
 	}
 }

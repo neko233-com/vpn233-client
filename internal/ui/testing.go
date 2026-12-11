@@ -161,7 +161,7 @@ func (u *UI) runServiceTests(ids []string) {
 		}
 		return
 	}
-	port := u.A.Settings.MixedPort
+	port := u.A.MixedPort()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()

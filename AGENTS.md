@@ -15,6 +15,7 @@ go tool mygo vet .      # 必须无输出
 task check              # 提交前门禁（test + vet + OpenSpec）
 openspec validate --all --strict --concurrency 32
 go tool mygo build      # 本机出包
+.\scripts\build-msi.ps1 # 本机 MSI（Windows 安装验收）
 ```
 
 ## 架构红线
@@ -54,7 +55,7 @@ go tool mygo build      # 本机出包
 - macOS: `~/Library/Application Support/VPN233`
 - Linux: `~/.local/share/VPN233`
 
-其中 `settings.json`、`profiles/profiles.json`、`profiles/<id>.yaml`、`profiles/runtime.yaml`、`core/`、`logs/`。不要把这些提交进仓库。安装包不含任何订阅或演示设置；首次启动只创建默认 `settings.json` 与空 `profiles/`。
+其中 `settings.json`、`runtime-ports.json`、`profiles/profiles.json`、`profiles/<id>.yaml`、`profiles/runtime.yaml`、`core/`、`logs/`。不要把这些提交进仓库。安装包不含任何订阅或演示设置；首次启动只创建默认 `settings.json` 与空 `profiles/`。
 - 项目中不得出现任何订阅信息：仓库、代码、文档、测试、截图与安装包都不允许写入真实或示例订阅链接、token、节点名、账号、流量数字或到期日期。需要演示时只用泛化占位文字（如“订阅地址”），不要写 `token=` 或看起来像真实订阅的 URL；测试数据只在运行时内存中构造，不落盘、不提交。
 
 ## 提交与发布
@@ -62,7 +63,7 @@ go tool mygo build      # 本机出包
 - 提交前：`gofmt -w .`、`go test ./...`、`go tool mygo vet .`。
 - 版本在 `mygo.json`；tag 用 `vX.Y.Z`。
 - 发布：push tag `vX.Y.Z` 会触发 `.github/workflows/build.yml`：三平台交叉构建、生成签名更新清单、自动创建 release 并上传产物。不要在 CI 之外重复 `gh release create`。
-- Windows x86（含 x64）本机是发布闸门：每次发布前必须先在本地产出 MSI 安装包并升级安装到当前版本，逐项验证 VPN 开关、节点切换、连通测试、托盘与国际化的实际行为，确认无问题后才 push tag 让 CI 发布。CI 只证明能构建，不能替代本机安装验收；本机没验收通过一律不发布。
+- Windows x86（含 x64）本机是发布闸门：每次发布前必须先在本地产出 MSI 安装包并升级安装到当前版本，逐项验证 VPN 开关、节点切换、连通测试、托盘与国际化的实际行为，确认无问题后才 push tag 让 CI 发布。CI 只证明能构建，不能替代本机安装验收；本机没验收通过一律不发布。MSI 用 `scripts/build-msi.ps1 -Version vX.Y.Z -SourceDir build/windows-amd64 -OutDir build/msi` 生成；默认 per-user 装到 `%LOCALAPPDATA%\VPN233`，不需要管理员。
 - 官网在 `docs/`（源文件随 GitHub 仓库托管，Cloudflare Worker `vpn233` 发布），发布用 `cf deploy docs`，域名 `vpn.neko233.com`。改 UI 文案或功能时同步更新 `docs/index.html` 与 README。
 
 ## 网络与 git 代理

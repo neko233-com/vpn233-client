@@ -111,9 +111,33 @@ jobs:
           path: build/*
           if-no-files-found: error
 
+  windows-msi:
+    name: windows-msi
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows-amd64
+          path: build/windows-amd64
+
+      - name: Build MSI
+        shell: pwsh
+        run: |
+          $version = (Get-Content mygo.json -Raw | ConvertFrom-Json).version
+          ./scripts/build-msi.ps1 -Version "v$version" -SourceDir build/windows-amd64 -OutDir out -Scope perUser
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-msi
+          path: out/*.msi
+          if-no-files-found: error
+
   release:
     name: release
-    needs: build
+    needs: [build, windows-msi]
     if: startsWith(github.ref, 'refs/tags/') && !cancelled()
     runs-on: ubuntu-latest
     steps:
@@ -146,6 +170,7 @@ jobs:
             dist/*/linux-amd64/*.deb
             dist/*/linux-amd64/*.rpm
             dist/*/linux-amd64/*.tar.gz
+            dist/*/*.msi
             dist/*/*/update-*.json
             dist/*/*/*.delta
           )

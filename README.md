@@ -81,6 +81,7 @@ go tool mygo dev          # 热重载开发
 go test ./...             # 视图与配置测试
 go tool mygo vet .        # UI 生命周期检查
 go tool mygo build        # 本机出包，产物在 build/<os>-<arch>/
+.\scripts\build-msi.ps1 -Version v0.9.20   # 本机 MSI（Windows 安装验收）
 ```
 
 也可以用 [go-task](https://taskfile.dev)：
@@ -89,11 +90,12 @@ go tool mygo build        # 本机出包，产物在 build/<os>-<arch>/
 task check                # test + vet + OpenSpec
 task build                # 本机打包
 task package              # 三平台打包
+task msi                  # 本机 MSI（build/windows-amd64 已存在时）
 ```
 
 ## 设计规范与 OpenSpec
 
-- 界面契约在 [DESIGN.md](DESIGN.md)：组色 token、8pt 间距、组件状态、10 个页面骨架、空状态与反模式。新增页面先读它，再改 `internal/ui/theme.go` 和页面。
+- 界面契约在 [DESIGN.md](DESIGN.md)：黑白骨架 + 强调色 token、间距、组件状态、10 个页面骨架、空状态与反模式。新增页面先读它，再改 `internal/ui/theme.go` 和页面。
 - OpenSpec 入口在 `openspec/`：`openspec list`、`openspec show 2026-12-06-v04-vercel-ui`、`openspec validate --all --strict --concurrency 32`。
 - 32 并发开发规则在 `.agents/parallel/lanes.md`；一条 lane 只写自己的文件，`L00` 只做合并与最终门禁。
 - 只借鉴 OpenDesign 的 `DESIGN.md` 方法，不引入 Electron/HTML 运行时；评估见 `docs/design/open-design-evaluation.md`。
@@ -127,8 +129,10 @@ openspec/                  spec-driven 变更与能力规范
 
 ```powershell
 task check
-go tool mygo build -version v0.8.1
-git tag v0.8.1
+go tool mygo build -version v0.9.20
+.\scripts\build-msi.ps1 -Version v0.9.20   # Windows 本机安装验收
+# 安装 MSI 并验证 VPN 开关、节点、测试、托盘后：
+git tag v0.9.20
 git push origin main --tags
 ```
 

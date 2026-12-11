@@ -4,6 +4,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"os"
@@ -61,13 +62,19 @@ type App struct {
 	ActiveID   string
 	ActiveName string
 
-	Running         bool
-	Busy            bool
-	CoreInstalled   bool
-	CoreVersion     string
-	Installing      bool
-	InstallProgress float64
-	LastError       string
+	Running       bool
+	Busy          bool
+	CoreInstalled bool
+	// runtimeMixedPort and runtimeControllerPort are what the running core
+	// actually bound after pickPort moved off a busy port. Settings keeps the
+	// user's request; every API call must use these instead, or a busy launch
+	// leaves the UI polling a port the core never opened.
+	runtimeMixedPort      int
+	runtimeControllerPort int
+	CoreVersion           string
+	Installing            bool
+	InstallProgress       float64
+	LastError             string
 
 	Groups       []core.Proxy
 	Proxies      map[string]core.Proxy
@@ -265,14 +272,56 @@ func (a *App) activeProfile() (profile.Profile, bool) {
 	return profile.Profile{}, false
 }
 
+// MixedPort is the port the running core actually listens on, falling back
+// to the configured value before the first start.
+func (a *App) MixedPort() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.runtimeMixedPort > 0 {
+		return a.runtimeMixedPort
+	}
+	return a.Settings.MixedPort
+}
+
+// ControllerPort is the controller port the running core actually listens on.
+func (a *App) ControllerPort() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.runtimeControllerPort > 0 {
+		return a.runtimeControllerPort
+	}
+	return a.Settings.ControllerPort
+}
+
+func (a *App) setRuntimePorts(mixed, controller int) {
+	a.mu.Lock()
+	a.runtimeMixedPort = mixed
+	a.runtimeControllerPort = controller
+	a.mu.Unlock()
+}
+
+// writeRuntimePorts leaves the ports the running core actually bound next to
+// the settings, so headless commands in another process can find the
+// controller even after a busy port moved it.
+func (a *App) writeRuntimePorts(mixed, controller int) {
+	data, err := json.Marshal(struct {
+		Mixed      int `json:"mixed"`
+		Controller int `json:"controller"`
+	}{mixed, controller})
+	if err != nil {
+		return
+	}
+	_ = os.WriteFile(filepath.Join(a.DataDir, "runtime-ports.json"), data, 0o600)
+}
+
 func (a *App) client() *core.Client {
-	return core.NewClient(fmt.Sprintf("127.0.0.1:%d", a.Settings.ControllerPort), a.Settings.Secret)
+	return core.NewClient(fmt.Sprintf("127.0.0.1:%d", a.ControllerPort()), a.Settings.Secret)
 }
 
 func (a *App) configOptions() core.ConfigOptions {
 	return core.ConfigOptions{
-		MixedPort:      a.Settings.MixedPort,
-		ControllerAddr: fmt.Sprintf("127.0.0.1:%d", a.Settings.ControllerPort),
+		MixedPort:      a.MixedPort(),
+		ControllerAddr: fmt.Sprintf("127.0.0.1:%d", a.ControllerPort()),
 		Secret:         a.Settings.Secret,
 		Mode:           a.Settings.Mode,
 		LogLevel:       a.Settings.LogLevel,
@@ -393,7 +442,7 @@ func reservedPort(port int) bool {
 // settings. avoid keeps the controller off the proxy port.
 func pickPort(want int, avoid int) int {
 	for p := want; p < want+20 && p <= 65535; p++ {
-		if p == avoid {
+		if p == avoid || reservedPort(p) {
 			continue
 		}
 		if checkPort(p) == nil {
@@ -494,9 +543,17 @@ func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 		return "", startErr
 	}
 	c := core.NewClient(fmt.Sprintf("127.0.0.1:%d", s.ControllerPort), s.Secret)
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	// A warm core answers in tens of milliseconds. TUN's first launch goes
+	// through the elevated task and can take a little longer, but a dead core
+	// should fail fast instead of leaving the switch in "处理中" for 15+ s.
+	waitFor := 12 * time.Second
+	if s.Tun {
+		waitFor = 25 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), waitFor)
 	defer cancel()
 	var version string
+	started := time.Now()
 	// Poll fast at first: a warm core answers in tens of milliseconds, and a
 	// 250ms tick made every takeover feel like a second of nothing.
 	wait := 30 * time.Millisecond
@@ -508,7 +565,18 @@ func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 		}
 		if ctx.Err() != nil {
 			_ = a.Core.Stop()
+			if detail := firstLine(a.Core.LastError()); detail != "" {
+				return "", fmt.Errorf("内核没有响应（%s）：%w", detail, err)
+			}
 			return "", fmt.Errorf("内核没有响应：%w", err)
+		}
+		// A normal core that already exited cannot answer later; surface the
+		// real reason now instead of burning the whole timeout.
+		if !s.Tun && time.Since(started) > 500*time.Millisecond && !a.Core.Running() {
+			if le := firstLine(a.Core.LastError()); le != "" {
+				return "", fmt.Errorf("内核启动失败：%s", le)
+			}
+			return "", fmt.Errorf("内核进程已退出")
 		}
 		time.Sleep(wait)
 		if wait < 120*time.Millisecond {
@@ -516,6 +584,8 @@ func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 		}
 	}
 	a.reportTunOwnership()
+	a.setRuntimePorts(s.MixedPort, s.ControllerPort)
+	a.writeRuntimePorts(s.MixedPort, s.ControllerPort)
 	if s.MixedPort != wantMixed || s.ControllerPort != wantCtrl {
 		// Tell the user once, but never persist the temporary ports: writing
 		// them back would make one busy moment permanent, and the app would
@@ -847,7 +917,7 @@ func (a *App) SetSystemProxy(on bool) {
 				a.post(func() { a.Notify("内核正在启动，VPN 稍后自动生效") })
 				return
 			}
-			err = sysproxy.Enable(a.Settings.MixedPort)
+			err = sysproxy.Enable(a.MixedPort())
 			a.mu.Lock()
 			a.proxySet = err == nil
 			a.mu.Unlock()

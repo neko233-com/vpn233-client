@@ -1,7 +1,7 @@
 version: '3'
 
 vars:
-  VERSION: v0.9.19
+  VERSION: v0.9.20
 
 tasks:
   core:
@@ -46,6 +46,11 @@ tasks:
     deps: [check, core]
     cmds:
       - go tool mygo build -version {{.VERSION}}
+
+  msi:
+    desc: 本机 Windows MSI（先 task build）
+    cmds:
+      - powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-msi.ps1 -Version {{.VERSION}} -SourceDir build/windows-amd64 -OutDir build/msi -Scope perUser
 
   package:
     desc: 三平台打包（CI 负责各平台内核）
