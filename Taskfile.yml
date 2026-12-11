@@ -59,8 +59,9 @@ tasks:
       - go tool mygo build -version {{.VERSION}} -platform windows/amd64,darwin/universal,linux/amd64 -skip-installer
 
   release:
-    desc: 本地出包（tag 与上传需自己确认）
+    desc: 本地出包（系统级 MSI，tag 与上传需自己确认）
     deps: [check, core]
     cmds:
-      - go tool mygo build -version {{.VERSION}}
-      - echo "产物在 build/windows-amd64，发布前先 git tag {{.VERSION}} 并 push"
+      - go tool mygo build -version {{.VERSION}} -skip-installer
+      - powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-msi.ps1 -Version {{.VERSION}} -SourceDir build/windows-amd64 -OutDir build/msi
+      - echo "产物在 build/msi，发布前先本机安装验收，再 git tag {{.VERSION}} 并 push"
