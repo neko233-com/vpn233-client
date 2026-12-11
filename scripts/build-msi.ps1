@@ -126,8 +126,10 @@ $template = @'
       <ComponentRef Id="ApplicationShortcut" />
     </Feature>
     <CustomAction Id="GrantModify" Directory="INSTALLFOLDER" ExeCommand="icacls &quot;[INSTALLFOLDER].&quot; /grant *S-1-5-32-545:(OI)(CI)M" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="UninstallCleanup" FileKey="VPN233Exe" ExeCommand="--uninstall-cleanup" Execute="deferred" Impersonate="no" Return="ignore" />
     <InstallExecuteSequence>
       <Custom Action="GrantModify" After="InstallFiles">NOT Installed OR REINSTALL</Custom>
+      <Custom Action="UninstallCleanup" Before="RemoveFiles">REMOVE="ALL"</Custom>
     </InstallExecuteSequence>
   </Product>
   <Fragment>

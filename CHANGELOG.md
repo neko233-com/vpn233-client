@@ -5,6 +5,7 @@
 - Windows 只发布系统级 MSI：安装到 C:\VPN\VPN233，写入 HKLM，需要管理员权限；不再发布便携 exe、Windows tar.gz 面向用户的便携包，也不再发布 NSIS 安装器。
 - MSI 改用 WiX high 压缩：同一套文件从约 39 MB 降到约 27 MB。
 - MSI 内置 .mygo-files 并保留可写权限，自动更新仍可替换应用文件。
+- MSI 安装时授予 Users 修改目录权限；卸载时运行 --uninstall-cleanup，一并移除 ProgramData helper、计划任务与安装目录。
 - 修复安装器把「应用和功能」版本写死为 0.8.1：现在读取安装后 VPN233.exe 的文件版本。
 - 增加打包校验：build-msi.ps1 输出 MSI 的 SHA-256，方便发布前核对。
 
