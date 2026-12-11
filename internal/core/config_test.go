@@ -140,3 +140,66 @@ rules:
 		}
 	}
 }
+
+func TestPatchConfigAppliesDNSPage(t *testing.T) {
+	body := []byte(`mixed-port: 7770
+dns:
+  enable: true
+  nameserver: [1.1.1.1]
+proxies:
+  - {name: hk, type: ss, server: example.com, port: 443, cipher: aes-128-gcm, password: x}
+rules:
+  - MATCH,DIRECT
+`)
+	out, err := PatchConfig(body, ConfigOptions{
+		MixedPort:      7770,
+		ControllerAddr: "127.0.0.1:7771",
+		IPv6:           true,
+		DNS: DNSPatch{
+			Mode:               "redir-host",
+			IPv6:               true,
+			Nameservers:        []string{"https://dns.alidns.com/dns-query", "223.5.5.5"},
+			Fallback:           []string{"https://dns.google/dns-query"},
+			DefaultNameservers: []string{"223.5.5.5", "2400:3200::1"},
+			Hosts:              map[string]string{"router.lan": "192.168.1.1"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := yaml.Unmarshal(out, &doc); err != nil {
+		t.Fatal(err)
+	}
+	dns, ok := doc["dns"].(map[string]any)
+	if !ok {
+		t.Fatalf("dns missing: %#v", doc["dns"])
+	}
+	if dns["enhanced-mode"] != "redir-host" || dns["ipv6"] != true {
+		t.Fatalf("dns mode/ipv6 = %#v", dns)
+	}
+	if hosts, ok := dns["hosts"].(map[string]any); !ok || hosts["router.lan"] != "192.168.1.1" {
+		t.Fatalf("hosts = %#v", dns["hosts"])
+	}
+}
+
+func TestPatchConfigEnablesIPv6Tun(t *testing.T) {
+	body := []byte(`mixed-port: 7770
+proxies:
+  - {name: hk, type: ss, server: example.com, port: 443, cipher: aes-128-gcm, password: x}
+rules:
+  - MATCH,DIRECT
+`)
+	out, err := PatchConfig(body, ConfigOptions{MixedPort: 7770, ControllerAddr: "127.0.0.1:7771", IPv6: true, Tun: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := yaml.Unmarshal(out, &doc); err != nil {
+		t.Fatal(err)
+	}
+	tun := doc["tun"].(map[string]any)
+	if tun["inet6-address"] == nil {
+		t.Fatal("TUN IPv6 address missing")
+	}
+}

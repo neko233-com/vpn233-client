@@ -83,7 +83,7 @@ func (u *UI) settingsContent(c *ui.Context) {
 					})
 				})
 				ui.Divider(c)
-				settingRow(c, "IPv6", "", func() {
+				settingRow(c, "IPv6", "优先使用 IPv6，减少 IPv4 连接数限制", func() {
 					on := a.Settings.IPv6
 					ui.Switch(c, &on).OnChange(func() {
 						a.Settings.IPv6 = on
@@ -119,7 +119,7 @@ func (u *UI) settingsContent(c *ui.Context) {
 					ui.Column(c).Grow(1).Gap(1).Children(func() {
 						ui.Text(c, "启动页").FontSize(13).Bold()
 					})
-					ui.Select(c, &u.startPage, []string{"首页", "订阅", "节点", "测试", "地图", "连接", "规则", "日志", "进程", "设置"}).Width(124).OnChange(func() {
+					ui.Select(c, &u.startPage, []string{"首页", "订阅", "节点", "测试", "地图", "连接", "规则", "DNS", "日志", "进程", "设置"}).Width(124).OnChange(func() {
 						a.Settings.StartPage = startPageValue(u.startPage)
 						a.Save()
 					})

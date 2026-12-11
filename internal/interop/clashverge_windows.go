@@ -41,7 +41,9 @@ func hide(cmd *exec.Cmd) {
 }
 
 func tasklist() string {
-	out, err := exec.Command("tasklist.exe", "/NH", "/FO", "CSV").Output()
+	cmd := exec.Command("tasklist.exe", "/NH", "/FO", "CSV")
+	hide(cmd)
+	out, err := cmd.Output()
 	if err != nil {
 		return ""
 	}

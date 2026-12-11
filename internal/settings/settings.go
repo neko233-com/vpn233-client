@@ -32,9 +32,50 @@ type Settings struct {
 	ReplaceClashVerge bool   `json:"replaceClashVerge"`
 	Language          string `json:"language"`
 	StartPage         string `json:"startPage"`
+	DNS               DNS    `json:"dns"`
 	CorePath          string `json:"corePath"`
 	Secret            string `json:"secret"`
 	ActiveProfile     string `json:"activeProfile"`
+}
+
+// DNS keeps the resolver overrides the DNS page writes into runtime.yaml.
+type DNS struct {
+	Mode               string            `json:"mode"` // fake-ip or redir-host
+	IPv6               bool              `json:"ipv6"`
+	Nameservers        []string          `json:"nameservers"`
+	Fallback           []string          `json:"fallback"`
+	DefaultNameservers []string          `json:"defaultNameservers"`
+	Hosts              map[string]string `json:"hosts"`
+}
+
+// RecommendedDNS is the default a fresh install and the DNS page use: two
+// domestic DoH resolvers plus plain IPv4/IPv6 fallbacks. DoH survives DNS
+// poisoning better than UDP 53; the plain entries cover networks that block
+// DoH entirely.
+func RecommendedDNS() DNS {
+	return DNS{
+		Mode: "fake-ip",
+		IPv6: true,
+		Nameservers: []string{
+			"https://dns.alidns.com/dns-query",
+			"https://doh.pub/dns-query",
+			"223.5.5.5",
+			"119.29.29.29",
+		},
+		Fallback: []string{
+			"https://dns.google/dns-query",
+			"https://cloudflare-dns.com/dns-query",
+			"1.1.1.1",
+			"8.8.8.8",
+		},
+		DefaultNameservers: []string{
+			"223.5.5.5",
+			"119.29.29.29",
+			"2400:3200::1",
+			"2402:4e00::",
+		},
+		Hosts: map[string]string{},
+	}
 }
 
 // Default returns the settings of a fresh install.
@@ -42,6 +83,7 @@ func Default() Settings {
 	return Settings{
 		MixedPort:      7770,
 		ControllerPort: 7771,
+		IPv6:           true,
 		Mode:           "rule",
 		LogLevel:       "info",
 		AutoUpdate:     true,
@@ -49,6 +91,7 @@ func Default() Settings {
 		UpdateHours:    12,
 		Language:       "zh",
 		StartPage:      "home",
+		DNS:            RecommendedDNS(),
 		Secret:         NewSecret(),
 		// A desktop proxy is expected to be there after a reboot; the login
 		// item is written on first launch and can still be switched off.
@@ -123,12 +166,42 @@ func (s *Settings) normalize() {
 		s.Language = "zh"
 	}
 	switch s.StartPage {
-	case "home", "proxies", "map", "connections", "profiles", "rules", "logs", "tests", "processes", "settings":
+	case "home", "proxies", "map", "connections", "profiles", "rules", "logs", "tests", "processes", "dns", "settings":
 	default:
 		s.StartPage = d.StartPage
 	}
+	s.normalizeDNS()
 	if s.Secret == "" {
 		s.Secret = NewSecret()
+	}
+}
+
+// normalizeDNS fills missing resolver fields and clamps the mode. Empty lists
+// are treated as "use recommended" so a hand-edited settings.json cannot
+// leave the core with no nameserver.
+func (s *Settings) normalizeDNS() {
+	d := RecommendedDNS()
+	switch s.DNS.Mode {
+	case "fake-ip", "redir-host":
+	default:
+		s.DNS.Mode = d.Mode
+	}
+	if len(s.DNS.Nameservers) == 0 {
+		s.DNS.Nameservers = d.Nameservers
+	}
+	if len(s.DNS.Fallback) == 0 {
+		s.DNS.Fallback = d.Fallback
+	}
+	if len(s.DNS.DefaultNameservers) == 0 {
+		s.DNS.DefaultNameservers = d.DefaultNameservers
+	}
+	if s.DNS.Hosts == nil {
+		s.DNS.Hosts = map[string]string{}
+	}
+	if !s.IPv6 {
+		// An explicit IPv4-only setting wins; a missing field keeps the
+		// recommended IPv6-on default from Default().
+		s.DNS.IPv6 = false
 	}
 }
 

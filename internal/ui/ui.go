@@ -22,6 +22,7 @@ const (
 	PageRules       = "rules"
 	PageLogs        = "logs"
 	PageTests       = "tests"
+	PageDNS         = "dns"
 	PageProcesses   = "processes"
 	PageSettings    = "settings"
 )
@@ -55,12 +56,17 @@ type UI struct {
 	connQuery string
 	connTab   int
 
-	mapRegion  string
-	mapYaw     float64
-	mapYawSet  bool
-	mapSort    string
-	mapDragged bool
-	startPage  string
+	mapRegion      string
+	mapYaw         float64
+	dnsLoaded      bool
+	dnsNameservers string
+	dnsFallback    string
+	dnsDefault     string
+	dnsHosts       string
+	mapYawSet      bool
+	mapSort        string
+	mapDragged     bool
+	startPage      string
 
 	addOpen  bool
 	addName  string
@@ -116,7 +122,7 @@ func (u *UI) Attach(w *mygo.Window) { u.win = w }
 // StartPage returns the configured landing page when it is valid.
 func StartPage(page string) string {
 	switch page {
-	case PageHome, PageProxies, PageMap, PageConnections, PageTraffic, PageProfiles, PageRules, PageLogs, PageTests, PageProcesses, PageSettings:
+	case PageHome, PageProxies, PageMap, PageConnections, PageTraffic, PageProfiles, PageRules, PageLogs, PageTests, PageDNS, PageProcesses, PageSettings:
 		return page
 	}
 	return PageHome
@@ -140,6 +146,8 @@ func startPageLabel(page string) string {
 		return "日志"
 	case PageTests:
 		return "测试"
+	case PageDNS:
+		return "DNS"
 	case PageProcesses:
 		return "进程"
 	case PageSettings:
@@ -167,6 +175,8 @@ func startPageValue(label string) string {
 		return PageLogs
 	case "测试":
 		return PageTests
+	case "DNS":
+		return PageDNS
 	case "进程":
 		return PageProcesses
 	case "设置":
@@ -243,6 +253,8 @@ func (u *UI) View(c *ui.Context) {
 							u.profiles(c)
 						case PageTests:
 							u.serviceTests(c)
+						case PageDNS:
+							u.dns(c)
 						case PageProcesses:
 							u.processes(c)
 						case PageSettings:
@@ -286,6 +298,7 @@ func (u *UI) sidebar(c *ui.Context) {
 			u.navItem(c, PageConnections, iconLink, "连接", badge)
 			u.navItem(c, PageTraffic, iconSignal, "流量", "")
 			u.navItem(c, PageRules, iconRules, "规则", "")
+			u.navItem(c, PageDNS, iconGlobe, "DNS", "")
 			u.navItem(c, PageLogs, iconLogs, "日志", "")
 			u.navItem(c, PageProcesses, iconProcess, "进程", "")
 			u.navItem(c, PageSettings, iconGear, "设置", "")
@@ -441,6 +454,8 @@ func (u *UI) pageTitle() (string, string) {
 		return "日志", ""
 	case PageTests:
 		return "测试", ""
+	case PageDNS:
+		return "DNS", "解析、IPv6 与自定义记录"
 	case PageProcesses:
 		return "进程", ""
 	case PageSettings:

@@ -254,7 +254,9 @@ func (m *Manager) Version() (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, m.BinPath, "-v").CombinedOutput()
+	cmd := exec.CommandContext(ctx, m.BinPath, "-v")
+	hideWindow(cmd)
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return "", err
 	}

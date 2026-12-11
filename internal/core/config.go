@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -17,7 +18,33 @@ type ConfigOptions struct {
 	AllowLAN       bool
 	IPv6           bool
 	Tun            bool
+	DNS            DNSPatch
 }
+
+// DNSPatch is the resolver block the DNS page owns. Empty lists fall back to
+// the recommended defaults so a config reload never leaves the core without a
+// nameserver.
+type DNSPatch struct {
+	Mode               string
+	IPv6               bool
+	Nameservers        []string
+	Fallback           []string
+	DefaultNameservers []string
+	Hosts              map[string]string
+}
+
+// empty reports whether the caller left the resolver block alone. The app
+// always sends the DNS page's settings; tests and config-only callers can
+// pass zero to preserve a profile's own DNS.
+func (d DNSPatch) empty() bool {
+	return d.Mode == "" && !d.IPv6 && len(d.Nameservers) == 0 && len(d.Fallback) == 0 && len(d.DefaultNameservers) == 0 && len(d.Hosts) == 0
+}
+
+var (
+	recommendedNameservers = []string{"https://dns.alidns.com/dns-query", "https://doh.pub/dns-query", "223.5.5.5", "119.29.29.29"}
+	recommendedFallback    = []string{"https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query", "1.1.1.1", "8.8.8.8"}
+	recommendedDefaultDNS  = []string{"223.5.5.5", "119.29.29.29", "2400:3200::1", "2402:4e00::"}
+)
 
 // PatchConfig rewrites a profile's YAML with the app's runtime values while
 // keeping proxies, providers, groups and rules untouched.
@@ -63,13 +90,39 @@ func PatchConfig(body []byte, o ConfigOptions) ([]byte, error) {
 	profile["store-selected"] = true
 	doc["profile"] = profile
 
-	if _, ok := doc["dns"]; !ok {
+	if !o.DNS.empty() {
+		dns := map[string]any{
+			"enable":             true,
+			"ipv6":               o.DNS.IPv6 && o.IPv6,
+			"enhanced-mode":      firstNonEmpty(o.DNS.Mode, "fake-ip"),
+			"fake-ip-range":      "198.18.0.1/16",
+			"nameserver":         nonEmptyList(o.DNS.Nameservers, recommendedNameservers),
+			"fallback":           nonEmptyList(o.DNS.Fallback, recommendedFallback),
+			"default-nameserver": nonEmptyList(o.DNS.DefaultNameservers, recommendedDefaultDNS),
+			"fallback-filter":    map[string]any{"geoip": true, "geoip-code": "CN", "ipcidr": []string{"240.0.0.0/4"}},
+		}
+		if len(o.DNS.Hosts) > 0 {
+			hosts := map[string]any{}
+			for k, v := range o.DNS.Hosts {
+				if k = strings.TrimSpace(k); k != "" && strings.TrimSpace(v) != "" {
+					hosts[k] = strings.TrimSpace(v)
+				}
+			}
+			if len(hosts) > 0 {
+				dns["hosts"] = hosts
+			}
+		}
+		doc["dns"] = dns
+	} else if _, ok := doc["dns"]; !ok {
+		// A profile without DNS gets a safe default. A profile that already
+		// has DNS keeps it until the user opens the DNS page and applies an
+		// override.
 		doc["dns"] = map[string]any{
 			"enable":        true,
 			"ipv6":          o.IPv6,
 			"enhanced-mode": "fake-ip",
 			"fake-ip-range": "198.18.0.1/16",
-			"nameserver":    []string{"223.5.5.5", "119.29.29.29", "8.8.8.8"},
+			"nameserver":    recommendedNameservers,
 		}
 	}
 
@@ -95,6 +148,11 @@ func PatchConfig(body []byte, o ConfigOptions) ([]byte, error) {
 		tun["auto-route"] = true
 		tun["auto-detect-interface"] = true
 		tun["dns-hijack"] = []string{"any:53"}
+		if o.IPv6 {
+			if _, ok := tun["inet6-address"]; !ok {
+				tun["inet6-address"] = []string{"fdfe:dcba:9876::1/126"}
+			}
+		}
 	}
 	doc["tun"] = tun
 
@@ -103,4 +161,24 @@ func PatchConfig(body []byte, o ConfigOptions) ([]byte, error) {
 		return nil, fmt.Errorf("encode config: %w", err)
 	}
 	return out, nil
+}
+
+func nonEmptyList(v []string, fallback []string) []string {
+	out := make([]string, 0, len(v))
+	for _, s := range v {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	if len(out) == 0 {
+		return fallback
+	}
+	return out
+}
+
+func firstNonEmpty(v, fallback string) string {
+	if strings.TrimSpace(v) == "" {
+		return fallback
+	}
+	return v
 }

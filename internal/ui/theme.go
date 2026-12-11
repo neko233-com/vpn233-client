@@ -107,7 +107,7 @@ func pageGroup(page string) string {
 		return groupPolicy
 	case PageLogs, PageProcesses:
 		return groupDiag
-	case PageSettings:
+	case PageDNS, PageSettings:
 		return groupSystem
 	}
 	return groupHome

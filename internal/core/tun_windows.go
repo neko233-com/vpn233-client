@@ -99,6 +99,20 @@ func (m *Manager) startElevated(ctx context.Context, configPath string) error {
 			return fmt.Errorf("启动虚拟网卡内核：%w", e)
 		}
 	}
+	// Task Scheduler occasionally starts the hidden helper but the helper
+	// exits before it writes tun.pid (antivirus scan, a stale task token, or
+	// a previous helper still winding down). Retry once: a manual retry has
+	// always recovered, and this keeps the VPN switch from failing silently.
+	if !m.waitTunPID(6 * time.Second) {
+		_ = endScheduledTask()
+		time.Sleep(400 * time.Millisecond)
+		if e := runScheduledTask(); e != nil {
+			return fmt.Errorf("重新启动虚拟网卡内核：%w", e)
+		}
+		if !m.waitTunPID(8 * time.Second) {
+			return errors.New("虚拟网卡内核没有启动，请重试")
+		}
+	}
 
 	m.mu.Lock()
 	m.cmd = nil
@@ -116,6 +130,7 @@ func (m *Manager) startElevated(ctx context.Context, configPath string) error {
 
 func (m *Manager) watchElevated() {
 	start := time.Now()
+	hadPID := false
 	for {
 		m.mu.Lock()
 		running, task := m.running, m.tunTask
@@ -125,6 +140,7 @@ func (m *Manager) watchElevated() {
 		}
 		pid := readIntFile(m.tunPIDPath())
 		if pid > 0 {
+			hadPID = true
 			m.mu.Lock()
 			m.pid = pid
 			m.mu.Unlock()
@@ -134,9 +150,30 @@ func (m *Manager) watchElevated() {
 				m.tunTask = false
 				m.pid = 0
 				m.lastErr = "内核进程已退出"
+				stopping := m.stopping
+				cb := m.onExit
 				m.mu.Unlock()
+				if cb != nil && !stopping {
+					cb("内核进程已退出")
+				}
 				return
 			}
+		} else if hadPID {
+			// The helper removes tun.pid as it cleans up, so a vanished pid
+			// after one existed is the core exiting, not the helper failing
+			// before it started. Tell the app so it can auto-restart.
+			m.mu.Lock()
+			m.running = false
+			m.tunTask = false
+			m.pid = 0
+			m.lastErr = "内核进程已退出"
+			stopping := m.stopping
+			cb := m.onExit
+			m.mu.Unlock()
+			if cb != nil && !stopping {
+				cb("内核进程已退出")
+			}
+			return
 		} else if time.Since(start) > 30*time.Second {
 			// The helper never wrote a pid: it failed before starting mihomo.
 			m.mu.Lock()
@@ -148,6 +185,17 @@ func (m *Manager) watchElevated() {
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
+}
+
+func (m *Manager) waitTunPID(timeout time.Duration) bool {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if readIntFile(m.tunPIDPath()) > 0 {
+			return true
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return false
 }
 
 func (m *Manager) stopElevated() error {

@@ -18,6 +18,7 @@
 - **订阅**：远程订阅、本地 YAML、自动更新、手动更新、流量与到期字段读取；每个远程订阅可单独开关自动更新，并选择 6 小时到 7 天的间隔。
 - **代理**：策略组列表、当前节点、节点测速、节点搜索、切换即时生效；内核随应用常驻，策略组默认自动选中第一个可用节点，节点页没有“连接”这一步。
 - **地图**：正射投影地球仪，按住左右拖动旋转，双击复位；按节点名称离线定位城市。地区圆点可直接点击选中（悬停高亮+城市名），右侧分布按默认/延迟/地区/节点数排序，点当前地区再切最快节点。
+- **DNS**：原生 IPv6、Fake-IP/兼容模式、DoH/DoT 主备 DNS、默认 DNS 与自定义 Hosts；DNS 页可一键恢复推荐或切换国内/全球 DoH。
 - **测试**：经当前出口并发测试 Google、ChatGPT、Claude、Gemini、YouTube、GitHub 等服务，读取轻量 `robots.txt` / `generate_204` 端点，显示 HTTP 状态、延迟与真实错误分类；4xx 显示「有响应」，5xx/超时/DNS/TLS/拒连分别标注。
 - **进程**：显示 VPN233 与 mihomo 的 PID、内存、运行时长；支持结束内核、重启内核、隐藏到托盘与退出应用。
 - **连接**：实时连接表、每连接上下行速度、过滤、单条关闭与全部关闭；关闭后保留最近 300 条历史、关闭时间与最终流量，可切到「已关闭」查看或清空。
@@ -26,9 +27,9 @@
 - **一键开启 VPN**：全局接管，安装阶段注册 helper，运行时零 UAC，安装器一次管理员授权。开启前若 Clash Verge 在跑，先停它的服务、结束内核与窗口并置为按需启动，同一时刻只留一个隧道。
 - **桌面**：托盘常驻、关闭到托盘、单实例、第二次点开图标唤起已有窗口、默认开机启动并显示前台主窗口（登录项随安装路径自愈，Windows 注册表 / macOS LaunchAgent / Linux XDG autostart）、内核随应用启动（可关）、`--hidden` 静默启动。
 - **自动更新**：启动后后台检查 GitHub Release，设置页可手动检查、自动检查、自动下载安装；更新包用 Ed25519 签名，替换安装目录时保留订阅与设置。
-- **安装方式**：Windows 只提供系统级 MSI。双击 `VPN233-<版本>-x64.msi`，确认一次 Windows UAC 后自动安装，没有下一步；固定安装到 `C:\VPN\VPN233`。不再提供便携包或 NSIS 安装器。
+- **安装方式**：Windows 只提供系统级 MSI。双击 `VPN233-<版本>-x64.msi`，确认一次 Windows UAC 后自动安装、注册虚拟网卡 helper 并启动，没有下一步；固定安装到 `C:\VPN\VPN233`。不再提供便携包或 NSIS 安装器。
 - **内核**：安装包内置固定 mihomo `v1.19.34`，首次启动释放到数据目录并常驻运行（只读节点/规则/日志，不接管流量）；开关就是「开启 VPN／关闭 VPN」，「关闭 VPN」只取消接管、不停内核；缺失时自动下载，也支持自定义路径；连续轮询失败会显示内核无响应/已退出，可直接重启恢复。
-- **界面**：黑白灰骨架 + 一个蓝强调色的原生侧边栏与卡片，10 个页面；顶栏常驻 VPN 开关，首页首屏也有大号开关，不用滚动；正文放大一档，浅色 / 深色跟随系统，无 WebView。
+- **界面**：黑白灰骨架 + 一个蓝强调色的原生侧边栏与卡片，11 个页面；顶栏常驻 VPN 开关，首页首屏也有大号开关，不用滚动；正文放大一档，浅色 / 深色跟随系统，无 WebView。
 
 ## 下载
 
@@ -36,7 +37,7 @@
 
 | 平台 | 文件 |
 | --- | --- |
-| Windows x64 | `VPN233-0.9.21-x64.msi`（系统级 MSI，含内核，需要管理员） |
+| Windows x64 | `VPN233-0.9.22-x64.msi`（系统级 MSI，含内核，需要管理员） |
 | macOS Universal | `vpn233-0.8.1.dmg`（实验性） |
 | Linux amd64 | `vpn233_0.8.1_amd64.deb` / `vpn233-0.8.1-1.x86_64.rpm` / `vpn233-0.8.1-linux-amd64.tar.gz`（实验性） |
 
@@ -81,7 +82,7 @@ go tool mygo dev          # 热重载开发
 go test ./...             # 视图与配置测试
 go tool mygo vet .        # UI 生命周期检查
 go tool mygo build -skip-installer  # 本机出包（Windows 再用 MSI 脚本）
-.\scripts\build-msi.ps1 -Version v0.9.21   # 本机 MSI（Windows 安装验收）
+.\scripts\build-msi.ps1 -Version v0.9.22   # 本机 MSI（Windows 安装验收）
 ```
 
 也可以用 [go-task](https://taskfile.dev)：
@@ -95,7 +96,7 @@ task msi                  # 本机 MSI（build/windows-amd64 已存在时）
 
 ## 设计规范与 OpenSpec
 
-- 界面契约在 [DESIGN.md](DESIGN.md)：黑白骨架 + 强调色 token、间距、组件状态、10 个页面骨架、空状态与反模式。新增页面先读它，再改 `internal/ui/theme.go` 和页面。
+- 界面契约在 [DESIGN.md](DESIGN.md)：黑白骨架 + 强调色 token、间距、组件状态、11 个页面骨架、空状态与反模式。新增页面先读它，再改 `internal/ui/theme.go` 和页面。
 - OpenSpec 入口在 `openspec/`：`openspec list`、`openspec show 2026-12-06-v04-vercel-ui`、`openspec validate --all --strict --concurrency 32`。
 - 32 并发开发规则在 `.agents/parallel/lanes.md`；一条 lane 只写自己的文件，`L00` 只做合并与最终门禁。
 - 只借鉴 OpenDesign 的 `DESIGN.md` 方法，不引入 Electron/HTML 运行时；评估见 `docs/design/open-design-evaluation.md`。
@@ -129,10 +130,10 @@ openspec/                  spec-driven 变更与能力规范
 
 ```powershell
 task check
-go tool mygo build -version v0.9.21 -skip-installer
-.\scripts\build-msi.ps1 -Version v0.9.21   # Windows 本机安装验收
+go tool mygo build -version v0.9.22 -skip-installer
+.\scripts\build-msi.ps1 -Version v0.9.22   # Windows 本机安装验收
 # 安装 MSI 并验证 VPN 开关、节点、测试、托盘后：
-git tag v0.9.21
+git tag v0.9.22
 git push origin main --tags
 ```
 

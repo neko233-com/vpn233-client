@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.22 — 安装后自动注册与启动
+
+- Windows 系统级 MSI 增加两个 WiX 自定义动作：安装时注册当前用户的虚拟网卡 helper，安装完成后以普通用户权限启动 VPN233；用户只需在开始时确认一次 UAC。
+- 不再需要单独的自制 Setup.exe；安装、helper 注册、启动全部由 WiX MSI 完成。
+- 卸载仍执行 --uninstall-cleanup，清理 helper、计划任务和安装目录。
+- 新增 DNS 页：原生 IPv6、Fake-IP/兼容模式、主/备/默认 DNS（IP、DoH、DoT）、自定义 Hosts；支持一键恢复推荐、国内 DoH、全球 DoH，保存后热重载内核。
+- IPv6 默认开启：顶层 ipv6、dns.ipv6、AAAA 解析与 TUN IPv6 一起生效，优先使用 IPv6 降低 IPv4 连接数限制。
+- 修复 TUN helper 偶发启动失败：首次没有写出 tun.pid 时自动结束并重试一次，避免“VPN 开着但界面连不上内核”。
+- 修复内核被结束后不自动重启：TUN helper 清理 tun.pid 时现在会通知 app；重启失败自动重试一次并写入日志。
+- 修复偶发黑窗：mihomo -v 版本探测与 Clash Verge 的 tasklist 探测全部隐藏窗口。
+
 ## 0.9.21 — 系统级 MSI、体积与安装信息修正
 
 - Windows 只发布系统级 MSI：安装到 C:\VPN\VPN233，写入 HKLM，需要管理员权限；不再发布便携 exe、Windows tar.gz 面向用户的便携包，也不再发布 NSIS 安装器。

@@ -133,9 +133,13 @@ $template = @'
     </Feature>
     <CustomAction Id="GrantModify" Directory="INSTALLFOLDER" ExeCommand="icacls &quot;[INSTALLFOLDER].&quot; /grant *S-1-5-32-545:(OI)(CI)M" Execute="deferred" Impersonate="no" Return="ignore" />
     <CustomAction Id="UninstallCleanup" FileKey="VPN233Exe" ExeCommand="--uninstall-cleanup" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="InstallTunTask" FileKey="VPN233Exe" ExeCommand="--install-tun-task --data &quot;[AppDataFolder]VPN233&quot; --sid &quot;[UserSID]&quot;" Execute="immediate" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="LaunchApp" Directory="INSTALLFOLDER" ExeCommand="explorer.exe &quot;[INSTALLFOLDER]VPN233.exe&quot;" Execute="immediate" Impersonate="yes" Return="asyncNoWait" />
     <InstallExecuteSequence>
       <Custom Action="GrantModify" After="InstallFiles">NOT Installed OR REINSTALL</Custom>
+      <Custom Action="InstallTunTask" After="InstallFiles">NOT Installed</Custom>
       <Custom Action="UninstallCleanup" Before="RemoveFiles">REMOVE="ALL"</Custom>
+      <Custom Action="LaunchApp" After="InstallFinalize">NOT Installed</Custom>
     </InstallExecuteSequence>
   </Product>
   <Fragment>

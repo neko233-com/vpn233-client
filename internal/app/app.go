@@ -318,6 +318,18 @@ func (a *App) client() *core.Client {
 	return core.NewClient(fmt.Sprintf("127.0.0.1:%d", a.ControllerPort()), a.Settings.Secret)
 }
 
+func (a *App) dnsPatch() core.DNSPatch {
+	d := a.Settings.DNS
+	return core.DNSPatch{
+		Mode:               d.Mode,
+		IPv6:               d.IPv6,
+		Nameservers:        d.Nameservers,
+		Fallback:           d.Fallback,
+		DefaultNameservers: d.DefaultNameservers,
+		Hosts:              d.Hosts,
+	}
+}
+
 func (a *App) configOptions() core.ConfigOptions {
 	return core.ConfigOptions{
 		MixedPort:      a.MixedPort(),
@@ -328,6 +340,7 @@ func (a *App) configOptions() core.ConfigOptions {
 		AllowLAN:       a.Settings.AllowLAN,
 		IPv6:           a.Settings.IPv6,
 		Tun:            a.Settings.Tun,
+		DNS:            a.dnsPatch(),
 	}
 }
 
@@ -403,6 +416,7 @@ func (a *App) Start() {
 			if err != nil {
 				a.LastError = err.Error()
 				a.Notify("启动失败：" + firstLine(err.Error()))
+				a.enqueueLog("app", "内核启动失败："+firstLine(err.Error()))
 				return
 			}
 			a.Running = true
@@ -455,6 +469,11 @@ func pickPort(want int, avoid int) int {
 // bootCore prepares the runtime config and starts the process, waiting for
 // its API. It runs off the main thread and touches no UI state.
 func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
+	// A restart can reach here while the old process is still shutting down;
+	// starting a second core on the same config would fail with a busy port.
+	if a.Core.Running() {
+		_ = a.Core.Stop()
+	}
 	wantMixed, wantCtrl := s.MixedPort, s.ControllerPort
 	// Ports other proxy clients own by default are never taken, even when they
 	// happen to be free right now: Clash Verge can start later and would then
@@ -516,6 +535,7 @@ func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 		AllowLAN:       s.AllowLAN,
 		IPv6:           s.IPv6,
 		Tun:            s.Tun,
+		DNS:            a.dnsPatch(),
 	}
 	patched, err := core.PatchConfig(body, opts)
 	if err != nil {
@@ -744,12 +764,18 @@ func (a *App) Restart() {
 		}
 		s := a.Settings
 		version, err := a.bootCore(s, p)
+		if err != nil {
+			a.enqueueLog("app", "内核重启失败，重试一次："+firstLine(err.Error()))
+			time.Sleep(800 * time.Millisecond)
+			version, err = a.bootCore(s, p)
+		}
 		a.post(func() {
 			a.Busy = false
 			if err != nil {
 				a.Running = false
 				a.LastError = err.Error()
 				a.Notify("重启失败：" + firstLine(err.Error()))
+				a.enqueueLog("app", "内核重启失败："+firstLine(err.Error()))
 				return
 			}
 			a.Running = true
@@ -1308,6 +1334,14 @@ func (a *App) reloadCore() bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	return a.client().Reload(ctx, path) == nil
+}
+
+// ApplyDNS hot-reloads the runtime config after the DNS page changes
+// resolvers. A stopped core picks the settings up on its next start.
+func (a *App) ApplyDNS() {
+	if a.Running {
+		a.reloadActive()
+	}
 }
 
 // reloadActive swaps the running config for the updated active profile.
