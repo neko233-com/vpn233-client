@@ -217,7 +217,7 @@ func (u *UI) View(c *ui.Context) {
 			u.header(c)
 			switch u.Page {
 			case PageProxies, PageMap, PageConnections, PageTraffic, PageRules, PageLogs:
-				ui.Column(c).Grow(1).FillHeight().Padding(18, 22).Children(func() {
+				ui.Column(c).Grow(1).FillHeight().Padding(20, 24).Children(func() {
 					switch u.Page {
 					case PageProxies:
 						u.proxies(c)
@@ -235,7 +235,7 @@ func (u *UI) View(c *ui.Context) {
 				})
 			default:
 				ui.Scroll(c).Grow(1).Children(func() {
-					ui.Column(c).Padding(18, 22).Gap(14).FillWidth().Children(func() {
+					ui.Column(c).Padding(20, 24).Gap(16).FillWidth().Children(func() {
 						switch u.Page {
 						case PageHome:
 							u.dashboard(c)
@@ -258,13 +258,13 @@ func (u *UI) View(c *ui.Context) {
 
 func (u *UI) sidebar(c *ui.Context) {
 	t := c.Theme()
-	ui.Column(c).Width(204).FillHeight().Background(t.Surface).Padding(12, 12).Gap(8).Children(func() {
+	ui.Column(c).Width(216).FillHeight().Background(t.Surface).Padding(14, 14).Gap(10).Children(func() {
 		ui.Row(c).Padding(4, 8).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Size(32, 32).Radius(9).Background(t.Inverse).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Icon(c, iconLogo).FontSize(19).TextColor(t.InverseText)
+				ui.Icon(c, iconLogo).FontSize(22).TextColor(t.InverseText)
 			})
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "VPN233").FontSize(15).Bold()
+				ui.Text(c, "VPN233").FontSize(17).Bold()
 				version := mygo.App.Version()
 				if version == "" || version == "0.0.0" {
 					version = "dev"
@@ -297,12 +297,12 @@ func (u *UI) sidebar(c *ui.Context) {
 		ui.Row(c).FillWidth().Gap(10).Children(func() {
 			ui.Column(c).Grow(1).Gap(1).Children(func() {
 				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, iconUpload).FontSize(10).TextColor(up.Base)
-					ui.Text(c, formatSpeed(u.A.UpSpeed)).FontSize(11).TextColor(t.Text)
+					ui.Icon(c, iconUpload).FontSize(12).TextColor(up.Base)
+					ui.Text(c, formatSpeed(u.A.UpSpeed)).FontSize(13).TextColor(t.Text)
 				})
 				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, iconDownload).FontSize(10).TextColor(down.Base)
-					ui.Text(c, formatSpeed(u.A.DownSpeed)).FontSize(11).TextColor(t.Text)
+					ui.Icon(c, iconDownload).FontSize(12).TextColor(down.Base)
+					ui.Text(c, formatSpeed(u.A.DownSpeed)).FontSize(13).TextColor(t.Text)
 				})
 			})
 			ui.Column(c).Gap(1).AlignItems(ui.End).Children(func() {
@@ -321,9 +321,9 @@ func (u *UI) sidebar(c *ui.Context) {
 				}
 				ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
 					dot(c, state, 6)
-					ui.Text(c, label).FontSize(10).TextColor(t.TextMuted)
+					ui.Text(c, label).FontSize(12).TextColor(t.TextMuted)
 				})
-				ui.Text(c, fmt.Sprintf("%d 连接", u.A.Connections)).FontSize(10).TextColor(t.TextMuted)
+				ui.Text(c, fmt.Sprintf("%d 连接", u.A.Connections)).FontSize(12).TextColor(t.TextMuted)
 			})
 		})
 	})
@@ -331,26 +331,28 @@ func (u *UI) sidebar(c *ui.Context) {
 
 func (u *UI) navItem(c *ui.Context, page string, icon *ui.SVG, label, badge string) {
 	t := c.Theme()
-	tone := groupTone(c, pageGroup(page))
 	active := u.Page == page
+	accent := blueInk(c).Base
 	bg := ui.Transparent
 	fg := t.TextMuted
+	iconColor := t.TextMuted
 	bar := ui.Transparent
 	if active {
-		bg = tone.Soft
-		fg = tone.Base
-		bar = tone.Base
+		bg = t.SurfaceHover
+		fg = t.Text
+		iconColor = accent
+		bar = accent
 	}
 	row := ui.Row(c.Key("nav-"+page)).FillWidth().Height(40).Padding(8, 12).Radius(9).Gap(8).AlignItems(ui.Center).Background(bg).Children(func() {
 		ui.Column(c).Width(3).Height(18).Radius(2).Background(bar)
-		ui.Icon(c, icon).FontSize(16).TextColor(tone.Base)
-		labelEl := ui.Text(c, label).FontSize(12.5).TextColor(fg)
+		ui.Icon(c, icon).FontSize(18).TextColor(iconColor)
+		labelEl := ui.Text(c, label).FontSize(14).TextColor(fg)
 		if active {
 			labelEl.Bold()
 		}
 		ui.Spacer(c).Grow(1)
 		if badge != "" {
-			pill(c, badge, tone.Base, tone.Soft)
+			pill(c, badge, t.TextMuted, t.Surface)
 		}
 	})
 	if !active && row.Hovered() {
@@ -364,77 +366,52 @@ func (u *UI) navItem(c *ui.Context, page string, icon *ui.SVG, label, badge stri
 func (u *UI) header(c *ui.Context) {
 	t := c.Theme()
 	title, sub := u.pageTitle()
-	ui.Row(c).FillWidth().Padding(18, 22).Gap(12).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).FillWidth().Padding(20, 24).Gap(16).AlignItems(ui.Center).Children(func() {
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Width(3).Height(30).Radius(2).Background(groupTone(c, pageGroup(u.Page)).Base)
+			ui.Column(c).Width(4).Height(34).Radius(2).Background(blueInk(c).Base)
 			ui.Column(c).Gap(1).Children(func() {
-				ui.Text(c, title).FontSize(21).Bold()
-				ui.Text(c, sub).FontSize(11).TextColor(t.TextMuted).SingleLine()
+				ui.Text(c, title).FontSize(23).Bold()
+				ui.Text(c, sub).FontSize(13).TextColor(t.TextMuted).SingleLine()
 			})
 		})
 		ui.Spacer(c).Grow(1)
-		if u.Page == PageHome || u.Page == PageProxies || u.Page == PageMap {
+		// The mode selector lives in the home hero card, so the top bar only
+		// repeats it on pages where there is no hero.
+		if u.Page == PageProxies || u.Page == PageMap {
 			mode := modeIndex(u.A.Settings.Mode)
-			if segmented(c, groupRoute, &mode, "规则", "全局", "直连").Width(186).Changed() {
+			if segmented(c, groupRoute, &mode, "规则", "全局", "直连").Width(210).Changed() {
 				u.A.SetMode(modeFromIndex(mode))
 			}
 		}
+		// One control that matters stays in the top bar on every page:
+		// no scrolling, no hunting for a button at the bottom of a card.
 		takeover := u.A.Settings.Tun
-		// Only two states exist for the user: the VPN is on and all traffic
-		// runs through it, or it is off and traffic goes out directly. How the
-		// tunnel is built is our business, never a word the user has to learn.
 		status := "VPN 未开启"
 		color := t.TextMuted
-		bg := t.SurfaceHover
 		switch {
 		case u.A.CoreError != "":
-			status = "VPN 异常"
-			color, bg = t.Danger, t.Danger.Alpha(0.14)
+			status, color = "VPN 异常", t.Danger
 		case u.A.Busy:
-			status = "处理中"
-			color, bg = t.Warning, t.Warning.Alpha(0.14)
+			status, color = "处理中", t.Warning
 		case takeover && u.A.Running:
-			status = "VPN 已开启"
-			color, bg = t.Success, t.Success.Alpha(0.14)
+			status, color = "VPN 已开启", t.Success
 		case takeover:
-			status = "内核未运行"
-			color, bg = t.Warning, t.Warning.Alpha(0.14)
+			status, color = "内核未运行", t.Warning
 		}
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Padding(4, 9).Radius(20).Background(bg).Children(func() {
-			dot(c, color, 6)
-			ui.Text(c, status).FontSize(10).TextColor(color)
+		on := takeover
+		ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(6, 12).Radius(10).
+			Background(t.Surface).Border(1, t.Border).Children(func() {
+			dot(c, color, 8)
+			ui.Text(c, status).FontSize(14).Bold().TextColor(color)
+			ui.Switch(c, &on).Width(44).Height(24).Tooltip("开启后全部流量走 VPN；关闭后恢复直连").
+				Disabled(u.A.Busy || u.A.Installing).
+				OnChange(func() { u.A.Takeover() })
 		})
-		// One switch, one meaning: the VPN is on or off. Solid while it is off
-		// (the one thing worth doing), quiet outline while it is on, so the bar
-		// never reads as "cancel".
-		if u.Page != PageProxies {
-			label := "开启 VPN"
-			if takeover {
-				label = "关闭 VPN"
-			}
-			if u.A.Busy {
-				label = "处理中…"
-			}
-			tip := "开启后全部流量走 VPN"
-			if takeover {
-				tip = "关闭后恢复直连"
-			}
-			var btn ui.Element
-			if takeover {
-				btn = ui.Button(c, label)
-			} else {
-				btn = ui.PrimaryButton(c, label)
-			}
-			btn = btn.Width(96).Tooltip(tip).Disabled(u.A.Busy || u.A.Installing)
-			if btn.Clicked() {
-				u.A.Takeover()
-			}
-		}
 	})
 	if u.A.CoreError != "" {
 		ui.Row(c).FillWidth().Padding(10, 22).Gap(8).AlignItems(ui.Center).Background(t.Danger.Alpha(0.08)).Radius(10).Children(func() {
-			ui.Icon(c, iconShield).FontSize(12).TextColor(t.Danger)
-			ui.Text(c, "内核状态异常："+u.A.CoreError).FontSize(10).TextColor(t.Danger).Grow(1).SingleLine()
+			ui.Icon(c, iconShield).FontSize(14).TextColor(t.Danger)
+			ui.Text(c, "内核状态异常："+u.A.CoreError).FontSize(12).TextColor(t.Danger).Grow(1).SingleLine()
 			if ui.Button(c, "查看进程").Clicked() {
 				u.Page = PageProcesses
 			}
@@ -479,12 +456,12 @@ func (u *UI) dialogs(c *ui.Context) {
 	if u.addOpen {
 		ui.Modal(c, &u.addOpen, func() {
 			ui.Column(c).Width(520).Gap(12).Children(func() {
-				ui.Text(c, "添加订阅").FontSize(18).Bold()
-				ui.Text(c, "Clash / Mihomo YAML").FontSize(11).TextColor(t.TextMuted)
+				ui.Text(c, "添加订阅").FontSize(20).Bold()
+				ui.Text(c, "Clash / Mihomo YAML").FontSize(13).TextColor(t.TextMuted)
 				ui.TextInput(c, &u.addName).Label("名称").Placeholder("例如：我的订阅")
-				ui.TextInput(c, &u.addURL).Label("订阅地址").Placeholder("https://example.com/sub?token=…")
+				ui.TextInput(c, &u.addURL).Label("订阅地址").Placeholder("在此粘贴订阅地址")
 				if u.addError != "" {
-					ui.Text(c, u.addError).FontSize(11).TextColor(t.Danger)
+					ui.Text(c, u.addError).FontSize(13).TextColor(t.Danger)
 				}
 				ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
 					if ui.Button(c, "取消").Clicked() {
@@ -525,7 +502,7 @@ func (u *UI) dialogs(c *ui.Context) {
 				ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 					lt := levelTone(c, levelLabel(u.logDetail.Level))
 					pill(c, levelLabel(u.logDetail.Level), lt.Base, lt.Soft)
-					ui.Text(c, u.logDetail.Time.Format("2006-01-02 15:04:05")).FontSize(10).TextColor(t.TextMuted)
+					ui.Text(c, u.logDetail.Time.Format("2006-01-02 15:04:05")).FontSize(12).TextColor(t.TextMuted)
 					ui.Spacer(c).Grow(1)
 					if ui.Button(c, "复制").Clicked() {
 						c.WriteClipboard(u.logDetail.Message)
@@ -536,7 +513,7 @@ func (u *UI) dialogs(c *ui.Context) {
 					}
 				})
 				ui.Scroll(c).Width(636).Height(300).Children(func() {
-					ui.Text(c, u.logDetail.Message).FontSize(11).TextColor(t.Text).Width(616)
+					ui.Text(c, u.logDetail.Message).FontSize(13).TextColor(t.Text).Width(616)
 				})
 			})
 		})

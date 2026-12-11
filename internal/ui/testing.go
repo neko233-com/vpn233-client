@@ -33,14 +33,14 @@ func (u *UI) serviceTests(c *ui.Context) {
 	}
 
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-		ui.Text(c, fmt.Sprintf("%d 个服务", len(app.ServiceTargets))).FontSize(12).Bold()
+		ui.Text(c, fmt.Sprintf("%d 个服务", len(app.ServiceTargets))).FontSize(14).Bold()
 		if a.Running {
 			pill(c, "经当前节点", t.Success, t.Success.Alpha(0.13))
 		} else {
 			pill(c, "尚未就绪", t.TextMuted, t.SurfaceHover)
 		}
 		if a.Node != "" {
-			routeTone := groupTone(c, groupTest)
+			routeTone := groupTone(c, groupRoute)
 			pill(c, a.Node, routeTone.Base, routeTone.Soft)
 		}
 		ui.Spacer(c).Grow(1)
@@ -56,9 +56,9 @@ func (u *UI) serviceTests(c *ui.Context) {
 	if !a.Running {
 		card(c, func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(9).Children(func() {
-				ui.Icon(c, iconTest).FontSize(18).TextColor(groupTone(c, groupTest).Base)
+				ui.Icon(c, iconTest).FontSize(20).TextColor(groupTone(c, groupRoute).Base)
 				ui.Column(c).Grow(1).Gap(1).Children(func() {
-					ui.Text(c, "先选一个节点").FontSize(12).Bold()
+					ui.Text(c, "先选一个节点").FontSize(14).Bold()
 				})
 				if ui.Button(c, "去节点页").Clicked() {
 					u.Page = PageProxies
@@ -75,32 +75,32 @@ func (u *UI) serviceTests(c *ui.Context) {
 			}
 			border := t.Border
 			if s.Testing {
-				border = groupTone(c, groupTest).Base.Alpha(0.45)
+				border = groupTone(c, groupRoute).Base.Alpha(0.45)
 			} else if s.Result.Reachable() {
 				border = t.Success.Alpha(0.28)
 			}
 			ui.Column(c.Key("service-"+target.ID)).FillWidth().Background(t.Surface).Border(1, border).Radius(10).Padding(12).Gap(8).Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-					ui.Column(c).Size(30, 30).Radius(8).Background(groupTone(c, groupTest).Soft).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-						ui.Text(c, serviceInitial(target.Name)).FontSize(12).Bold().TextColor(groupTone(c, groupTest).Base)
+					ui.Column(c).Size(30, 30).Radius(8).Background(groupTone(c, groupRoute).Soft).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+						ui.Text(c, serviceInitial(target.Name)).FontSize(14).Bold().TextColor(groupTone(c, groupRoute).Base)
 					})
 					ui.Column(c).Grow(1).Gap(0).Children(func() {
-						ui.Text(c, target.Name).FontSize(13).Bold().SingleLine()
-						ui.Text(c, app.ServiceHost(target)).FontSize(9).TextColor(t.TextMuted).SingleLine()
+						ui.Text(c, target.Name).FontSize(15).Bold().SingleLine()
+						ui.Text(c, app.ServiceHost(target)).FontSize(11).TextColor(t.TextMuted).SingleLine()
 					})
 					servicePill(c, s)
 				})
 
 				ui.Row(c).FillWidth().AlignItems(ui.End).Children(func() {
 					if s.Testing {
-						ui.Text(c, "正在请求…").FontSize(11).TextColor(t.TextMuted)
+						ui.Text(c, "正在请求…").FontSize(13).TextColor(t.TextMuted)
 					} else if s.Result.CheckedAt.IsZero() {
-						ui.Text(c, "尚未测试").FontSize(11).TextColor(t.TextMuted)
+						ui.Text(c, "尚未测试").FontSize(13).TextColor(t.TextMuted)
 					} else {
-						ui.Text(c, fmt.Sprintf("%d", s.Result.Latency.Milliseconds())).FontSize(19).Bold().TextColor(serviceColor(c, s))
-						ui.Text(c, " ms").FontSize(9).TextColor(t.TextMuted)
+						ui.Text(c, fmt.Sprintf("%d", s.Result.Latency.Milliseconds())).FontSize(22).Bold().TextColor(serviceColor(c, s))
+						ui.Text(c, " ms").FontSize(11).TextColor(t.TextMuted)
 						ui.Spacer(c).Grow(1)
-						ui.Text(c, serviceCode(s)).FontSize(9).TextColor(t.TextMuted)
+						ui.Text(c, serviceCode(s)).FontSize(11).TextColor(t.TextMuted)
 					}
 				})
 
@@ -109,7 +109,7 @@ func (u *UI) serviceTests(c *ui.Context) {
 					if !s.Result.CheckedAt.IsZero() {
 						label = s.Result.CheckedAt.Format("15:04:05")
 					}
-					ui.Text(c, "上次测试 "+label).FontSize(8).TextColor(t.TextMuted).SingleLine()
+					ui.Text(c, "上次测试 "+label).FontSize(10).TextColor(t.TextMuted).SingleLine()
 					ui.Spacer(c).Grow(1)
 					if actionButton(c, "重测", actRoute).Disabled(!a.Running || s.Testing).Clicked() {
 						u.runServiceTests([]string{target.ID})

@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
@@ -32,7 +33,10 @@ func main() {
 	if core.HandleTunArgs(os.Args[1:]) {
 		return
 	}
-	mygo.Use(native.Plugin)
+	// Check for a new build every ten minutes while the app is open. The
+	// plugin defaults to once a day, which is too slow for a small tool that
+	// people keep running all day.
+	mygo.Use(native.New(updater.Options{Interval: 10 * time.Minute}))
 	mygo.App.SetName("VPN233")
 	if mygo.IsDev() {
 		mygo.App.SetVersion("0.1.0")

@@ -72,7 +72,7 @@ func (u *UI) logs(c *ui.Context) {
 			if dropped := a.DroppedLogs(); dropped > 0 {
 				count += fmt.Sprintf(" · 丢弃 %d", dropped)
 			}
-			ui.Text(c, count).FontSize(9).TextColor(t.TextMuted).Width(138).TextAlign(ui.End)
+			ui.Text(c, count).FontSize(11).TextColor(t.TextMuted).Width(138).TextAlign(ui.End)
 			if actionButton(c, "清空", actDanger).Clicked() {
 				a.ClearLogs()
 			}
@@ -80,17 +80,17 @@ func (u *UI) logs(c *ui.Context) {
 		ui.Column(c).Grow(1).FillHeight().Background(t.Surface).Border(1, t.Border).Radius(10).Clip().Children(func() {
 			if len(lines) == 0 {
 				ui.Column(c).Fill().Center().Gap(4).Children(func() {
-					ui.Icon(c, iconLogs).FontSize(22).TextColor(t.TextMuted)
+					ui.Icon(c, iconLogs).FontSize(24).TextColor(t.TextMuted)
 					msg := "开启 VPN 后这里会滚动日志"
 					if !a.Running {
 						msg = "尚无日志"
 					}
-					ui.Text(c, msg).FontSize(11).TextColor(t.TextMuted)
+					ui.Text(c, msg).FontSize(13).TextColor(t.TextMuted)
 				})
 				return
 			}
 			u.logList.FollowEnd = true
-			u.logList.RowHeight = 28
+			u.logList.RowHeight = 32
 			ui.List(c, &u.logList, len(lines), func(i int) {
 				l := lines[i]
 				level := levelLabel(l.Level)
@@ -106,10 +106,10 @@ func (u *UI) logs(c *ui.Context) {
 						u.logDetail = l
 						u.logDetailOpen = true
 					}).Children(func() {
-					ui.Text(c, l.Time.Format("01-02 15:04:05")).FontSize(8).TextColor(t.TextMuted).Width(78)
+					ui.Text(c, l.Time.Format("01-02 15:04:05")).FontSize(10).TextColor(t.TextMuted).Width(78)
 					lt := levelTone(c, level)
 					pillS(c, level, lt.Base, lt.Soft, 8).Width(62)
-					ui.Text(c, l.Message).FontSize(10).TextColor(t.Text).Grow(1).SingleLine()
+					ui.Text(c, l.Message).FontSize(12).TextColor(t.Text).Grow(1).SingleLine()
 				})
 			}).Grow(1)
 		})
@@ -141,10 +141,8 @@ func levelTone(c *ui.Context, level string) accentTone {
 		return accentTone{Base: t.Danger, Soft: t.Danger.Alpha(0.14)}
 	case "WARNING":
 		return accentTone{Base: t.Warning, Soft: t.Warning.Alpha(0.14)}
-	case "CORE":
-		return groupTone(c, groupDiag)
-	case "DEBUG":
-		return groupTone(c, groupSystem)
+	case "CORE", "DEBUG":
+		return neutralInk(c)
 	}
-	return groupTone(c, groupRoute)
+	return neutralInk(c)
 }

@@ -29,14 +29,14 @@ func (u *UI) traffic(c *ui.Context) {
 		ui.Row(c).Fill().Grow(1).Gap(10).Children(func() {
 			trafficRankCard(c, "应用", iconProcess, "按进程累计", a.TrafficApps, total, func() {
 				ui.Spacer(c).Grow(1)
-				ui.Text(c, sinceText(a.TrafficSince)).FontSize(9).TextColor(t.TextMuted)
+				ui.Text(c, sinceText(a.TrafficSince)).FontSize(11).TextColor(t.TextMuted)
 				if actionButton(c, "清空", actTraffic).Width(58).Clicked() {
 					a.ResetTraffic()
 				}
 			})
 			trafficRankCard(c, "域名", iconGlobe, "按目标累计", a.TrafficHosts, total, func() {
 				ui.Spacer(c).Grow(1)
-				ui.Text(c, fmt.Sprintf("Top %d", len(a.TrafficHosts))).FontSize(9).TextColor(t.TextMuted)
+				ui.Text(c, fmt.Sprintf("Top %d", len(a.TrafficHosts))).FontSize(11).TextColor(t.TextMuted)
 			})
 		}).Grow(1)
 	})
@@ -58,18 +58,18 @@ func trafficRankCard(c *ui.Context, title string, icon *ui.SVG, hint string, row
 	ui.Column(c).Grow(1).FillHeight().Background(t.Surface).Border(1, t.Border).Radius(10).Padding(12).Gap(8).Children(func() {
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Size(20, 20).Radius(5).Background(group.Soft).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Icon(c, icon).FontSize(12).TextColor(group.Base)
+				ui.Icon(c, icon).FontSize(14).TextColor(group.Base)
 			})
-			ui.Text(c, title).FontSize(12).Bold()
-			ui.Text(c, hint).FontSize(9).TextColor(t.TextMuted)
+			ui.Text(c, title).FontSize(14).Bold()
+			ui.Text(c, hint).FontSize(11).TextColor(t.TextMuted)
 			extra()
 		})
 		ui.Divider(c)
 
 		if len(rows) == 0 {
 			ui.Column(c).Fill().Center().Gap(6).Children(func() {
-				ui.Icon(c, icon).FontSize(22).TextColor(group.Base.Alpha(0.5))
-				ui.Text(c, "正在收集流量").FontSize(11).TextColor(t.TextMuted)
+				ui.Icon(c, icon).FontSize(24).TextColor(group.Base.Alpha(0.5))
+				ui.Text(c, "正在收集流量").FontSize(13).TextColor(t.TextMuted)
 			})
 			return
 		}
@@ -98,12 +98,12 @@ func rankRow(c *ui.Context, i int, s app.TrafficStat, max, total int64) {
 	ui.Column(c).FillWidth().Gap(4).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Size(16, 16).Radius(4).Background(col.Alpha(0.18)).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Text(c, fmt.Sprintf("%d", i+1)).FontSize(9).Bold().TextColor(col)
+				ui.Text(c, fmt.Sprintf("%d", i+1)).FontSize(11).Bold().TextColor(col)
 			})
-			ui.Text(c, trim(s.Key, 40)).FontSize(11).TextColor(t.Text).Grow(1).SingleLine()
-			ui.Text(c, fmt.Sprintf("%.0f%%", share)).FontSize(9).TextColor(t.TextMuted)
-			ui.Text(c, "↓ "+formatBytes(s.Down)).FontSize(9).TextColor(colorDown(c))
-			ui.Text(c, "↑ "+formatBytes(s.Up)).FontSize(9).TextColor(colorUp(c))
+			ui.Text(c, trim(s.Key, 40)).FontSize(13).TextColor(t.Text).Grow(1).SingleLine()
+			ui.Text(c, fmt.Sprintf("%.0f%%", share)).FontSize(11).TextColor(t.TextMuted)
+			ui.Text(c, "↓ "+formatBytes(s.Down)).FontSize(11).TextColor(colorDown(c))
+			ui.Text(c, "↑ "+formatBytes(s.Up)).FontSize(11).TextColor(colorUp(c))
 		})
 		progressBar(c, float64(s.Total())/float64(max), tone(col, col.Alpha(0.18), t.Text))
 	})

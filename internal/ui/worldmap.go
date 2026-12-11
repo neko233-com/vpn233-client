@@ -154,7 +154,7 @@ func (u *UI) worldMap(c *ui.Context) {
 		ui.Column(c).Grow(1).FillHeight().Gap(10).Children(func() {
 			mapCard := ui.Column(c).Grow(1).FillWidth().Background(m.Background).Border(1, m.Border).Radius(10).Clip().Children(func() {
 				ui.Row(c).FillWidth().Padding(14, 12).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "全球节点").FontSize(13).Bold().TextColor(m.Text)
+					ui.Text(c, "全球节点").FontSize(15).Bold().TextColor(m.Text)
 					ui.Spacer(c).Grow(1)
 					darkPill(c, fmt.Sprintf("%d 个地区", len(clusters)), m.Accent)
 					darkPill(c, fmt.Sprintf("%d 个节点", located), m.Text)
@@ -218,13 +218,13 @@ func (u *UI) worldMap(c *ui.Context) {
 				ui.Row(c).FillWidth().Padding(14, 10).Gap(12).AlignItems(ui.Center).Children(func() {
 					mapLegend(c, m)
 					ui.Spacer(c).Grow(1)
-					ui.Text(c, yawLabel(u.mapYaw)).FontSize(8).TextColor(m.Faint)
+					ui.Text(c, yawLabel(u.mapYaw)).FontSize(10).TextColor(m.Faint)
 				})
 			})
 			mapCard.Grow(1)
 
 			ui.Row(c).FillWidth().Gap(8).Children(func() {
-				statTile(c, iconGlobe, "覆盖地区", fmt.Sprintf("%d", len(clusters)), "", groupTone(c, groupMap).Base)
+				statTile(c, iconGlobe, "覆盖地区", fmt.Sprintf("%d", len(clusters)), "", groupTone(c, groupRoute).Base)
 				statTile(c, iconServer, "已定位节点", fmt.Sprintf("%d", located), "", t.TextMuted)
 				statTile(c, iconPin, "未定位节点", fmt.Sprintf("%d", unknown), "", t.TextMuted)
 			})
@@ -233,20 +233,20 @@ func (u *UI) worldMap(c *ui.Context) {
 		ui.Column(c).Width(286).FillHeight().Gap(10).Children(func() {
 			panel := ui.Column(c).Grow(1).FillWidth().Background(t.Surface).Border(1, t.Border).Radius(10).Padding(12).Gap(8).Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "节点分布").FontSize(13).Bold()
+					ui.Text(c, "节点分布").FontSize(15).Bold()
 					ui.Spacer(c).Grow(1)
-					ui.Text(c, fmt.Sprintf("%d", located)).FontSize(11).Bold().TextColor(groupTone(c, groupMap).Base)
+					ui.Text(c, fmt.Sprintf("%d", located)).FontSize(13).Bold().TextColor(groupTone(c, groupRoute).Base)
 				})
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
-					ui.Text(c, "排序").FontSize(9).TextColor(t.TextMuted)
+					ui.Text(c, "排序").FontSize(11).TextColor(t.TextMuted)
 					ui.Select(c, &u.mapSort, mapSortOptions).Width(92)
 				})
 				ui.Divider(c)
 				if len(clusters) == 0 {
 					ui.Column(c).Fill().Center().Gap(5).Children(func() {
-						ui.Icon(c, iconGlobe).FontSize(28).TextColor(groupTone(c, groupMap).Base)
-						ui.Text(c, "还没有可定位的节点").FontSize(11).Bold()
-						ui.Text(c, "开启 VPN 后显示节点位置").FontSize(9).TextColor(t.TextMuted)
+						ui.Icon(c, iconGlobe).FontSize(30).TextColor(groupTone(c, groupRoute).Base)
+						ui.Text(c, "还没有可定位的节点").FontSize(13).Bold()
+						ui.Text(c, "开启 VPN 后显示节点位置").FontSize(11).TextColor(t.TextMuted)
 						if ui.PrimaryButton(c, "去添加订阅").Clicked() {
 							u.Page = PageProfiles
 						}
@@ -261,23 +261,23 @@ func (u *UI) worldMap(c *ui.Context) {
 							bg := ui.Transparent
 							border := ui.Transparent
 							if active {
-								bg = groupTone(c, groupMap).Soft
-								border = groupTone(c, groupMap).Base.Alpha(0.35)
+								bg = groupTone(c, groupRoute).Soft
+								border = groupTone(c, groupRoute).Base.Alpha(0.35)
 							}
 							row := ui.Column(c.Key("map-"+cl.Place.Key)).FillWidth().Background(bg).Border(1, border).Radius(8).Padding(7, 8).Gap(2).Children(func() {
 								ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(7).Children(func() {
 									codeBadge(c, cl.Place.Code, active)
 									ui.Column(c).Grow(1).Gap(0).Children(func() {
-										ui.Text(c, cl.Place.City).FontSize(11).Bold().SingleLine()
-										ui.Text(c, cl.Place.Country).FontSize(8).TextColor(t.TextMuted).SingleLine()
+										ui.Text(c, cl.Place.City).FontSize(13).Bold().SingleLine()
+										ui.Text(c, cl.Place.Country).FontSize(10).TextColor(t.TextMuted).SingleLine()
 									})
 									if cl.Current {
-										mapTone := groupTone(c, groupMap)
+										mapTone := groupTone(c, groupRoute)
 										pill(c, "当前", mapTone.On, mapTone.Base)
 									} else {
-										ui.Text(c, fmt.Sprintf("%d", len(cl.Nodes))).FontSize(9).TextColor(t.TextMuted)
+										ui.Text(c, fmt.Sprintf("%d", len(cl.Nodes))).FontSize(11).TextColor(t.TextMuted)
 									}
-									ui.Text(c, delayText(cl.Best)).FontSize(9).TextColor(delayColor(c, cl.Best)).Width(48).TextAlign(ui.End)
+									ui.Text(c, delayText(cl.Best)).FontSize(11).TextColor(delayColor(c, cl.Best)).Width(48).TextAlign(ui.End)
 								})
 							})
 							if !active && row.Hovered() {
@@ -303,17 +303,17 @@ func (u *UI) worldMap(c *ui.Context) {
 
 			card(c, func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "当前出口").FontSize(10).TextColor(t.TextMuted)
+					ui.Text(c, "当前出口").FontSize(12).TextColor(t.TextMuted)
 					ui.Spacer(c).Grow(1)
 					if selected != nil && selected.Current {
 						pill(c, "地图已定位", t.Success, t.Success.Alpha(0.12))
 					}
 				})
-				ui.Text(c, firstNonEmpty(a.Node, "未选择节点")).FontSize(13).Bold().SingleLine()
+				ui.Text(c, firstNonEmpty(a.Node, "未选择节点")).FontSize(15).Bold().SingleLine()
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-					ui.Text(c, firstNonEmpty(a.PrimaryGroup, "—")).FontSize(9).TextColor(t.TextMuted).SingleLine()
+					ui.Text(c, firstNonEmpty(a.PrimaryGroup, "—")).FontSize(11).TextColor(t.TextMuted).SingleLine()
 					ui.Spacer(c).Grow(1)
-					ui.Text(c, delayText(a.NodeDelay)).FontSize(10).TextColor(delayColor(c, a.NodeDelay))
+					ui.Text(c, delayText(a.NodeDelay)).FontSize(12).TextColor(delayColor(c, a.NodeDelay))
 				})
 			})
 		})
@@ -325,17 +325,17 @@ func codeBadge(c *ui.Context, code string, active bool) {
 	bg := t.SurfaceHover
 	fg := t.TextMuted
 	if active {
-		mapTone := groupTone(c, groupMap)
+		mapTone := groupTone(c, groupRoute)
 		bg = mapTone.Base
 		fg = mapTone.On
 	}
 	ui.Column(c).Width(30).Height(22).Radius(5).Background(bg).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-		ui.Text(c, code).FontSize(8).Bold().TextColor(fg).LetterSpacing(0.4)
+		ui.Text(c, code).FontSize(10).Bold().TextColor(fg).LetterSpacing(0.4)
 	})
 }
 
 func darkPill(c *ui.Context, label string, color ui.Color) {
-	ui.Text(c, label).FontSize(9).TextColor(color).Background(color.Alpha(0.12)).Padding(3, 8).Radius(20).SingleLine()
+	ui.Text(c, label).FontSize(11).TextColor(color).Background(color.Alpha(0.12)).Padding(3, 8).Radius(20).SingleLine()
 }
 
 func mapLegend(c *ui.Context, m mapPalette) {
@@ -351,7 +351,7 @@ func mapLegend(c *ui.Context, m mapPalette) {
 	for _, it := range items {
 		ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
 			dot(c, it.color, 5)
-			ui.Text(c, it.label).FontSize(8).TextColor(m.LegendText)
+			ui.Text(c, it.label).FontSize(10).TextColor(m.LegendText)
 		})
 	}
 }

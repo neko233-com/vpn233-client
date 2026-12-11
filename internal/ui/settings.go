@@ -64,7 +64,7 @@ func (u *UI) settingsContent(c *ui.Context) {
 				ui.Divider(c)
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 					ui.Column(c).Grow(1).Gap(1).Children(func() {
-						ui.Text(c, "混合端口").FontSize(11).Bold()
+						ui.Text(c, "混合端口").FontSize(13).Bold()
 					})
 					ui.NumberInput(c, &u.portValue, 1, 65535, 1).Width(128)
 					if actionButton(c, "应用", actSystem).Clicked() {
@@ -93,7 +93,7 @@ func (u *UI) settingsContent(c *ui.Context) {
 				ui.Divider(c)
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 					ui.Column(c).Grow(1).Gap(1).Children(func() {
-						ui.Text(c, "日志级别").FontSize(11).Bold()
+						ui.Text(c, "日志级别").FontSize(13).Bold()
 					})
 					level := 2
 					switch a.Settings.LogLevel {
@@ -117,7 +117,7 @@ func (u *UI) settingsContent(c *ui.Context) {
 				ui.Divider(c)
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 					ui.Column(c).Grow(1).Gap(1).Children(func() {
-						ui.Text(c, "启动页").FontSize(11).Bold()
+						ui.Text(c, "启动页").FontSize(13).Bold()
 					})
 					ui.Select(c, &u.startPage, []string{"首页", "订阅", "节点", "测试", "地图", "连接", "规则", "日志", "进程", "设置"}).Width(124).OnChange(func() {
 						a.Settings.StartPage = startPageValue(u.startPage)
@@ -143,7 +143,7 @@ func (u *UI) settingsContent(c *ui.Context) {
 				ui.Divider(c)
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 					ui.Column(c).Grow(1).Gap(1).Children(func() {
-						ui.Text(c, "更新间隔").FontSize(11).Bold()
+						ui.Text(c, "更新间隔").FontSize(13).Bold()
 					})
 					hours := float64(a.Settings.UpdateHours)
 					ui.NumberInput(c, &hours, 1, 720, 1).Width(100).OnChange(func() {
@@ -157,7 +157,7 @@ func (u *UI) settingsContent(c *ui.Context) {
 				card(c, func() {
 					cardHeader(c, groupSystem, iconDownload, "客户端更新", "")
 					ui.Divider(c)
-					settingRow(c, "自动检查更新", "", func() {
+					settingRow(c, "自动检查更新", "每 10 分钟检查一次新版本", func() {
 						on := u.UpdateAuto != nil && u.UpdateAuto()
 						ui.Switch(c, &on).OnChange(func() {
 							if u.UpdateSetAuto != nil {
@@ -213,11 +213,11 @@ func (u *UI) settingsContent(c *ui.Context) {
 				cardHeader(c, groupSystem, iconBolt, "关于", "")
 				ui.Divider(c)
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "VPN233").FontSize(15).Bold()
+					ui.Text(c, "VPN233").FontSize(17).Bold()
 					ui.Spacer(c).Grow(1)
 					pill(c, mygo.App.Version(), t.TextMuted, t.SurfaceHover)
 				})
-				ui.Text(c, "mihomo 桌面客户端 · GPL-3.0").FontSize(9).TextColor(t.TextMuted)
+				ui.Text(c, "mihomo 桌面客户端 · GPL-3.0").FontSize(11).TextColor(t.TextMuted)
 				ui.Row(c).FillWidth().Gap(7).Children(func() {
 					if ui.Button(c, "官网").Clicked() {
 						c.OpenURL("https://vpn.neko233.com")

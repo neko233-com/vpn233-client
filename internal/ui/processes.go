@@ -21,7 +21,7 @@ func (u *UI) processes(c *ui.Context) {
 
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
 		ui.Column(c).Gap(1).Children(func() {
-			ui.Text(c, fmt.Sprintf("%d 个后台进程", processCount(coreRunning))).FontSize(12).Bold()
+			ui.Text(c, fmt.Sprintf("%d 个后台进程", processCount(coreRunning))).FontSize(14).Bold()
 
 		})
 		ui.Spacer(c).Grow(1)
@@ -67,8 +67,8 @@ func (u *UI) processes(c *ui.Context) {
 
 	card(c, func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-			ui.Icon(c, iconServer).FontSize(14).TextColor(t.TextMuted)
-			ui.Text(c, "运行环境").FontSize(11).Bold()
+			ui.Icon(c, iconServer).FontSize(16).TextColor(t.TextMuted)
+			ui.Text(c, "运行环境").FontSize(13).Bold()
 			ui.Spacer(c).Grow(1)
 			pill(c, runtime.GOOS+"/"+runtime.GOARCH, t.TextMuted, t.SurfaceHover)
 		})
@@ -107,12 +107,12 @@ func (u *UI) processCard(c *ui.Context, name, role string, pid int, started time
 	}
 	ui.Column(c.Key("process-"+name)).FillWidth().Background(t.Surface).Border(1, t.Border).Radius(8).Padding(14).Gap(10).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {
-			ui.Column(c).Size(30, 30).Radius(6).Background(groupTone(c, groupProcess).Soft).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Icon(c, iconProcess).FontSize(15).TextColor(groupTone(c, groupProcess).Base)
+			ui.Column(c).Size(30, 30).Radius(6).Background(groupTone(c, groupDiag).Soft).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+				ui.Icon(c, iconProcess).FontSize(17).TextColor(groupTone(c, groupDiag).Base)
 			})
 			ui.Column(c).Grow(1).Gap(1).Children(func() {
-				ui.Text(c, name).FontSize(13).Bold().SingleLine()
-				ui.Text(c, role).FontSize(9).TextColor(t.TextMuted).SingleLine()
+				ui.Text(c, name).FontSize(15).Bold().SingleLine()
+				ui.Text(c, role).FontSize(11).TextColor(t.TextMuted).SingleLine()
 			})
 			pill(c, status, statusColor, statusColor.Alpha(0.13))
 		})
@@ -148,9 +148,9 @@ func (u *UI) processCard(c *ui.Context, name, role string, pid int, started time
 func processKV(c *ui.Context, key, value string) {
 	t := c.Theme()
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-		ui.Text(c, key).FontSize(9).TextColor(t.TextMuted)
+		ui.Text(c, key).FontSize(11).TextColor(t.TextMuted)
 		ui.Spacer(c).Grow(1)
-		ui.Text(c, value).FontSize(10).SingleLine()
+		ui.Text(c, value).FontSize(12).SingleLine()
 	})
 }
 

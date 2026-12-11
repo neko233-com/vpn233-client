@@ -2,12 +2,12 @@ package ui
 
 import "github.com/egoist/mygo/ui"
 
-// contentWidth is the usable width right of the 204 DIP sidebar. c.Size()
+// contentWidth is the usable width right of the 216 DIP sidebar. c.Size()
 // is the whole window, so subtract the rail before choosing a layout.
 func (u *UI) contentWidth(c *ui.Context) float32 {
 	w, _ := c.Size()
-	if w > 204 {
-		w -= 204
+	if w > 216 {
+		w -= 216
 	}
 	return w
 }

@@ -24,7 +24,7 @@ func proxyPill(c *ui.Context, name string) ui.Element {
 	case "—":
 		return pill(c, name, t.TextMuted, t.SurfaceHover)
 	}
-	return tag(c, name, groupTone(c, groupPolicy))
+	return tag(c, name, neutralInk(c))
 }
 
 // sortRules orders rows in place by the toolbar choice. "默认" keeps the
@@ -84,7 +84,7 @@ func (u *UI) rules(c *ui.Context) {
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.TextInput(c, &u.ruleQuery).Label("过滤规则").Placeholder("过滤类型、域名或策略").Grow(1)
 			ui.Select(c, &u.ruleSort, ruleSortOptions).Width(96)
-			ui.Text(c, fmt.Sprintf("%d / %d", len(rows), len(all))).FontSize(9).TextColor(t.TextMuted).Width(64).TextAlign(ui.End)
+			ui.Text(c, fmt.Sprintf("%d / %d", len(rows), len(all))).FontSize(11).TextColor(t.TextMuted).Width(64).TextAlign(ui.End)
 			if actionButton(c, "刷新", actPolicy).Clicked() {
 				a.RefreshRules()
 			}
@@ -93,24 +93,24 @@ func (u *UI) rules(c *ui.Context) {
 		ui.Column(c).Grow(1).FillHeight().Background(t.Surface).Border(1, t.Border).Radius(10).Clip().Children(func() {
 			if !a.Running {
 				ui.Column(c).Fill().Center().Children(func() {
-					ui.Text(c, "订阅载入后加载规则").FontSize(11).TextColor(t.TextMuted)
+					ui.Text(c, "订阅载入后加载规则").FontSize(13).TextColor(t.TextMuted)
 				})
 				return
 			}
 			if len(rows) == 0 {
 				ui.Column(c).Fill().Center().Children(func() {
-					ui.Text(c, "没有匹配的规则").FontSize(11).TextColor(t.TextMuted)
+					ui.Text(c, "没有匹配的规则").FontSize(13).TextColor(t.TextMuted)
 				})
 				return
 			}
-			u.ruleList.RowHeight = 36
+			u.ruleList.RowHeight = 40
 			u.ruleList.Key = func(i int) any { return fmt.Sprintf("%d|%s|%s|%s", i, rows[i].Type, rows[i].Payload, rows[i].Proxy) }
 			ui.List(c, &u.ruleList, len(rows), func(i int) {
 				r := rows[i]
 				ui.Row(c).FillWidth().Padding(4, 12).Gap(10).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, fmt.Sprintf("%d", i+1)).FontSize(9).TextColor(t.TextMuted).Width(28).TextAlign(ui.End)
-					ui.Text(c, firstNonEmpty(r.Payload, "—")).FontSize(11).TextColor(t.Text).Grow(1).SingleLine()
-					ui.Text(c, r.Type).FontSize(9).TextColor(t.TextMuted).Width(112).SingleLine()
+					ui.Text(c, fmt.Sprintf("%d", i+1)).FontSize(11).TextColor(t.TextMuted).Width(28).TextAlign(ui.End)
+					ui.Text(c, firstNonEmpty(r.Payload, "—")).FontSize(13).TextColor(t.Text).Grow(1).SingleLine()
+					ui.Text(c, r.Type).FontSize(11).TextColor(t.TextMuted).Width(112).SingleLine()
 					proxyPill(c, firstNonEmpty(r.Proxy, "—"))
 				})
 			}).Grow(1)

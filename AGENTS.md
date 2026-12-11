@@ -55,12 +55,14 @@ go tool mygo build      # 本机出包
 - Linux: `~/.local/share/VPN233`
 
 其中 `settings.json`、`profiles/profiles.json`、`profiles/<id>.yaml`、`profiles/runtime.yaml`、`core/`、`logs/`。不要把这些提交进仓库。安装包不含任何订阅或演示设置；首次启动只创建默认 `settings.json` 与空 `profiles/`。
+- 项目中不得出现任何订阅信息：仓库、代码、文档、测试、截图与安装包都不允许写入真实或示例订阅链接、token、节点名、账号、流量数字或到期日期。需要演示时只用泛化占位文字（如“订阅地址”），不要写 `token=` 或看起来像真实订阅的 URL；测试数据只在运行时内存中构造，不落盘、不提交。
 
 ## 提交与发布
 
 - 提交前：`gofmt -w .`、`go test ./...`、`go tool mygo vet .`。
 - 版本在 `mygo.json`；tag 用 `vX.Y.Z`。
-- 发布：push tag `vX.Y.Z` 会触发 `.github/workflows/build.yml`：三平台交叉构建、生成签名更新清单、自动创建 release 并上传产物。不要在 CI 之外重复 `gh release create`。本地只做 `go tool mygo build -version vX.Y.Z` 自检，产物在 `build/windows-amd64/`。
+- 发布：push tag `vX.Y.Z` 会触发 `.github/workflows/build.yml`：三平台交叉构建、生成签名更新清单、自动创建 release 并上传产物。不要在 CI 之外重复 `gh release create`。
+- Windows x86（含 x64）本机是发布闸门：每次发布前必须先在本地产出 MSI 安装包并升级安装到当前版本，逐项验证 VPN 开关、节点切换、连通测试、托盘与国际化的实际行为，确认无问题后才 push tag 让 CI 发布。CI 只证明能构建，不能替代本机安装验收；本机没验收通过一律不发布。
 - 官网在 `docs/`（源文件随 GitHub 仓库托管，Cloudflare Worker `vpn233` 发布），发布用 `cf deploy docs`，域名 `vpn.neko233.com`。改 UI 文案或功能时同步更新 `docs/index.html` 与 README。
 
 ## 网络与 git 代理
@@ -72,6 +74,7 @@ go tool mygo build      # 本机出包
 ## 不要做
 
 - 不要提交 `build/`、`*.syso`、日志、订阅、`settings.json`。
-- 不要把 secret、token、私有订阅 URL 写进代码或文档。
+- 不要把 secret、token、私有订阅 URL 写进代码或文档；项目中不允许存在任何订阅信息。
+- 本地调试产生的订阅、配置、日志、截图、token 一律放在仓库外的数据目录；确需放进仓库目录时只能放 `.local_data/`，该目录已在 `.gitignore` 中忽略，禁止提交。
 - 不要用 wrangler；Cloudflare 相关操作使用 `cf` CLI。
 - 不要在没有真机验证的情况下声称 macOS / Linux 已完全可用；目前只做了交叉编译检查。

@@ -98,10 +98,10 @@ func (u *UI) connections(c *ui.Context) {
 				fmt.Sprintf("活跃 %d", len(a.ActiveConnections)),
 				fmt.Sprintf("已关闭 %d", len(a.ClosedConnections))).Width(216)
 			ui.Spacer(c).Grow(1)
-			ui.Icon(c, iconDownload).FontSize(12).TextColor(colorDown(c))
-			ui.Text(c, formatSpeed(a.DownSpeed)).FontSize(10).TextColor(t.TextMuted)
-			ui.Icon(c, iconUpload).FontSize(12).TextColor(colorUp(c))
-			ui.Text(c, formatSpeed(a.UpSpeed)).FontSize(10).TextColor(t.TextMuted)
+			ui.Icon(c, iconDownload).FontSize(14).TextColor(colorDown(c))
+			ui.Text(c, formatSpeed(a.DownSpeed)).FontSize(12).TextColor(t.TextMuted)
+			ui.Icon(c, iconUpload).FontSize(14).TextColor(colorUp(c))
+			ui.Text(c, formatSpeed(a.UpSpeed)).FontSize(12).TextColor(t.TextMuted)
 			ui.TextInput(c, &u.connQuery).Label("过滤连接").Placeholder("过滤主机、进程、规则").Width(220)
 			if u.connTab == 0 {
 				if actionButton(c, "关闭全部", actDanger).Disabled(len(a.ActiveConnections) == 0).Clicked() {
@@ -115,18 +115,18 @@ func (u *UI) connections(c *ui.Context) {
 		ui.Column(c).Grow(1).FillHeight().Background(t.Surface).Border(1, t.Border).Radius(10).Padding(6).Children(func() {
 			if len(rows) == 0 {
 				ui.Column(c).Fill().Center().Gap(5).Children(func() {
-					ui.Icon(c, iconLink).FontSize(24).TextColor(groupTone(c, groupFlow).Base)
+					ui.Icon(c, iconLink).FontSize(26).TextColor(groupTone(c, groupFlow).Base)
 					switch {
 					case u.connTab == 1 && len(a.ClosedConnections) == 0:
-						ui.Text(c, "还没有已关闭的连接").FontSize(11).Bold()
+						ui.Text(c, "还没有已关闭的连接").FontSize(13).Bold()
 					case u.connTab == 1:
-						ui.Text(c, "没有匹配的历史连接").FontSize(11).TextColor(t.TextMuted)
+						ui.Text(c, "没有匹配的历史连接").FontSize(13).TextColor(t.TextMuted)
 					case q != "":
-						ui.Text(c, "没有匹配的活跃连接").FontSize(11).TextColor(t.TextMuted)
+						ui.Text(c, "没有匹配的活跃连接").FontSize(13).TextColor(t.TextMuted)
 					case !a.Running:
-						ui.Text(c, "暂无连接").FontSize(11).TextColor(t.TextMuted)
+						ui.Text(c, "暂无连接").FontSize(13).TextColor(t.TextMuted)
 					default:
-						ui.Text(c, "当前没有活跃连接").FontSize(11).TextColor(t.TextMuted)
+						ui.Text(c, "当前没有活跃连接").FontSize(13).TextColor(t.TextMuted)
 					}
 				})
 				return
@@ -138,7 +138,7 @@ func (u *UI) connections(c *ui.Context) {
 				}
 				return rows[i].conn.ID
 			}
-			u.connList.RowHeight = 34
+			u.connList.RowHeight = 38
 			cols := []ui.TableColumn{
 				{Title: "主机", ID: "host", Sortable: true},
 				{Title: "流量", ID: "traffic", Width: 114, Sortable: true},
@@ -159,42 +159,42 @@ func (u *UI) connections(c *ui.Context) {
 				switch col {
 				case 0:
 					ui.Column(c).Gap(0).Children(func() {
-						ui.Text(c, connectionHost(conn)).FontSize(11).SingleLine()
+						ui.Text(c, connectionHost(conn)).FontSize(13).SingleLine()
 						sub := conn.Metadata.Network
 						if sub == "" {
 							sub = "TCP"
 						}
-						ui.Text(c, sub).FontSize(8).TextColor(t.TextMuted)
+						ui.Text(c, sub).FontSize(10).TextColor(t.TextMuted)
 					})
 				case 1:
 					rate := a.ConnRates[conn.ID]
 					ui.Column(c).Gap(0).Children(func() {
 						if item.closed {
-							ui.Text(c, "↓ "+formatBytes(conn.Download)).FontSize(9).TextColor(colorDown(c))
-							ui.Text(c, "↑ "+formatBytes(conn.Upload)).FontSize(8).TextColor(t.TextMuted)
+							ui.Text(c, "↓ "+formatBytes(conn.Download)).FontSize(11).TextColor(colorDown(c))
+							ui.Text(c, "↑ "+formatBytes(conn.Upload)).FontSize(10).TextColor(t.TextMuted)
 							return
 						}
-						ui.Text(c, "↓ "+formatSpeed(rate.Down)).FontSize(9).TextColor(colorDown(c))
-						ui.Text(c, "↑ "+formatSpeed(rate.Up)+"  /  "+formatBytes(conn.Download)).FontSize(8).TextColor(t.TextMuted)
+						ui.Text(c, "↓ "+formatSpeed(rate.Down)).FontSize(11).TextColor(colorDown(c))
+						ui.Text(c, "↑ "+formatSpeed(rate.Up)+"  /  "+formatBytes(conn.Download)).FontSize(10).TextColor(t.TextMuted)
 					})
 				case 2:
 					chain := "DIRECT"
 					chainColor := t.Success
 					if len(conn.Chains) > 0 {
 						chain = strings.Join(conn.Chains, " → ")
-						chainColor = groupTone(c, groupNode).Base
+						chainColor = t.Text
 					}
-					ui.Text(c, trim(chain, 30)).FontSize(9).TextColor(chainColor).SingleLine()
+					ui.Text(c, trim(chain, 30)).FontSize(11).TextColor(chainColor).SingleLine()
 				case 3:
-					ui.Text(c, trim(conn.Rule, 22)).FontSize(9).TextColor(t.TextMuted).SingleLine()
+					ui.Text(c, trim(conn.Rule, 22)).FontSize(11).TextColor(t.TextMuted).SingleLine()
 				case 4:
-					ui.Text(c, trim(conn.Metadata.Process, 18)).FontSize(9).TextColor(t.TextMuted).SingleLine()
+					ui.Text(c, trim(conn.Metadata.Process, 18)).FontSize(11).TextColor(t.TextMuted).SingleLine()
 				case 5:
 					if item.closed {
-						ui.Text(c, item.closedAt.Format("15:04")).FontSize(9).TextColor(t.TextMuted)
+						ui.Text(c, item.closedAt.Format("15:04")).FontSize(11).TextColor(t.TextMuted)
 						return
 					}
-					ui.Text(c, connectionAge(conn.Start)).FontSize(9).TextColor(t.TextMuted)
+					ui.Text(c, connectionAge(conn.Start)).FontSize(11).TextColor(t.TextMuted)
 				case 6:
 					if item.closed {
 						return

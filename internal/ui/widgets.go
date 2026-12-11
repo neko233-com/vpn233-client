@@ -50,14 +50,14 @@ func card(c *ui.Context, fn func()) ui.Element {
 func cardHeader(c *ui.Context, group string, icon *ui.SVG, title, sub string) {
 	t := c.Theme()
 	tone := groupTone(c, group)
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(9).Children(func() {
-		ui.Column(c).Size(28, 28).Radius(9).Background(tone.Soft).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			ui.Icon(c, icon).FontSize(15).TextColor(tone.Base)
+	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10).Children(func() {
+		ui.Column(c).Size(30, 30).Radius(8).Background(tone.Soft).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+			ui.Icon(c, icon).FontSize(18).TextColor(tone.Base)
 		})
 		ui.Column(c).Gap(0).Children(func() {
-			ui.Text(c, title).FontSize(14).Bold()
+			ui.Text(c, title).FontSize(15).Bold()
 			if sub != "" {
-				ui.Text(c, sub).FontSize(9).TextColor(t.TextMuted)
+				ui.Text(c, sub).FontSize(11).TextColor(t.TextMuted)
 			}
 		})
 	})
@@ -66,9 +66,9 @@ func cardHeader(c *ui.Context, group string, icon *ui.SVG, title, sub string) {
 func panelTitle(c *ui.Context, title, sub string) {
 	t := c.Theme()
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-		ui.Text(c, title).FontSize(14).Bold()
+		ui.Text(c, title).FontSize(16).Bold()
 		if sub != "" {
-			ui.Text(c, sub).FontSize(11).TextColor(t.TextMuted)
+			ui.Text(c, sub).FontSize(13).TextColor(t.TextMuted)
 		}
 	})
 }
@@ -78,7 +78,7 @@ func dot(c *ui.Context, color ui.Color, size float32) ui.Element {
 }
 
 func pill(c *ui.Context, label string, fg, bg ui.Color) ui.Element {
-	return pillS(c, label, fg, bg, 10)
+	return pillS(c, label, fg, bg, 11)
 }
 
 // pillS is pill at another type size, for dense rows like the log tail.
@@ -92,10 +92,10 @@ func tag(c *ui.Context, label string, tone accentTone) ui.Element {
 	return pill(c, label, tone.Base, tone.Soft)
 }
 
-// actionButton paints a button with the hue of its job. mygo's own hover face
-// only applies to buttons that kept their build colour, so the hover and press
-// steps are set here while the view is built; reading Hovered() rebuilds the
-// view, the same way a nav row does.
+// actionButton paints every secondary action the same neutral way. mygo's own
+// hover face only applies to buttons that kept their build colour, so the
+// hover and press steps are set here while the view is built; reading Hovered()
+// rebuilds the view, the same way a nav row does.
 func actionButton(c *ui.Context, label string, role actRole) ui.Element {
 	if role == actNeutral {
 		return ui.Button(c, label)
@@ -124,25 +124,24 @@ func delayTone(c *ui.Context, ms int) (ui.Color, ui.Color) {
 }
 
 func muted(c *ui.Context, s string) ui.Element {
-	return ui.Text(c, s).FontSize(11).TextColor(c.Theme().TextMuted)
+	return ui.Text(c, s).FontSize(13).TextColor(c.Theme().TextMuted)
 }
 
-// segmented renders a radio-group control whose chosen segment reads clearly:
-// the active one takes the group tint with bold group-hue ink, inactive ones
-// stay muted. mygo's default look barely separates the two on light surfaces,
-// so a selection was hard to tell apart from an unselected one.
+// segmented renders a radio group with one unmistakable choice: the active
+// segment is a solid dark chip with bright text, inactive ones stay quiet.
+// Colour is never the only cue; the fill itself marks the choice.
 func segmented(c *ui.Context, group string, selected *int, labels ...string) ui.Element {
 	t := c.Theme()
-	tone := groupTone(c, group)
+	_ = group
 	parts := ui.SegmentedBase(c, selected, len(labels))
 	parts.Track.Background(t.Surface).Border(1, t.Border).Radius(t.Radius).
 		Padding(t.Space(0.5)).Gap(t.Space(0.5)).AlignItems(ui.Stretch)
 	parts.Track.Children(func() {
 		for i, label := range labels {
-			seg := parts.Segment(i).Radius(t.Radius).Padding(7, 12).Center()
+			seg := parts.Segment(i).Radius(t.Radius).Padding(8, 14).Center()
 			if i == *selected {
-				seg.Background(tone.Soft)
-				seg.Children(func() { ui.Text(c, label).Bold().TextColor(tone.Base).SingleLine() })
+				seg.Background(t.Accent)
+				seg.Children(func() { ui.Text(c, label).Bold().TextColor(t.AccentText).SingleLine() })
 			} else {
 				seg.Children(func() { ui.Text(c, label).TextColor(t.TextMuted).SingleLine() })
 			}
@@ -163,9 +162,9 @@ func firstNonEmpty(vals ...string) string {
 func kvRow(c *ui.Context, label, value string) {
 	t := c.Theme()
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-		ui.Text(c, label).FontSize(12).TextColor(t.TextMuted)
+		ui.Text(c, label).FontSize(14).TextColor(t.TextMuted)
 		ui.Spacer(c).Grow(1)
-		ui.Text(c, value).FontSize(12).SingleLine()
+		ui.Text(c, value).FontSize(14).SingleLine()
 	})
 }
 
@@ -173,9 +172,9 @@ func settingRow(c *ui.Context, title, desc string, control func()) {
 	t := c.Theme()
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(16).PaddingY(4).Children(func() {
 		ui.Column(c).Grow(1).Gap(2).Children(func() {
-			ui.Text(c, title).FontSize(13)
+			ui.Text(c, title).FontSize(15)
 			if desc != "" {
-				ui.Text(c, desc).FontSize(11).TextColor(t.TextMuted)
+				ui.Text(c, desc).FontSize(13).TextColor(t.TextMuted)
 			}
 		})
 		control()
@@ -235,18 +234,18 @@ func shortTime(t time.Time) string {
 	return t.Format("01-02 15:04")
 }
 
-// statTile is one quiet metric tile: neutral surface, colour only on the
-// icon. Numbers stay high-contrast like a system-settings summary card.
+// statTile is one quiet metric tile: neutral surface, status color only on
+// the icon. Numbers stay high-contrast like Vercel's dashboard cards.
 func statTile(c *ui.Context, icon *ui.SVG, label, value, sub string, color ui.Color) {
 	t := c.Theme()
-	ui.Column(c).Grow(1).Background(t.SurfaceHover.Alpha(0.55)).Border(1, t.Border).Radius(11).Padding(12).Gap(2).Children(func() {
+	ui.Column(c).Grow(1).Background(t.Surface).Border(1, t.Border).Radius(10).Padding(12).Gap(3).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(5).Children(func() {
-			ui.Icon(c, icon).FontSize(11).TextColor(color)
-			ui.Text(c, label).FontSize(9).TextColor(t.TextMuted)
+			ui.Icon(c, icon).FontSize(13).TextColor(color)
+			ui.Text(c, label).FontSize(11).TextColor(t.TextMuted)
 		})
-		ui.Text(c, value).FontSize(18).Bold().TextColor(t.Text).SingleLine()
+		ui.Text(c, value).FontSize(20).Bold().TextColor(t.Text).SingleLine()
 		if sub != "" {
-			ui.Text(c, sub).FontSize(9).TextColor(t.TextMuted).SingleLine()
+			ui.Text(c, sub).FontSize(11).TextColor(t.TextMuted).SingleLine()
 		}
 	})
 }
@@ -259,10 +258,10 @@ func progressBar(c *ui.Context, fraction float64, tone accentTone) {
 	if fraction > 1 {
 		fraction = 1
 	}
-	ui.Column(c).FillWidth().Height(7).Radius(4).Background(c.Theme().SurfaceHover).Draw(func(p *ui.Painter, r ui.Rect) {
-		p.Fill(r, c.Theme().SurfaceHover, 4)
+	ui.Column(c).FillWidth().Height(6).Radius(3).Background(c.Theme().SurfaceHover).Draw(func(p *ui.Painter, r ui.Rect) {
+		p.Fill(r, c.Theme().SurfaceHover, 3)
 		if fraction > 0 {
-			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W * float32(fraction), H: r.H}, tone.Base, 4)
+			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W * float32(fraction), H: r.H}, tone.Base, 3)
 		}
 	})
 }

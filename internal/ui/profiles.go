@@ -40,7 +40,7 @@ func (u *UI) profiles(c *ui.Context) {
 	a := u.A
 
 	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, fmt.Sprintf("%d 个订阅", len(a.Profiles))).FontSize(12).Bold()
+		ui.Text(c, fmt.Sprintf("%d 个订阅", len(a.Profiles))).FontSize(14).Bold()
 		ui.Spacer(c).Grow(1)
 		if len(a.Profiles) > 1 {
 			ui.Select(c, &u.profSort, profileSortOptions).Width(104)
@@ -77,8 +77,8 @@ func (u *UI) profiles(c *ui.Context) {
 	if len(a.Profiles) == 0 {
 		card(c, func() {
 			ui.Column(c).FillWidth().Center().Gap(7).Padding(26, 0).Children(func() {
-				ui.Icon(c, iconLayers).FontSize(36).TextColor(groupTone(c, groupRoute).Base)
-				ui.Text(c, "把订阅链接粘进来").FontSize(15).Bold()
+				ui.Icon(c, iconLayers).FontSize(38).TextColor(groupTone(c, groupRoute).Base)
+				ui.Text(c, "把订阅链接粘进来").FontSize(17).Bold()
 				if ui.PrimaryButton(c, "添加第一个订阅").Clicked() {
 					u.addOpen = true
 				}
@@ -115,8 +115,8 @@ func (u *UI) profiles(c *ui.Context) {
 				rail(c, edge)
 				ui.Column(c).Grow(1).Padding(11, 12).Gap(6).Children(func() {
 					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(7).Children(func() {
-						ui.Icon(c, iconLayers).FontSize(13).TextColor(ownTone.Base)
-						ui.Text(c, p.Name).FontSize(13).Bold().SingleLine().Grow(1)
+						ui.Icon(c, iconLayers).FontSize(15).TextColor(ownTone.Base)
+						ui.Text(c, p.Name).FontSize(15).Bold().SingleLine().Grow(1)
 						if active {
 							pill(c, "使用中", routeTone.On, routeTone.Base)
 						}
@@ -127,12 +127,12 @@ func (u *UI) profiles(c *ui.Context) {
 						}
 					})
 
-					ui.Text(c, profileSource(p)).FontSize(9).TextColor(t.TextMuted).SingleLine()
+					ui.Text(c, profileSource(p)).FontSize(11).TextColor(t.TextMuted).SingleLine()
 
 					if p.Kind == "remote" {
 						ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
-							ui.Icon(c, iconRefresh).FontSize(10).TextColor(systemTone.Base)
-							ui.Text(c, "自动更新").FontSize(8).TextColor(t.TextMuted)
+							ui.Icon(c, iconRefresh).FontSize(12).TextColor(systemTone.Base)
+							ui.Text(c, "自动更新").FontSize(10).TextColor(t.TextMuted)
 							on := p.AutoUpdate
 							ui.Switch(c, &on).OnChange(func() {
 								a.ConfigureProfile(p.ID, on, p.IntervalHours)
@@ -151,27 +151,27 @@ func (u *UI) profiles(c *ui.Context) {
 						ratio := float64(used) / float64(p.Total)
 						usedTone := usageTone(c, ratio)
 						ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-							ui.Icon(c, iconSignal).FontSize(10).TextColor(usedTone.Base)
+							ui.Icon(c, iconSignal).FontSize(12).TextColor(usedTone.Base)
 							ui.Spacer(c).Width(4)
-							ui.Text(c, formatBytes(used)+" / "+formatBytes(p.Total)).FontSize(9).TextColor(t.Text)
+							ui.Text(c, formatBytes(used)+" / "+formatBytes(p.Total)).FontSize(11).TextColor(t.Text)
 							ui.Spacer(c).Grow(1)
 							pill(c, fmt.Sprintf("%.1f%%", ratio*100), usedTone.Base, usedTone.Soft)
 						})
 						progressBar(c, ratio, usedTone)
 					} else if p.Traffic != "" {
 						ui.Row(c).FillWidth().Gap(4).AlignItems(ui.Center).Children(func() {
-							ui.Icon(c, iconSignal).FontSize(10).TextColor(t.TextMuted)
-							ui.Text(c, p.Traffic).FontSize(9).TextColor(t.TextMuted)
+							ui.Icon(c, iconSignal).FontSize(12).TextColor(t.TextMuted)
+							ui.Text(c, p.Traffic).FontSize(11).TextColor(t.TextMuted)
 						})
 					}
 
 					ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-						ui.Icon(c, iconClock).FontSize(9).TextColor(t.TextMuted)
+						ui.Icon(c, iconClock).FontSize(11).TextColor(t.TextMuted)
 						ui.Spacer(c).Width(3)
-						ui.Text(c, "更新 "+shortTime(p.Updated)).FontSize(8).TextColor(t.TextMuted)
+						ui.Text(c, "更新 "+shortTime(p.Updated)).FontSize(10).TextColor(t.TextMuted)
 						ui.Spacer(c).Grow(1)
 						if p.Expire > 0 {
-							ui.Text(c, "到期 "+time.Unix(p.Expire, 0).Format("2006-01-02")).FontSize(8).TextColor(expireColor(c, p.Expire))
+							ui.Text(c, "到期 "+time.Unix(p.Expire, 0).Format("2006-01-02")).FontSize(10).TextColor(expireColor(c, p.Expire))
 						}
 					})
 
