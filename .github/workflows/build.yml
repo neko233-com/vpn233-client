@@ -121,7 +121,7 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: windows-amd64
-          path: build/windows-amd64
+          path: build
 
       - name: Build MSI
         shell: pwsh
