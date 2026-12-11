@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VPN233 — 干净利落的 mihomo 桌面客户端</title>
-<meta name="description" content="VPN233 是一个用 Go 与 MyGo 写的 mihomo 桌面客户端。原生界面、单文件、无 Electron、无账号。支持订阅、策略组、可直接点选的地球仪节点预览、Google/ChatGPT/Claude/Gemini 连通性测试、实时连接与已关闭历史、规则、日志详情、后台进程、开机启动与一键开启 VPN（开启时自动让出 Clash Verge）。">
+<meta name="description" content="VPN233 是一个用 Go 与 MyGo 写的 mihomo 桌面客户端。原生界面、无 Electron、无账号。支持订阅、策略组、可直接点选的地球仪节点预览、Google/ChatGPT/Claude/Gemini 连通性测试、实时连接与已关闭历史、规则、日志详情、后台进程、开机启动与一键开启 VPN（开启时自动让出 Clash Verge）。">
 <link rel="canonical" href="https://vpn.neko233.com/">
 <link rel="icon" type="image/png" href="assets/icon.png">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://vpn.neko233.com/">
 <meta property="og:title" content="VPN233 — 干净利落的 mihomo 桌面客户端">
-<meta property="og:description" content="原生 Go 界面，单文件，无 Electron。订阅、可拖动地球仪、实时连接、后台进程、规则与日志，都在一个窗口里。">
+<meta property="og:description" content="原生 Go 界面，无 Electron。订阅、可拖动地球仪、实时连接、后台进程、规则与日志，都在一个窗口里。">
 <meta property="og:image" content="https://vpn.neko233.com/assets/map.png">
 <meta name="twitter:card" content="summary_large_image">
 <style>
@@ -404,8 +404,8 @@
         <article class="feature reveal">
           <div class="num mono">01 — NATIVE</div>
           <h3>原生，不套壳</h3>
-          <p>Go + MyGo 直接绘制界面，不背一个浏览器。冷启动快，常驻内存低，安装包只有一个 exe。</p>
-          <div class="chips"><span class="chip">No Electron</span><span class="chip">No WebView</span><span class="chip">单文件</span></div>
+          <p>Go + MyGo 直接绘制界面，不背一个浏览器。冷启动快，常驻内存低，Windows 用系统级 MSI 一次装好。</p>
+          <div class="chips"><span class="chip">No Electron</span><span class="chip">No WebView</span><span class="chip">系统级 MSI</span></div>
         </article>
         <article class="feature reveal">
           <div class="num mono">02 — CORE</div>
@@ -519,27 +519,13 @@
         <div class="reveal">
           <span class="section-tag">03 / 下载</span>
           <h2>现在，<br>换条路走。</h2>
-          <p class="intro">Windows 安装包约 23.9 MB，安装后约 140 MB，默认装到 C:\VPN\VPN233，安装包已内置匹配平台的 mihomo 内核，装完首次启动即可连接。macOS 与 Linux 由 CI 构建，目前标记为实验性，下载后请先看 Release 说明。</p>
+          <p class="intro">Windows 只提供系统级 MSI，安装到 C:\VPN\VPN233，需要管理员权限；安装包已内置匹配平台的 mihomo 内核，装完首次启动即可连接。macOS 与 Linux 由 CI 构建，目前标记为实验性，下载后请先看 Release 说明。</p>
           <div class="platform-list">
-            <a class="platform primary" href="https://github.com/neko233-com/vpn233-client/releases/latest/download/vpn233-setup-0.9.21-amd64.exe">
+            <a class="platform primary" href="https://github.com/neko233-com/vpn233-client/releases/latest/download/VPN233-0.9.21-x64.msi">
               <span class="os-icon">
                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.2 4.5v7.1H3V5.5Zm0 13 7.2 1v-7H3v6Zm8.2 1.2L21 21V12.6h-9.8v7.1ZM11.2 4.2 21 3v8.6h-9.8V4.2Z"/></svg>
               </span>
-              <span><span class="p-name">Windows 安装包</span><span class="p-sub">Windows 10 / 11 · x64 · NSIS · 约 23.9 MB · 默认 C:\VPN\VPN233</span></span>
-              <span class="arrow">↓</span>
-            </a>
-            <a class="platform" href="https://github.com/neko233-com/vpn233-client/releases/latest/download/VPN233-0.9.21-x64.msi">
-              <span class="os-icon">
-                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.2 4.5v7.1H3V5.5Zm0 13 7.2 1v-7H3v6Zm8.2 1.2L21 21V12.6h-9.8v7.1ZM11.2 4.2 21 3v8.6h-9.8V4.2Z"/></svg>
-              </span>
-              <span><span class="p-name">Windows MSI</span><span class="p-sub">Windows 10 / 11 · x64 · 当前用户安装 · 约 27 MB · 无需管理员</span></span>
-              <span class="arrow">↓</span>
-            </a>
-            <a class="platform" href="https://github.com/neko233-com/vpn233-client/releases/latest/download/VPN233.exe">
-              <span class="os-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7.5 20 4v16L4 16.5v-9Z"/><path d="M8 12h8"/></svg>
-              </span>
-              <span><span class="p-name">Windows 免安装</span><span class="p-sub">单文件 · x64 · 18.1 MB · 首次连接自动下载内核</span></span>
+              <span><span class="p-name">Windows 安装包</span><span class="p-sub">Windows 10 / 11 · x64 · 系统级 MSI · 需要管理员 · 默认 C:\VPN\VPN233 · 约 27 MB</span></span>
               <span class="arrow">↓</span>
             </a>
             <a class="platform" href="https://github.com/neko233-com/vpn233-client/releases/latest/download/vpn233-0.9.21.dmg">
@@ -652,7 +638,7 @@
         </details>
         <details>
           <summary>Windows 装到哪里？<span class="plus"></span></summary>
-          <p>全新安装默认目录是 <code>C:\VPN\VPN233</code>；安装器仍允许改路径。已有安装升级时保留原目录，不会把文件搬走。程序数据仍在 <code>%APPDATA%\VPN233</code>，卸载程序不会删除订阅与设置。</p>
+          <p>MSI 固定安装到 <code>C:\VPN\VPN233</code>，安装时需要管理员权限；卸载程序不会删除订阅与设置。程序数据仍在 <code>%APPDATA%\VPN233</code>，卸载程序不会删除订阅与设置。</p>
         </details>
         <details>
           <summary>客户端怎么更新？<span class="plus"></span></summary>

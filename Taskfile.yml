@@ -45,18 +45,18 @@ tasks:
     desc: 本机打包（内置内核）
     deps: [check, core]
     cmds:
-      - go tool mygo build -version {{.VERSION}}
+      - go tool mygo build -version {{.VERSION}} -skip-installer
 
   msi:
     desc: 本机 Windows MSI（先 task build）
     cmds:
-      - powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-msi.ps1 -Version {{.VERSION}} -SourceDir build/windows-amd64 -OutDir build/msi -Scope perUser
+      - powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-msi.ps1 -Version {{.VERSION}} -SourceDir build/windows-amd64 -OutDir build/msi
 
   package:
     desc: 三平台打包（CI 负责各平台内核）
     deps: [check]
     cmds:
-      - go tool mygo build -version {{.VERSION}} -platform windows/amd64,darwin/universal,linux/amd64
+      - go tool mygo build -version {{.VERSION}} -platform windows/amd64,darwin/universal,linux/amd64 -skip-installer
 
   release:
     desc: 本地出包（tag 与上传需自己确认）

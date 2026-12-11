@@ -1,6 +1,6 @@
 # VPN233
 
-一个用 Go 与 [MyGo](https://github.com/egoist/mygo) 写的 mihomo 桌面客户端。原生界面，单文件，无 Electron，无账号。
+一个用 Go 与 [MyGo](https://github.com/egoist/mygo) 写的 mihomo 桌面客户端。原生界面，无 Electron，无账号。
 
 <p>
   <a href="https://github.com/neko233-com/vpn233-client/releases"><img alt="release" src="https://img.shields.io/github/v/release/neko233-com/vpn233-client?style=flat-square&color=3f6b0a"></a>
@@ -26,7 +26,7 @@
 - **一键开启 VPN**：全局接管，安装阶段注册 helper，运行时零 UAC，安装器一次管理员授权。开启前若 Clash Verge 在跑，先停它的服务、结束内核与窗口并置为按需启动，同一时刻只留一个隧道。
 - **桌面**：托盘常驻、关闭到托盘、单实例、第二次点开图标唤起已有窗口、默认开机启动并显示前台主窗口（登录项随安装路径自愈，Windows 注册表 / macOS LaunchAgent / Linux XDG autostart）、内核随应用启动（可关）、`--hidden` 静默启动。
 - **自动更新**：启动后后台检查 GitHub Release，设置页可手动检查、自动检查、自动下载安装；更新包用 Ed25519 签名，替换安装目录时保留订阅与设置。
-- **安装目录**：Windows 全新安装默认 `C:\VPN\VPN233`；覆盖升级保留注册表记录的旧目录。
+- **安装目录**：Windows 只提供系统级 MSI，固定安装到 `C:\VPN\VPN233`，安装时需要管理员权限；不再提供便携包或 NSIS 安装器。
 - **内核**：安装包内置固定 mihomo `v1.19.34`，首次启动释放到数据目录并常驻运行（只读节点/规则/日志，不接管流量）；开关就是「开启 VPN／关闭 VPN」，「关闭 VPN」只取消接管、不停内核；缺失时自动下载，也支持自定义路径；连续轮询失败会显示内核无响应/已退出，可直接重启恢复。
 - **界面**：黑白灰骨架 + 一个蓝强调色的原生侧边栏与卡片，10 个页面；顶栏常驻 VPN 开关，首页首屏也有大号开关，不用滚动；正文放大一档，浅色 / 深色跟随系统，无 WebView。
 
@@ -36,7 +36,7 @@
 
 | 平台 | 文件 |
 | --- | --- |
-| Windows x64 | `vpn233-setup-0.8.1-amd64.exe`（NSIS 安装包，含内核）/ `VPN233.exe`（单文件免安装，首次连接自动下载内核） |
+| Windows x64 | `VPN233-0.9.21-x64.msi`（系统级 MSI，含内核，需要管理员） |
 | macOS Universal | `vpn233-0.8.1.dmg`（实验性） |
 | Linux amd64 | `vpn233_0.8.1_amd64.deb` / `vpn233-0.8.1-1.x86_64.rpm` / `vpn233-0.8.1-linux-amd64.tar.gz`（实验性） |
 
@@ -80,7 +80,7 @@ powershell -File scripts/fetch-core.ps1   # 把固定版本 mihomo 放进 resour
 go tool mygo dev          # 热重载开发
 go test ./...             # 视图与配置测试
 go tool mygo vet .        # UI 生命周期检查
-go tool mygo build        # 本机出包，产物在 build/<os>-<arch>/
+go tool mygo build -skip-installer  # 本机出包（Windows 再用 MSI 脚本）
 .\scripts\build-msi.ps1 -Version v0.9.21   # 本机 MSI（Windows 安装验收）
 ```
 

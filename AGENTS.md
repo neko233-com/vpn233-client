@@ -15,7 +15,7 @@ go tool mygo vet .      # 必须无输出
 task check              # 提交前门禁（test + vet + OpenSpec）
 openspec validate --all --strict --concurrency 32
 go tool mygo build      # 本机出包
-.\scripts\build-msi.ps1 # 本机 MSI（Windows 安装验收）
+.\scripts\build-msi.ps1 # 本机系统级 MSI（需管理员安装验收）
 ```
 
 ## 架构红线
@@ -63,7 +63,7 @@ go tool mygo build      # 本机出包
 - 提交前：`gofmt -w .`、`go test ./...`、`go tool mygo vet .`。
 - 版本在 `mygo.json`；tag 用 `vX.Y.Z`。
 - 发布：push tag `vX.Y.Z` 会触发 `.github/workflows/build.yml`：三平台交叉构建、生成签名更新清单、自动创建 release 并上传产物。不要在 CI 之外重复 `gh release create`。
-- Windows x86（含 x64）本机是发布闸门：每次发布前必须先在本地产出 MSI 安装包并升级安装到当前版本，逐项验证 VPN 开关、节点切换、连通测试、托盘与国际化的实际行为，确认无问题后才 push tag 让 CI 发布。CI 只证明能构建，不能替代本机安装验收；本机没验收通过一律不发布。MSI 用 `scripts/build-msi.ps1 -Version vX.Y.Z -SourceDir build/windows-amd64 -OutDir build/msi` 生成；默认 per-user 装到 `%LOCALAPPDATA%\VPN233`，不需要管理员。
+- Windows x86（含 x64）本机是发布闸门：每次发布前必须先在本地产出 MSI 安装包并升级安装到当前版本，逐项验证 VPN 开关、节点切换、连通测试、托盘与国际化的实际行为，确认无问题后才 push tag 让 CI 发布。CI 只证明能构建，不能替代本机安装验收；本机没验收通过一律不发布。MSI 用 `scripts/build-msi.ps1 -Version vX.Y.Z -SourceDir build/windows-amd64 -OutDir build/msi` 生成；系统级安装到 `C:\VPN\VPN233`，需要管理员权限。Windows 不再发布便携包或 NSIS 安装器。
 - 官网在 `docs/`（源文件随 GitHub 仓库托管，Cloudflare Worker `vpn233` 发布），发布用 `cf deploy docs`，域名 `vpn.neko233.com`。改 UI 文案或功能时同步更新 `docs/index.html` 与 README。
 
 ## 网络与 git 代理

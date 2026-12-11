@@ -22,7 +22,7 @@ PatchConfig SHALL 删除 external-controller-pipe、external-controller-unix、e
 
 ### Requirement: Windows 本机 MSI 验收
 
-发布前 SHALL 在 Windows x86/x64 本机生成 MSI、安装到当前版本并验证 VPN 开关、节点切换、连通测试、托盘与退出；CI 只负责构建，不替代本机安装验收。
+发布前 SHALL 在 Windows x86/x64 本机生成系统级 per-machine MSI，安装到 C:\VPN\VPN233 并验证 VPN 开关、节点切换、连通测试、托盘与退出；CI 只负责构建，不替代本机安装验收。Windows SHALL NOT 再发布便携包或 NSIS 安装器。
 
 #### Scenario: 发布 tag
 

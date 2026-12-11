@@ -1,14 +1,11 @@
-# Build a local MSI from an already built Windows app directory.
+# Build the system-wide MSI for VPN233.
 # Usage:
-#   .\scripts\build-msi.ps1 -Version 0.9.20 -SourceDir build/windows-amd64 -OutDir build/msi
-# Windows x86/x64 release gate: install the resulting MSI locally and verify
-# the VPN switch, nodes, probe and tray before pushing a release tag.
+#   .\scripts\build-msi.ps1 -Version 0.9.21 -SourceDir build/windows-amd64 -OutDir build/msi
+# Installs to C:\VPN\VPN233 for all users and requires administrator rights.
 param(
     [string]$Version = "",
     [string]$SourceDir = "build/windows-amd64",
-    [string]$OutDir = "build/msi",
-    [ValidateSet("perUser", "perMachine")]
-    [string]$Scope = "perUser"
+    [string]$OutDir = "build/msi"
 )
 
 $ErrorActionPreference = "Stop"
@@ -26,7 +23,7 @@ $SourceDir = Resolve-RepoPath $SourceDir
 $OutDir = Resolve-RepoPath $OutDir
 
 if (-not (Test-Path (Join-Path $SourceDir "VPN233.exe"))) {
-    throw "missing $SourceDir\VPN233.exe; run 'go tool mygo build -version vX.Y.Z' first"
+    throw "missing $SourceDir\VPN233.exe; run 'go tool mygo build -version vX.Y.Z -skip-installer' first"
 }
 if (-not (Test-Path (Join-Path $SourceDir "mihomo.exe"))) {
     throw "missing $SourceDir\mihomo.exe; fetch the pinned core before packaging"
@@ -60,45 +57,28 @@ $wxsPath = Join-Path $work "VPN233.wxs"
 $wixobj = Join-Path $work "VPN233.wixobj"
 $msiPath = Join-Path $OutDir ("VPN233-" + $Version + "-x64.msi")
 
-if ($Scope -eq "perUser") {
-    $directory = @'
-      <Directory Id="LocalAppDataFolder">
-        <Directory Id="INSTALLFOLDER" Name="VPN233">
-          <Directory Id="GeoFolder" Name="geo" />
-        </Directory>
-      </Directory>
-'@
-    $registryRoot = "HKCU"
-} else {
-    $directory = @'
-      <Directory Id="ProgramFiles64Folder">
-        <Directory Id="INSTALLFOLDER" Name="VPN233">
-          <Directory Id="GeoFolder" Name="geo" />
-        </Directory>
-      </Directory>
-'@
-    $registryRoot = "HKLM"
-}
-
 $sb = New-Object System.Text.StringBuilder
 [void]$sb.AppendLine('<ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">')
 [void]$sb.AppendLine('  <Component Id="MainExecutable" Guid="{A1111111-1111-4111-8111-111111111111}">')
-[void]$sb.AppendLine(('    <File Id="VPN233Exe" Source="{0}">' -f (XmlEscape (Join-Path $SourceDir "VPN233.exe"))))
-[void]$sb.AppendLine('      <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="VPN233" WorkingDirectory="INSTALLFOLDER" />')
-[void]$sb.AppendLine('      <Shortcut Id="StartMenuShortcut" Directory="ApplicationProgramsFolder" Name="VPN233" WorkingDirectory="INSTALLFOLDER" />')
+[void]$sb.AppendLine(('    <File Id="VPN233Exe" Source="{0}" KeyPath="yes">' -f (XmlEscape (Join-Path $SourceDir "VPN233.exe"))))
+[void]$sb.AppendLine('      <Shortcut Id="StartMenuShortcut" Directory="ApplicationProgramsFolder" Name="VPN233" WorkingDirectory="INSTALLFOLDER" Advertise="yes" />')
 [void]$sb.AppendLine('    </File>')
-[void]$sb.AppendLine('    <RegistryValue Root="__REGISTRY__" Key="Software\neko233\VPN233" Name="MainExecutable" Type="integer" Value="1" KeyPath="yes" />')
 [void]$sb.AppendLine('    <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />')
 [void]$sb.AppendLine('  </Component>')
 [void]$sb.AppendLine('  <Component Id="CoreExecutable" Guid="{A2222222-2222-4222-8222-222222222222}">')
-[void]$sb.AppendLine(('    <File Id="MihomoExe" Source="{0}" />' -f (XmlEscape (Join-Path $SourceDir "mihomo.exe"))))
-[void]$sb.AppendLine('    <RegistryValue Root="__REGISTRY__" Key="Software\neko233\VPN233" Name="CoreExecutable" Type="integer" Value="1" KeyPath="yes" />')
+[void]$sb.AppendLine(('    <File Id="MihomoExe" Source="{0}" KeyPath="yes" />' -f (XmlEscape (Join-Path $SourceDir "mihomo.exe"))))
 [void]$sb.AppendLine('  </Component>')
+$fileList = Join-Path $SourceDir ".mygo-files"
+if (Test-Path $fileList) {
+    [void]$sb.AppendLine('  <Component Id="MyGoFileList" Guid="{A6666666-6666-4666-8666-666666666666}">')
+    [void]$sb.AppendLine(('    <File Id="MyGoFiles" Source="{0}" KeyPath="yes" />' -f (XmlEscape $fileList)))
+    [void]$sb.AppendLine('  </Component>')
+}
 $icon = Join-Path $SourceDir "icon.png"
 if (Test-Path $icon) {
     [void]$sb.AppendLine('  <Component Id="AppIcon" Guid="{A3333333-3333-4333-8333-333333333333}">')
     [void]$sb.AppendLine(('    <File Id="IconPng" Source="{0}" />' -f (XmlEscape $icon)))
-    [void]$sb.AppendLine('    <RegistryValue Root="__REGISTRY__" Key="Software\neko233\VPN233" Name="AppIcon" Type="integer" Value="1" KeyPath="yes" />')
+    [void]$sb.AppendLine('    <RegistryValue Root="HKLM" Key="Software\neko233\VPN233" Name="AppIcon" Type="integer" Value="1" KeyPath="yes" />')
     [void]$sb.AppendLine('  </Component>')
 }
 [void]$sb.AppendLine('</ComponentGroup>')
@@ -113,8 +93,7 @@ for ($i = 0; $i -lt $geoFiles.Count; $i++) {
         throw "missing rule database $p; build the Windows resources first"
     }
     [void]$geoSb.AppendLine('  <Component Id="Geo' + $i + '" Guid="{A4444444-4444-4444-8444-44444444444' + $i + '}">')
-    [void]$geoSb.AppendLine(('    <File Id="GeoFile{0}" Source="{1}" />' -f $i, (XmlEscape $p)))
-    [void]$geoSb.AppendLine(('    <RegistryValue Root="__REGISTRY__" Key="Software\neko233\VPN233" Name="Geo{0}" Type="integer" Value="1" KeyPath="yes" />' -f $i))
+    [void]$geoSb.AppendLine(('    <File Id="GeoFile{0}" Source="{1}" KeyPath="yes" />' -f $i, (XmlEscape $p)))
     if ($i -eq 0) {
         [void]$geoSb.AppendLine('    <RemoveFolder Id="RemoveGeoFolder" On="uninstall" />')
     }
@@ -126,22 +105,30 @@ $template = @'
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Product Id="*" Name="VPN233" Language="2052" Version="__VERSION__" Manufacturer="neko233" UpgradeCode="{B7B4C2C1-6F5E-4B7A-9C3D-2E1F0A9B8C7D}">
-    <Package Id="*" InstallerVersion="500" Compressed="yes" InstallScope="__SCOPE__" />
+    <Package Id="*" InstallerVersion="500" Compressed="yes" InstallScope="perMachine" InstallPrivileges="elevated" />
     <MajorUpgrade DowngradeErrorMessage="A newer version of VPN233 is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
     <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
     <Directory Id="TARGETDIR" Name="SourceDir">
-__DIRECTORY__
+      <Directory Id="VPNRoot" Name="VPN">
+        <Directory Id="INSTALLFOLDER" Name="VPN233">
+          <Directory Id="GeoFolder" Name="geo" />
+        </Directory>
+      </Directory>
       <Directory Id="ProgramMenuFolder">
         <Directory Id="ApplicationProgramsFolder" Name="VPN233" />
       </Directory>
-      <Directory Id="DesktopFolder" />
     </Directory>
     <Feature Id="MainFeature" Title="VPN233" Level="1">
       <ComponentGroupRef Id="ProductComponents" />
       <ComponentGroupRef Id="GeoComponents" />
       <ComponentRef Id="ApplicationShortcut" />
     </Feature>
+    <CustomAction Id="GrantModify" Directory="INSTALLFOLDER" ExeCommand="icacls &quot;[INSTALLFOLDER].&quot; /grant *S-1-5-32-545:(OI)(CI)M" Execute="deferred" Impersonate="no" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="GrantModify" After="InstallFiles">NOT Installed OR REINSTALL</Custom>
+    </InstallExecuteSequence>
   </Product>
   <Fragment>
 __COMPONENTS__
@@ -149,13 +136,13 @@ __GEOCOMPONENTS__
     <DirectoryRef Id="ApplicationProgramsFolder">
       <Component Id="ApplicationShortcut" Guid="{A5555555-5555-4555-8555-555555555555}">
         <RemoveFolder Id="RemoveApplicationProgramsFolder" On="uninstall" />
-        <RegistryValue Root="__REGISTRY__" Key="Software\neko233\VPN233" Name="startmenu" Type="integer" Value="1" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\neko233\VPN233" Name="startmenu" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </DirectoryRef>
   </Fragment>
 </Wix>
 '@
-$wxs = $template.Replace("__VERSION__", $numericVersion).Replace("__SCOPE__", $Scope).Replace("__DIRECTORY__", $directory).Replace("__COMPONENTS__", $sb.ToString()).Replace("__GEOCOMPONENTS__", $geoSb.ToString()).Replace("__REGISTRY__", $registryRoot)
+$wxs = $template.Replace("__VERSION__", $numericVersion).Replace("__COMPONENTS__", $sb.ToString()).Replace("__GEOCOMPONENTS__", $geoSb.ToString())
 Set-Content -Path $wxsPath -Value $wxs -Encoding UTF8
 
 if (Test-Path $msiPath) { Remove-Item $msiPath -Force }
@@ -164,5 +151,5 @@ if ($LASTEXITCODE -ne 0) { throw "candle failed" }
 & $light -nologo -out $msiPath $wixobj
 if ($LASTEXITCODE -ne 0) { throw "light failed" }
 
-Write-Host ("built " + $msiPath + " (" + [math]::Round((Get-Item $msiPath).Length / 1MB, 1) + " MB, " + $Scope + ")")
+Write-Host ("built " + $msiPath + " (" + [math]::Round((Get-Item $msiPath).Length / 1MB, 1) + " MB, perMachine)")
 Write-Host ("sha256 " + (Get-FileHash $msiPath -Algorithm SHA256).Hash)
