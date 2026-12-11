@@ -193,11 +193,26 @@ func (c *Client) Select(ctx context.Context, group, node string) error {
 	return c.do(ctx, http.MethodPut, "/proxies/"+url.PathEscape(group), map[string]string{"name": node}, nil)
 }
 
+// DelayTestURL is the health-check endpoint for node tests. HTTPS keeps
+// middleboxes from hijacking the plain-HTTP 204, and Cloudflare answers it
+// from edge nodes close to most exits. mihomo itself warns when a group URL
+// is plain HTTP.
+const DelayTestURL = "https://cp.cloudflare.com/generate_204"
+
+// DelayFallbackURL is tried when the first URL times out on every node: some
+// networks block Cloudflare but reach Google, and the reverse.
+const DelayFallbackURL = "https://www.gstatic.com/generate_204"
+
 // Delay measures one node in milliseconds, or returns an error on timeout.
 func (c *Client) Delay(ctx context.Context, name string, timeout time.Duration) (int, error) {
+	return c.DelayURL(ctx, name, timeout, DelayTestURL)
+}
+
+// DelayURL is Delay against an explicit health-check URL.
+func (c *Client) DelayURL(ctx context.Context, name string, timeout time.Duration, testURL string) (int, error) {
 	q := url.Values{}
 	q.Set("timeout", fmt.Sprint(timeout.Milliseconds()))
-	q.Set("url", "http://www.gstatic.com/generate_204")
+	q.Set("url", testURL)
 	var out struct {
 		Delay int `json:"delay"`
 	}
@@ -211,7 +226,7 @@ func (c *Client) Delay(ctx context.Context, name string, timeout time.Duration) 
 func (c *Client) GroupDelay(ctx context.Context, group string, timeout time.Duration) (map[string]int, error) {
 	q := url.Values{}
 	q.Set("timeout", fmt.Sprint(timeout.Milliseconds()))
-	q.Set("url", "http://www.gstatic.com/generate_204")
+	q.Set("url", DelayTestURL)
 	var out map[string]int
 	err := c.do(ctx, http.MethodGet, "/group/"+url.PathEscape(group)+"/delay?"+q.Encode(), nil, &out)
 	return out, err

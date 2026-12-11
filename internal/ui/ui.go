@@ -104,7 +104,7 @@ func New(a *app.App) *UI {
 		A:          a,
 		Page:       PageHome,
 		nodeIndex:  -1,
-		nodeSort:   "默认",
+		nodeSort:   "延迟",
 		mapSort:    "默认",
 		ruleSort:   "默认",
 		logSort:    "默认",

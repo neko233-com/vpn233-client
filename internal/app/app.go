@@ -1024,57 +1024,157 @@ func (a *App) SelectNode(group, node string) {
 	}()
 }
 
-// TestGroup measures every node of a group.
-func (a *App) TestGroup(group string) {
-	c := a.client()
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
-		defer cancel()
-		delays, err := c.GroupDelay(ctx, group, 4*time.Second)
-		a.post(func() {
-			if err != nil {
-				a.Notify("测速失败：" + firstLine(err.Error()))
+// delayTestWorkers bounds how many nodes are probed at once. mihomo's group
+// endpoint fires every node in parallel; on a 44-node group that saturates the
+// uplink and every handshake times out together.
+const delayTestWorkers = 8
+
+// delayTestTimeout is one node's budget. AnyTLS and Hysteria2 need a TCP or
+// QUIC handshake plus TLS before the first HTTP byte, so 4s was too tight.
+const delayTestTimeout = 6 * time.Second
+
+// isNodeTarget filters the built-in outbound names out of a test run: their
+// delay says nothing about line quality.
+func isNodeTarget(name string) bool {
+	switch strings.ToUpper(name) {
+	case "DIRECT", "REJECT", "REJECT-DROP", "PASS", "COMPATIBLE":
+		return false
+	}
+	return true
+}
+
+// uniqueNodeNames collects real node names from groups, keeping order.
+func uniqueNodeNames(groups []core.Proxy) []string {
+	seen := make(map[string]bool)
+	names := make([]string, 0, 64)
+	for _, g := range groups {
+		for _, n := range g.All {
+			if seen[n] || !isNodeTarget(n) {
+				continue
+			}
+			seen[n] = true
+			names = append(names, n)
+		}
+	}
+	return names
+}
+
+// testNodeDelays probes names with bounded concurrency and returns the
+// successful delays plus how many nodes failed. A dead node only costs its
+// own timeout, and results already collected survive the run.
+func testNodeDelays(ctx context.Context, c *core.Client, names []string, timeout time.Duration, workers int) (map[string]int, int) {
+	if workers < 1 {
+		workers = 1
+	}
+	delays := make(map[string]int, len(names))
+	var mu sync.Mutex
+	failed := 0
+	sem := make(chan struct{}, workers)
+	var wg sync.WaitGroup
+	for _, name := range names {
+		select {
+		case <-ctx.Done():
+			wg.Wait()
+			return delays, failed
+		case sem <- struct{}{}:
+		}
+		wg.Add(1)
+		go func(name string) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			ms, err := c.Delay(ctx, name, timeout)
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil || ms <= 0 {
+				failed++
 				return
 			}
+			delays[name] = ms
+		}(name)
+	}
+	wg.Wait()
+	return delays, failed
+}
+
+// testDelays runs one test batch: first URL, and if nothing answered, the
+// fallback URL once. Successes merge into a.Delays on the main thread.
+func (a *App) testDelays(title string, names []string) {
+	if len(names) == 0 {
+		a.Notify("没有可测速的节点")
+		return
+	}
+	a.Notify(fmt.Sprintf("%s · %d 个节点…", title, len(names)))
+	c := a.client()
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
+		defer cancel()
+		delays, failed := testNodeDelays(ctx, c, names, delayTestTimeout, delayTestWorkers)
+		if len(delays) == 0 && failed > 0 && ctx.Err() == nil {
+			// Nothing answered on the first endpoint: retry once on the
+			// fallback before reporting every node as timed out.
+			delays, failed = testNodeDelaysURL(ctx, c, names, delayTestTimeout, delayTestWorkers, core.DelayFallbackURL)
+		}
+		a.post(func() {
 			for k, v := range delays {
-				if v > 0 {
-					a.Delays[k] = v
-				}
+				a.Delays[k] = v
 			}
 			a.refreshNodeDelay()
+			if len(delays) == 0 {
+				a.Notify(fmt.Sprintf("测速失败 · %d 个节点全部超时，请换节点或检查网络", failed))
+				return
+			}
+			a.Notify(fmt.Sprintf("测速完成 · %d 成功 / %d 超时", len(delays), failed))
 		})
 	}()
 }
 
-// TestAll measures every group in turn.
-func (a *App) TestAll() {
-	a.Notify("开始测速…")
-	c := a.client()
-	copies := make([]core.Proxy, len(a.Groups))
-	copy(copies, a.Groups)
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		defer cancel()
-		merged := map[string]int{}
-		for _, g := range copies {
-			delays, err := c.GroupDelay(ctx, g.Name, 4*time.Second)
-			if err != nil {
-				continue
-			}
-			for k, v := range delays {
-				if v > 0 {
-					merged[k] = v
-				}
-			}
+// testNodeDelaysURL is testNodeDelays against an explicit health-check URL.
+func testNodeDelaysURL(ctx context.Context, c *core.Client, names []string, timeout time.Duration, workers int, testURL string) (map[string]int, int) {
+	delays := make(map[string]int, len(names))
+	var mu sync.Mutex
+	failed := 0
+	sem := make(chan struct{}, workers)
+	var wg sync.WaitGroup
+	for _, name := range names {
+		select {
+		case <-ctx.Done():
+			wg.Wait()
+			return delays, failed
+		case sem <- struct{}{}:
 		}
-		a.post(func() {
-			for k, v := range merged {
-				a.Delays[k] = v
+		wg.Add(1)
+		go func(name string) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			ms, err := c.DelayURL(ctx, name, timeout, testURL)
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil || ms <= 0 {
+				failed++
+				return
 			}
-			a.refreshNodeDelay()
-			a.Notify(fmt.Sprintf("测速完成 · %d 个节点", len(merged)))
-		})
-	}()
+			delays[name] = ms
+		}(name)
+	}
+	wg.Wait()
+	return delays, failed
+}
+
+// TestGroup measures every node of a group.
+func (a *App) TestGroup(group string) {
+	var names []string
+	for _, g := range a.Groups {
+		if g.Name == group {
+			names = uniqueNodeNames([]core.Proxy{g})
+			break
+		}
+	}
+	a.testDelays("测速 "+group, names)
+}
+
+// TestAll measures every node once across all groups.
+func (a *App) TestAll() {
+	a.testDelays("测速全部", uniqueNodeNames(a.Groups))
 }
 
 // AddProfile imports a subscription URL.
