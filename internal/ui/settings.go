@@ -198,9 +198,9 @@ func (u *UI) settingsContent(c *ui.Context) {
 				kvRow(c, "版本", shortCoreVersion(a.CoreVersion))
 				kvRow(c, "状态", map[bool]string{true: "运行中", false: "未运行"}[a.Running])
 				kvRow(c, "控制器", fmt.Sprintf("127.0.0.1:%d", a.Settings.ControllerPort))
-				kvRow(c, "路径", filepath.Join("core", "mihomo.exe"))
+				kvRow(c, "路径", filepath.Join("core", "vpn233-engine.exe"))
 				ui.Row(c).FillWidth().Gap(7).Children(func() {
-					if actionButton(c, "安装 / 更新内核", actRoute).Clicked() {
+					if actionButton(c, "重新释放内置引擎", actRoute).Clicked() {
 						a.InstallCore()
 					}
 					if ui.Button(c, "打开数据目录").Clicked() {
@@ -217,7 +217,7 @@ func (u *UI) settingsContent(c *ui.Context) {
 					ui.Spacer(c).Grow(1)
 					pill(c, mygo.App.Version(), t.TextMuted, t.SurfaceHover)
 				})
-				ui.Text(c, "mihomo 桌面客户端 · GPL-3.0").FontSize(11).TextColor(t.TextMuted)
+				ui.Text(c, "vpn233-engine 桌面客户端 · GPL-3.0").FontSize(11).TextColor(t.TextMuted)
 				ui.Row(c).FillWidth().Gap(7).Children(func() {
 					if ui.Button(c, "官网").Clicked() {
 						c.OpenURL("https://vpn.neko233.com")
@@ -238,7 +238,7 @@ func shortCoreVersion(v string) string {
 		}
 	}
 	if v == "" {
-		return "v1.19.34"
+		return "vpn233-engine"
 	}
 	return v
 }

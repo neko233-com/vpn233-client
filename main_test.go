@@ -54,7 +54,7 @@ func TestWindowRendersAndNavigates(t *testing.T) {
 	if err := tt.Click("进程"); err != nil {
 		t.Fatal(err)
 	}
-	if !tt.HasText("后台进程") || !tt.HasText("mihomo") {
+	if !tt.HasText("后台进程") || !tt.HasText("vpn233-engine") {
 		t.Fatalf("process page did not render: %q", tt.Texts())
 	}
 	if err := tt.Click("设置"); err != nil {

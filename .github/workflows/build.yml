@@ -44,32 +44,30 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         run: test "$GITHUB_REF_NAME" = "v$(jq -r .version mygo.json)"
 
-      - name: Bundle the pinned mihomo core
+      - name: Bundle vpn233-engine (clash-rs)
         run: |
           set -euo pipefail
-          version=$(sed -n 's/.*PinnedCoreVersion = "\(v[0-9.]*\)".*/\1/p' internal/core/manager.go)
-          test -n "$version"
-          base="https://github.com/MetaCubeX/mihomo/releases/download/$version"
+          version="v0.12.0"
+          base="https://github.com/Watfaq/clash-rs/releases/download/$version"
           case "${{ matrix.platform }}" in
             windows/amd64)
               mkdir -p resources/windows-amd64
-              curl -fsSL "$base/mihomo-windows-amd64-compatible-$version.zip" -o /tmp/mihomo.zip
-              unzip -p /tmp/mihomo.zip '*.exe' > resources/windows-amd64/mihomo.exe
+              curl -fsSL "$base/clash-rs-x86_64-pc-windows-msvc-static-crt.exe" -o resources/windows-amd64/vpn233-engine.exe
               ;;
             linux/amd64)
               mkdir -p resources/linux-amd64
-              curl -fsSL "$base/mihomo-linux-amd64-$version.gz" | gunzip > resources/linux-amd64/mihomo
-              chmod +x resources/linux-amd64/mihomo
+              curl -fsSL "$base/clash-rs-x86_64-unknown-linux-musl" -o resources/linux-amd64/vpn233-engine
+              chmod +x resources/linux-amd64/vpn233-engine
               ;;
             darwin/universal)
               mkdir -p resources/darwin-arm64 resources/darwin-amd64
-              curl -fsSL "$base/mihomo-darwin-arm64-$version.gz" | gunzip > resources/darwin-arm64/mihomo
-              curl -fsSL "$base/mihomo-darwin-amd64-compatible-$version.gz" | gunzip > resources/darwin-amd64/mihomo
-              chmod +x resources/darwin-arm64/mihomo resources/darwin-amd64/mihomo
+              curl -fsSL "$base/clash-rs-aarch64-apple-darwin-static-crt" -o resources/darwin-arm64/vpn233-engine
+              curl -fsSL "$base/clash-rs-x86_64-apple-darwin-static-crt" -o resources/darwin-amd64/vpn233-engine
+              chmod +x resources/darwin-arm64/vpn233-engine resources/darwin-amd64/vpn233-engine
               ;;
             *) echo "unsupported platform ${{ matrix.platform }}" >&2; exit 1 ;;
           esac
-          ls -lh resources/*/mihomo*
+          ls -lh resources/*/vpn233-engine*
 
       - name: Bundle rule databases
         run: |

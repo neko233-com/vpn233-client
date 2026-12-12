@@ -74,7 +74,7 @@ func installTunTask(dataDir, sid string) {
 			return
 		}
 	}
-	corePath := filepath.Join(filepath.Dir(exe), "mihomo.exe")
+	corePath := filepath.Join(filepath.Dir(exe), "vpn233-engine.exe")
 	if st, err := os.Stat(corePath); err != nil || st.IsDir() {
 		writeTaskErr(errFile, fmt.Errorf("安装目录缺少内置内核：%s", corePath))
 		return
@@ -88,7 +88,7 @@ func installTunTask(dataDir, sid string) {
 		return
 	}
 	protectedExe := filepath.Join(protectedDir, "VPN233.exe")
-	protectedCore := filepath.Join(protectedDir, "mihomo.exe")
+	protectedCore := filepath.Join(protectedDir, "vpn233-engine.exe")
 	// Apply the directory ACL before writing the helper files so they inherit
 	// the read/execute ACE for normal users. The scheduled task runs as the
 	// logged-on user, not as the elevated installer.
@@ -236,7 +236,7 @@ func runTunHelper(dataDir string) {
 	if err != nil {
 		return
 	}
-	corePath := filepath.Join(filepath.Dir(exe), "mihomo.exe")
+	corePath := filepath.Join(filepath.Dir(exe), "vpn233-engine.exe")
 	if st, err := os.Stat(corePath); err != nil || st.IsDir() {
 		return
 	}
@@ -265,7 +265,7 @@ func runTunHelper(dataDir string) {
 	if err != nil {
 		return
 	}
-	cmd := exec.Command(corePath, "-d", coreDir, "-f", config)
+	cmd := exec.Command(corePath, "--compatibility", "-d", coreDir, "-f", config)
 	cmd.Dir = coreDir
 	cmd.Stdout = f
 	cmd.Stderr = f

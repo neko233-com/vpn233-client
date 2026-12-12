@@ -3,36 +3,21 @@
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
-$manager = Get-Content (Join-Path $root 'internal\core\manager.go') -Raw
-$m = [regex]::Match($manager, 'PinnedCoreVersion\s*=\s*"(v[0-9.]+)"')
-if (-not $m.Success) { throw 'PinnedCoreVersion not found in internal/core/manager.go' }
-$version = $m.Groups[1].Value
 
 $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'amd64' }
 $asset = if ($arch -eq 'arm64') {
-    "mihomo-windows-arm64-$version.zip"
+    'clash-rs-aarch64-pc-windows-msvc-static-crt.exe'
 } else {
-    "mihomo-windows-amd64-compatible-$version.zip"
+    'clash-rs-x86_64-pc-windows-msvc-static-crt.exe'
 }
 $destDir = Join-Path $root "resources\windows-$arch"
-$dest = Join-Path $destDir 'mihomo.exe'
-$url = "https://github.com/MetaCubeX/mihomo/releases/download/$version/$asset"
+$dest = Join-Path $destDir 'vpn233-engine.exe'
+$url = "https://github.com/Watfaq/clash-rs/releases/download/v0.12.0/$asset"
 
 New-Item -ItemType Directory -Force -Path $destDir | Out-Null
-$tmp = Join-Path ([IO.Path]::GetTempPath()) ("vpn233-core-" + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $tmp | Out-Null
-try {
-    $zip = Join-Path $tmp 'core.zip'
-    Write-Host "Downloading $asset ..."
-    Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
-    Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force
-    $exe = Get-ChildItem -Path $tmp -Recurse -Filter '*.exe' | Select-Object -First 1
-    if (-not $exe) { throw "core executable not found in $asset" }
-    Copy-Item -LiteralPath $exe.FullName -Destination $dest -Force
-    Write-Host "Staged $dest"
-} finally {
-    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
-}
+Write-Host "Downloading $asset ..."
+Invoke-WebRequest -Uri $url -OutFile $dest -UseBasicParsing
+Write-Host "Staged $dest"
 
 # Rule databases sit next to the core so a fresh install serves rule mode
 # without reaching GitHub at runtime. Failure here is not fatal: the core can

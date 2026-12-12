@@ -202,9 +202,9 @@ func New(dataDir string) (*App, error) {
 
 func exeName() string {
 	if filepath.Separator == '\\' {
-		return "mihomo.exe"
+		return "vpn233-engine.exe"
 	}
-	return "mihomo"
+	return "vpn233-engine"
 }
 
 // UseBundledCore releases the mihomo build shipped in the app's resources
@@ -234,7 +234,8 @@ func (a *App) UseBundledCore(resourceDir string) {
 func cleanVersion(v string) string {
 	v = strings.TrimSpace(v)
 	v = strings.TrimPrefix(v, "Mihomo ")
-	v = strings.TrimPrefix(v, "mihomo ")
+	v = strings.TrimPrefix(v, "vpn233-engine ")
+	v = strings.TrimSuffix(v, " (clash-lib)")
 	return v
 }
 
@@ -366,11 +367,7 @@ func (a *App) prepareCore() {
 			err = a.Core.InstallBundled(a.Core.ProtectedBin)
 		}
 		if err != nil || !a.Core.BinExists() {
-			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
-			defer cancel()
-			err = a.Core.Install(ctx, func(f float64) {
-				a.post(func() { a.InstallProgress = f })
-			})
+			err = fmt.Errorf("安装包缺少内置 vpn233-engine，请重新安装 VPN233")
 		}
 		a.post(func() {
 			a.Installing = false
@@ -787,8 +784,12 @@ func (a *App) Restart() {
 	}()
 }
 
-// InstallCore downloads the pinned mihomo build.
+// InstallCore releases the bundled vpn233-engine again.
 func (a *App) InstallCore() {
+	a.prepareCore()
+}
+
+func (a *App) installCoreLegacy() {
 	if a.Installing {
 		return
 	}

@@ -27,3 +27,8 @@ mygo_windows_*.syso
 /local_data/
 /.local/
 /*.local.json
+
+# vpn233-engine source is its own repo; CI downloads the platform binary.
+/vpn233-engine/
+/resources/*/vpn233-engine
+/resources/windows-amd64/vpn233-engine.exe

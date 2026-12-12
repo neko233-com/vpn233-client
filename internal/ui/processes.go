@@ -49,7 +49,7 @@ func (u *UI) processes(c *ui.Context) {
 			}
 		})
 
-		u.processCard(c, "mihomo", "代理内核 "+shortCoreVersion(a.CoreVersion), corePID, coreStarted, coreMem, coreRunning, func() {
+		u.processCard(c, "vpn233-engine", "代理内核 "+shortCoreVersion(a.CoreVersion), corePID, coreStarted, coreMem, coreRunning, func() {
 			if coreRunning {
 				if actionButton(c, "结束内核", actDanger).Disabled(a.Busy).Clicked() {
 					u.killOpen = true
@@ -80,7 +80,7 @@ func (u *UI) processes(c *ui.Context) {
 	})
 
 	if u.killOpen {
-		switch ui.AlertDialogWith(c, &u.killOpen, "结束 mihomo？", "当前连接会立刻断开，VPN233 仍保持运行，可以重新启动内核。",
+		switch ui.AlertDialogWith(c, &u.killOpen, "结束 vpn233-engine？", "当前连接会立刻断开，VPN233 仍保持运行，可以重新启动内核。",
 			ui.AlertButton{Label: "取消"},
 			ui.AlertButton{Label: "结束内核", Destructive: true}) {
 		case 1:

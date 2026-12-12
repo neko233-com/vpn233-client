@@ -62,9 +62,9 @@ func New(dir, logDir, binPath string) *Manager {
 
 func exeName() string {
 	if runtime.GOOS == "windows" {
-		return "mihomo.exe"
+		return "vpn233-engine.exe"
 	}
-	return "mihomo"
+	return "vpn233-engine"
 }
 
 // OnLine receives each line the core writes.
@@ -449,7 +449,7 @@ func (m *Manager) Start(ctx context.Context, configPath string) error {
 		return err
 	}
 
-	cmd := exec.Command(m.BinPath, "-d", m.Dir, "-f", configPath)
+	cmd := exec.Command(m.BinPath, "--compatibility", "-d", m.Dir, "-f", configPath)
 	cmd.Dir = m.Dir
 	cmd.Stdout = f
 	cmd.Stderr = f

@@ -37,7 +37,7 @@
 
 | 平台 | 文件 |
 | --- | --- |
-| Windows x64 | `VPN233-0.9.22-x64.msi`（系统级 MSI，含内核，需要管理员） |
+| Windows x64 | `VPN233-0.9.24-x64.msi`（系统级 MSI，含内核，需要管理员） |
 | macOS Universal | `vpn233-0.8.1.dmg`（实验性） |
 | Linux amd64 | `vpn233_0.8.1_amd64.deb` / `vpn233-0.8.1-1.x86_64.rpm` / `vpn233-0.8.1-linux-amd64.tar.gz`（实验性） |
 
@@ -82,7 +82,7 @@ go tool mygo dev          # 热重载开发
 go test ./...             # 视图与配置测试
 go tool mygo vet .        # UI 生命周期检查
 go tool mygo build -skip-installer  # 本机出包（Windows 再用 MSI 脚本）
-.\scripts\build-msi.ps1 -Version v0.9.22   # 本机 MSI（Windows 安装验收）
+.\scripts\build-msi.ps1 -Version v0.9.24   # 本机 MSI（Windows 安装验收）
 ```
 
 也可以用 [go-task](https://taskfile.dev)：
@@ -130,10 +130,10 @@ openspec/                  spec-driven 变更与能力规范
 
 ```powershell
 task check
-go tool mygo build -version v0.9.22 -skip-installer
-.\scripts\build-msi.ps1 -Version v0.9.22   # Windows 本机安装验收
+go tool mygo build -version v0.9.24 -skip-installer
+.\scripts\build-msi.ps1 -Version v0.9.24   # Windows 本机安装验收
 # 安装 MSI 并验证 VPN 开关、节点、测试、托盘后：
-git tag v0.9.22
+git tag v0.9.24
 git push origin main --tags
 ```
 
