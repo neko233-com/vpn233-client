@@ -32,6 +32,12 @@ func (u *UI) settingsContent(c *ui.Context) {
 			card(c, func() {
 				cardHeader(c, groupSystem, iconShield, "系统", "")
 				ui.Divider(c)
+				settingRow(c, "一键修复", "重新释放内置引擎、清理残留状态并重启内核", func() {
+					if actionButton(c, "立即修复", actSystem).Clicked() {
+						a.Repair()
+					}
+				})
+				ui.Divider(c)
 				settingRow(c, "虚拟网卡", "全部系统流量走 VPN，关闭后恢复直连", func() {
 					on := a.Settings.Tun
 					ui.Switch(c, &on).Tooltip("虚拟网卡").OnChange(func() { a.SetTun(on) })

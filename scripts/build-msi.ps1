@@ -25,8 +25,8 @@ $OutDir = Resolve-RepoPath $OutDir
 if (-not (Test-Path (Join-Path $SourceDir "VPN233.exe"))) {
     throw "missing $SourceDir\VPN233.exe; run 'go tool mygo build -version vX.Y.Z -skip-installer' first"
 }
-if (-not (Test-Path (Join-Path $SourceDir "mihomo.exe"))) {
-    throw "missing $SourceDir\mihomo.exe; fetch the pinned core before packaging"
+if (-not (Test-Path (Join-Path $SourceDir "vpn233-engine.exe"))) {
+    throw "missing $SourceDir\vpn233-engine.exe; stage the engine before packaging"
 }
 
 if (-not $Version) {
@@ -66,14 +66,14 @@ $sb = New-Object System.Text.StringBuilder
 [void]$sb.AppendLine('    <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />')
 [void]$sb.AppendLine('  </Component>')
 [void]$sb.AppendLine('  <Component Id="CoreExecutable" Guid="{A2222222-2222-4222-8222-222222222222}">')
-[void]$sb.AppendLine(('    <File Id="MihomoExe" Source="{0}" KeyPath="yes" />' -f (XmlEscape (Join-Path $SourceDir "mihomo.exe"))))
+[void]$sb.AppendLine(('    <File Id="EngineExe" Source="{0}" KeyPath="yes" />' -f (XmlEscape (Join-Path $SourceDir "vpn233-engine.exe"))))
 [void]$sb.AppendLine('  </Component>')
 $fileList = Join-Path $SourceDir ".mygo-files"
 if (-not (Test-Path $fileList)) {
     # GitHub artifact uploads skip dotfiles unless asked; regenerate the list
     # from the files this package installs so updates can replace them.
     $fileList = Join-Path $work ".mygo-files"
-    Set-Content -Path $fileList -Value @("VPN233.exe", "geo", "icon.png", "mihomo.exe") -Encoding ASCII
+    Set-Content -Path $fileList -Value @("VPN233.exe", "geo", "icon.png", "vpn233-engine.exe") -Encoding ASCII
 }
 if (Test-Path $fileList) {
     [void]$sb.AppendLine('  <Component Id="MyGoFileList" Guid="{A6666666-6666-4666-8666-666666666666}">')

@@ -733,6 +733,37 @@ func (a *App) Disconnect() {
 	}
 }
 
+// Repair is the one-click recovery path: stop whatever core is running,
+// clear stale helper state, release the bundled vpn233-engine again, and start
+// the active profile. It is safe to press when the UI says the core is dead.
+func (a *App) Repair() {
+	if a.Busy || a.Installing {
+		return
+	}
+	if _, ok := a.activeProfile(); !ok {
+		a.Notify("没有可用订阅，请先导入订阅")
+		return
+	}
+	a.Busy = true
+	a.CoreError = ""
+	a.PollFailures = 0
+	go func() {
+		a.stopPolling()
+		_ = a.Core.Stop()
+		a.Core.ClearStaleTunState()
+		if a.Core.ProtectedBin != "" {
+			_ = a.Core.InstallBundled(a.Core.ProtectedBin)
+		}
+		a.post(func() {
+			a.Running = false
+			a.Busy = false
+			a.resetLiveState(true)
+			a.Notify("正在修复并启动 VPN233…")
+			a.Start()
+		})
+	}()
+}
+
 // Restart restarts the core, e.g. after network settings changed.
 func (a *App) Restart() {
 	if a.Busy || a.Installing {
