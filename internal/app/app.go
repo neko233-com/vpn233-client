@@ -1284,12 +1284,25 @@ func ClashVergeConfig() string {
 // ImportFromClashVerge copies the Verge merged config into the store and
 // makes it active, so the app is usable right after install on a Verge box.
 func (a *App) ImportFromClashVerge() {
-	src := ClashVergeConfig()
-	if src == "" {
-		a.Notify("没有找到 Clash Verge 配置")
-		return
-	}
 	go func() {
+		// Prefer the live remote subscription over the merged YAML: the
+		// merged file freezes one node list, while the URL keeps updating.
+		if p, err := a.importVergeRemote(); err == nil {
+			a.post(func() {
+				a.reloadProfiles()
+				a.useProfile(p.ID)
+				if !a.Running && !a.Busy {
+					a.Start()
+				}
+				a.Notify("已导入 Clash Verge 订阅")
+			})
+			return
+		}
+		src := ClashVergeConfig()
+		if src == "" {
+			a.post(func() { a.Notify("没有找到 Clash Verge 配置") })
+			return
+		}
 		p, err := a.Store.AddLocal("Clash Verge", src)
 		a.post(func() {
 			if err != nil {
@@ -1298,9 +1311,6 @@ func (a *App) ImportFromClashVerge() {
 			}
 			a.reloadProfiles()
 			a.useProfile(p.ID)
-			// First adoption on a Verge box: take over the tunnel right away
-			// instead of only warming the core, so traffic does not drop while
-			// Verge is being ended. Start no-ops when the core is already up.
 			if !a.Running && !a.Busy {
 				a.Start()
 			}

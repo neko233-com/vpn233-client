@@ -1,6 +1,6 @@
 # VPN233
 
-一个用 Go 与 [MyGo](https://github.com/egoist/mygo) 写的 mihomo 桌面客户端。原生界面，无 Electron，无账号。
+一个用 Go 与 [MyGo](https://github.com/egoist/mygo) 写的 vpn233-engine 桌面客户端。原生界面，无 Electron，无账号。
 
 <p>
   <a href="https://github.com/neko233-com/vpn233-client/releases"><img alt="release" src="https://img.shields.io/github/v/release/neko233-com/vpn233-client?style=flat-square&color=3f6b0a"></a>
@@ -20,15 +20,15 @@
 - **地图**：正射投影地球仪，按住左右拖动旋转，双击复位；按节点名称离线定位城市。地区圆点可直接点击选中（悬停高亮+城市名），右侧分布按默认/延迟/地区/节点数排序，点当前地区再切最快节点。
 - **DNS**：原生 IPv6、Fake-IP/兼容模式、DoH/DoT 主备 DNS、默认 DNS 与自定义 Hosts；DNS 页可一键恢复推荐或切换国内/全球 DoH。
 - **测试**：经当前出口并发测试 Google、ChatGPT、Claude、Gemini、YouTube、GitHub 等服务，读取轻量 `robots.txt` / `generate_204` 端点，显示 HTTP 状态、延迟与真实错误分类；4xx 显示「有响应」，5xx/超时/DNS/TLS/拒连分别标注。
-- **进程**：显示 VPN233 与 mihomo 的 PID、内存、运行时长；支持结束内核、重启内核、隐藏到托盘与退出应用。
+- **进程**：显示 VPN233 与 vpn233-engine 的 PID、内存、运行时长；支持结束内核、重启内核、隐藏到托盘与退出应用。
 - **连接**：实时连接表、每连接上下行速度、过滤、单条关闭与全部关闭；关闭后保留最近 300 条历史、关闭时间与最终流量，可切到「已关闭」查看或清空。
 - **规则**：按类型 / 域名 / 策略搜索，直接看每条请求走哪条路。
-- **日志**：订阅 mihomo 的 `/logs` WebSocket，120ms 批量刷新、最多 800 行、单行省略；点击任意行看完整日志并复制。
+- **日志**：订阅 vpn233-engine 的 `/logs` WebSocket，120ms 批量刷新、最多 800 行、单行省略；点击任意行看完整日志并复制。
 - **一键开启 VPN**：全局接管，安装阶段注册 helper，运行时零 UAC，安装器一次管理员授权。开启前若 Clash Verge 在跑，先停它的服务、结束内核与窗口并置为按需启动，同一时刻只留一个隧道。
 - **桌面**：托盘常驻、关闭到托盘、单实例、第二次点开图标唤起已有窗口、默认开机启动并显示前台主窗口（登录项随安装路径自愈，Windows 注册表 / macOS LaunchAgent / Linux XDG autostart）、内核随应用启动（可关）、`--hidden` 静默启动。
 - **自动更新**：启动后后台检查 GitHub Release，设置页可手动检查、自动检查、自动下载安装；更新包用 Ed25519 签名，替换安装目录时保留订阅与设置。
 - **安装方式**：Windows 只提供系统级 MSI。双击 `VPN233-<版本>-x64.msi`，确认一次 Windows UAC 后自动安装、注册虚拟网卡 helper 并启动，没有下一步；固定安装到 `C:\VPN\VPN233`。不再提供便携包或 NSIS 安装器。
-- **内核**：安装包内置固定 mihomo `v1.19.34`，首次启动释放到数据目录并常驻运行（只读节点/规则/日志，不接管流量）；开关就是「开启 VPN／关闭 VPN」，「关闭 VPN」只取消接管、不停内核；缺失时自动下载，也支持自定义路径；连续轮询失败会显示内核无响应/已退出，可直接重启恢复。
+- **内核**：安装包内置 vpn233-engine `v1.19.34`，首次启动释放到数据目录并常驻运行（只读节点/规则/日志，不接管流量）；开关就是「开启 VPN／关闭 VPN」，「关闭 VPN」只取消接管、不停内核；缺失时自动下载，也支持自定义路径；连续轮询失败会显示内核无响应/已退出，可直接重启恢复。
 - **界面**：黑白灰骨架 + 一个蓝强调色的原生侧边栏与卡片，11 个页面；顶栏常驻 VPN 开关，首页首屏也有大号开关，不用滚动；正文放大一档，浅色 / 深色跟随系统，无 WebView。
 
 ## 下载
@@ -37,7 +37,7 @@
 
 | 平台 | 文件 |
 | --- | --- |
-| Windows x64 | `VPN233-0.9.24-x64.msi`（系统级 MSI，含内核，需要管理员） |
+| Windows x64 | `VPN233-0.9.25-x64.msi`（系统级 MSI，含内核，需要管理员） |
 | macOS Universal | `vpn233-0.8.1.dmg`（实验性） |
 | Linux amd64 | `vpn233_0.8.1_amd64.deb` / `vpn233-0.8.1-1.x86_64.rpm` / `vpn233-0.8.1-linux-amd64.tar.gz`（实验性） |
 
@@ -56,7 +56,7 @@
 
 默认端口：混合端口 `7770`，控制器 `127.0.0.1:7771`（随机 secret，仅本机）；与 Clash Verge / Clash for Windows 的 7890/7897 错开，可同时运行。端口被别的程序占用时，应用自动改用下一个空闲端口并写回设置，不需要手动改。
 
-安装包内置 mihomo 与规则库（`Country.mmdb`、`geosite.dat`、`geoip.metadb`），首次启动直接释放到数据目录。规则库缺失时内核会尝试联网下载，在受限网络下会卡在启动阶段，所以内置是必需的。
+安装包内置 vpn233-engine 与规则库（`Country.mmdb`、`geosite.dat`、`geoip.metadb`），首次启动直接释放到数据目录。规则库缺失时内核会尝试联网下载，在受限网络下会卡在启动阶段，所以内置是必需的。
 
 ## 无界面自检
 
@@ -82,7 +82,7 @@ go tool mygo dev          # 热重载开发
 go test ./...             # 视图与配置测试
 go tool mygo vet .        # UI 生命周期检查
 go tool mygo build -skip-installer  # 本机出包（Windows 再用 MSI 脚本）
-.\scripts\build-msi.ps1 -Version v0.9.24   # 本机 MSI（Windows 安装验收）
+.\scripts\build-msi.ps1 -Version v0.9.25   # 本机 MSI（Windows 安装验收）
 ```
 
 也可以用 [go-task](https://taskfile.dev)：
@@ -130,10 +130,10 @@ openspec/                  spec-driven 变更与能力规范
 
 ```powershell
 task check
-go tool mygo build -version v0.9.24 -skip-installer
-.\scripts\build-msi.ps1 -Version v0.9.24   # Windows 本机安装验收
+go tool mygo build -version v0.9.25 -skip-installer
+.\scripts\build-msi.ps1 -Version v0.9.25   # Windows 本机安装验收
 # 安装 MSI 并验证 VPN 开关、节点、测试、托盘后：
-git tag v0.9.24
+git tag v0.9.25
 git push origin main --tags
 ```
 
@@ -149,7 +149,7 @@ git push origin main --tags
 
 ## 致谢
 
-- [mihomo](https://github.com/MetaCubeX/mihomo) —— 代理内核。
+- [mihomo](https://github.com/Watfaq/clash-rs) —— 代理内核。
 - [MyGo](https://github.com/egoist/mygo) —— Go 原生 GUI 框架。
 - [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev) —— 产品形态参考。
 - [bowel](https://github.com/21stware/bowel) —— 官网视觉参考。

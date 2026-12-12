@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.25 — Clash Verge 迁移与一键修复
+
+- 从 Clash Verge 导入时优先导入远程订阅 URL（当前配置优先），不再只复制冻结的合并 YAML。
+- 设置页新增「一键修复」：停止残留内核、清理 tun 状态、重新释放内置 vpn233-engine、重启并接管。
+- 安装包继续只包含 vpn233-engine，不再包含 mihomo。
+
 ## 0.9.24 — 切换 vpn233-engine（Rust / clash-lib）
 
 - Windows/macOS/Linux 内核从 mihomo 切换为 vpn233-engine（独立仓库，使用 clash-rs 的 clash-lib）。
