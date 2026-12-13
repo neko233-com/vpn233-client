@@ -113,6 +113,8 @@ func installTunTask(dataDir, sid string) {
 		writeTaskErr(errFile, fmt.Errorf("复制虚拟网卡内核：%w", err))
 		return
 	}
+	allowEngineFirewall(protectedCore)
+	allowEngineFirewall(corePath)
 	for _, p := range []string{protectedExe, protectedCore} {
 		icaclsFile := exec.Command("icacls.exe", p,
 			"/grant:r", "*S-1-5-32-545:RX")
@@ -138,6 +140,23 @@ func installTunTask(dataDir, sid string) {
 		return
 	}
 	_ = os.Remove(errFile)
+}
+
+// allowEngineFirewall adds an inbound allow rule for the elevated copy of
+// the engine. Without it Windows drops a large share of the TCP streams that
+// arrive through the TUN adapter: small 204 requests sometimes get through,
+// a full Google TLS handshake does not. Run with a high token at install and
+// helper startup, and keep it idempotent across upgrades.
+func allowEngineFirewall(path string) {
+	if path == "" {
+		return
+	}
+	name := "VPN233 Engine TUN (" + path + ")"
+	ps := "if (-not (Get-NetFirewallRule -DisplayName '" + name + "' -ErrorAction SilentlyContinue)) { " +
+		"New-NetFirewallRule -DisplayName '" + name + "' -Direction Inbound -Program '" + path + "' -Action Allow -Profile Any -ErrorAction SilentlyContinue | Out-Null }"
+	cmd := exec.Command("powershell.exe", "-NoProfile", "-Command", ps)
+	hideWindow(cmd)
+	_ = cmd.Run()
 }
 
 func writeTaskErr(path string, err error) {
@@ -245,6 +264,7 @@ func runTunHelper(dataDir string) {
 	if st, err := os.Stat(config); err != nil || st.IsDir() {
 		return
 	}
+	allowEngineFirewall(corePath)
 	coreDir := filepath.Join(dataDir, "core")
 	logDir := filepath.Join(dataDir, "logs")
 	_ = os.MkdirAll(coreDir, 0o755)

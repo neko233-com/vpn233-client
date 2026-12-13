@@ -561,6 +561,11 @@ func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 		return "", startErr
 	}
 	c := core.NewClient(fmt.Sprintf("127.0.0.1:%d", s.ControllerPort), s.Secret)
+	// Publish the chosen ports as soon as the process is launched. TUN can
+	// take minutes to come up; other tooling must not read stale 7773/7772
+	// values while the controller is still initializing.
+	a.setRuntimePorts(s.MixedPort, s.ControllerPort)
+	a.writeRuntimePorts(s.MixedPort, s.ControllerPort)
 	// A warm core answers in tens of milliseconds. TUN goes through the
 	// elevated task and the first launch also copies/validates the engine, so
 	// it can take minutes on machines where the antivirus scans every new
@@ -584,6 +589,15 @@ func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 			break
 		}
 		if ctx.Err() != nil {
+			// TUN startup can cross the deadline by a few seconds. One last
+			// probe avoids killing a core that is actually answering.
+			retryCtx, retryCancel := context.WithTimeout(context.Background(), 10*time.Second)
+			v2, err2 := c.Version(retryCtx)
+			retryCancel()
+			if err2 == nil {
+				version = cleanVersion(v2)
+				break
+			}
 			_ = a.Core.Stop()
 			if detail := firstLine(a.Core.LastError()); detail != "" {
 				return "", fmt.Errorf("内核没有响应（%s）：%w", detail, err)

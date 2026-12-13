@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.30 — TUN 防火墙放行与端口就绪
+
+- 安装/helper 启动时为 `C:\ProgramData\VPN233\vpn233-engine.exe` 和安装目录内核各添加一条幂等的入站防火墙放行规则。缺少该规则时 Windows 会丢弃相当一部分经 TUN 进入的 TCP 流：小请求偶尔能过，Google 完整 TLS 大量超时。加规则后本机 10/10 与 4/4 全部 204。
+- 内核进程一启动就写入实际 mixed/controller 端口，不再等 API 响应（TUN 首次启动可能要几分钟），避免外部工具误读旧的 7773/7772。
+- TUN 等待超时后再探测一次 API，避免把刚开始响应的内核当成失败并杀掉。
+
 ## 0.9.29 — TUN MTU 修复
 
 - Windows TUN 的 MTU 从 clash-rs 默认的 65535 改为 1500。65535 会让 smoltcp 发出远超链路 MTU 的 TCP 分段，小请求（204）能过，Google 这类完整 TLS 握手会被丢弃，表现为 TUN 模式下偶发全部超时。
