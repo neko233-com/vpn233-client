@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.35 — 本机打包清单修复
+
+- build-msi.ps1 发现旧的 .mygo-files 仍写着 mihomo.exe 时强制重生成为 vpn233-engine.exe，避免本机打包出的 MSI 安装后 app 找不到内核、静默不启动。
+
 ## 0.9.34 — 响应式优先
 
 - TUN 开关不再同步枚举 WMI/网络适配器（本机可达数十秒）：立即启动内核，冲突提示异步返回 UI。
