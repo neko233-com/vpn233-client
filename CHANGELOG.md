@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.29 — TUN MTU 修复
+
+- Windows TUN 的 MTU 从 clash-rs 默认的 65535 改为 1500。65535 会让 smoltcp 发出远超链路 MTU 的 TCP 分段，小请求（204）能过，Google 这类完整 TLS 握手会被丢弃，表现为 TUN 模式下偶发全部超时。
+- 该设置随每次运行时配置写入，覆盖订阅自带的 tun.mtu。
+
 ## 0.9.28 — DNS 与启动稳定性
 
 - DNS 改为 UDP 优先（223.5.5.5 / 119.29.29.29），DoH 作为备用；不再把大陆不可达的 Google/Cloudflare DoH 放在 fallback 路径，避免非 CN 域名解析先等超时。

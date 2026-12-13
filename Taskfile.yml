@@ -1,7 +1,7 @@
 version: '3'
 
 vars:
-  VERSION: v0.9.28
+  VERSION: v0.9.29
 
 tasks:
   core:

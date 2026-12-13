@@ -161,6 +161,11 @@ func PatchConfig(body []byte, o ConfigOptions) ([]byte, error) {
 	}
 	tun["enable"] = o.Tun
 	if o.Tun {
+		// clash-rs defaults Windows TUN MTU to 65535. smoltcp then emits
+		// segments far larger than the path MTU; small 204 replies survive
+		// but a full TLS handshake to Google is dropped. 1500 is safe for
+		// Ethernet and PPPoE.
+		tun["mtu"] = 1500
 		tun["stack"] = "mixed"
 		tun["auto-route"] = true
 		tun["auto-detect-interface"] = true
