@@ -156,7 +156,10 @@ func allowEngineFirewall(path string) {
 		"New-NetFirewallRule -DisplayName '" + name + "' -Direction Inbound -Program '" + path + "' -Action Allow -Profile Any -ErrorAction SilentlyContinue | Out-Null }"
 	cmd := exec.Command("powershell.exe", "-NoProfile", "-Command", ps)
 	hideWindow(cmd)
-	_ = cmd.Run()
+	// PowerShell startup can take minutes on this machine. Never block TUN
+	// startup on it; the rule is added in the background and the installer
+	// already created it in the common case.
+	_ = cmd.Start()
 }
 
 func writeTaskErr(path string, err error) {
@@ -264,7 +267,6 @@ func runTunHelper(dataDir string) {
 	if st, err := os.Stat(config); err != nil || st.IsDir() {
 		return
 	}
-	allowEngineFirewall(corePath)
 	coreDir := filepath.Join(dataDir, "core")
 	logDir := filepath.Join(dataDir, "logs")
 	_ = os.MkdirAll(coreDir, 0o755)

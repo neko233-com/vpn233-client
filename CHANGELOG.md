@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.31 — 防火墙规则不再阻塞 TUN 启动
+
+- helper 每次启动不再同步调用 PowerShell 检查/添加防火墙规则：本机 PowerShell 冷启动可达数分钟，helper 会卡在规则检查上，内核始终起不来。规则改由安装时异步添加，helper 不再等待。
+- 修复 0.9.30 引入的启动回归。
+
 ## 0.9.30 — TUN 防火墙放行与端口就绪
 
 - 安装/helper 启动时为 `C:\ProgramData\VPN233\vpn233-engine.exe` 和安装目录内核各添加一条幂等的入站防火墙放行规则。缺少该规则时 Windows 会丢弃相当一部分经 TUN 进入的 TCP 流：小请求偶尔能过，Google 完整 TLS 大量超时。加规则后本机 10/10 与 4/4 全部 204。
