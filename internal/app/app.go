@@ -1123,11 +1123,9 @@ func (a *App) autoPickNode() {
 			for _, d := range alive {
 				current = d
 			}
-			// A working but very slow node still feels broken. Give the
-			// fastest sibling a chance when the current one is above 1.5 s.
-			if current > 0 && current < 1500 {
-				continue
-			}
+			// Always compare with the fastest sibling: a node can answer a
+			// health check in 300 ms yet drop 20% of real TLS handshakes.
+			// The switch below only fires when the winner is clearly faster.
 			delays, _ := testNodeDelays(ctx, c, nodes, delayTestTimeout, delayTestWorkers)
 			if len(delays) == 0 {
 				delays, _ = testNodeDelaysURL(ctx, c, nodes, delayTestTimeout, delayTestWorkers, core.DelayFallbackURL)
@@ -1141,7 +1139,7 @@ func (a *App) autoPickNode() {
 			if best == "" || best == g.Now {
 				continue
 			}
-			if current > 0 && bestDelay+300 >= current {
+			if current > 0 && float64(bestDelay)*1.3 >= float64(current) {
 				continue
 			}
 			if err := c.Select(ctx, name, best); err != nil {
