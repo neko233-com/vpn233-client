@@ -153,7 +153,9 @@ func (m *Manager) ReapOrphans() int {
 		keep = m.cmd.Process.Pid
 	}
 	m.mu.Unlock()
-	tasklist := exec.Command("tasklist", "/NH", "/FO", "CSV", "/FI", "IMAGENAME eq "+exeName())
+	tctx, tcancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer tcancel()
+	tasklist := exec.CommandContext(tctx, "tasklist", "/NH", "/FO", "CSV", "/FI", "IMAGENAME eq "+exeName())
 	hideWindow(tasklist)
 	out, err := tasklist.Output()
 	if err != nil {
@@ -173,11 +175,13 @@ func (m *Manager) ReapOrphans() int {
 		if err != nil || pid <= 0 || pid == keep {
 			continue
 		}
-		cmd := exec.Command("taskkill", "/F", "/PID", strconv.Itoa(pid))
+		kctx, kcancel := context.WithTimeout(context.Background(), 3*time.Second)
+		cmd := exec.CommandContext(kctx, "taskkill", "/F", "/PID", strconv.Itoa(pid))
 		hideWindow(cmd)
 		if cmd.Run() == nil {
 			killed++
 		}
+		kcancel()
 	}
 	if killed > 0 {
 		// Let the OS release the listening sockets.

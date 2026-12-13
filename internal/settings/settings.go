@@ -59,23 +59,26 @@ func RecommendedDNS() DNS {
 		// wait for an IPv6 timeout before falling back, which looks exactly
 		// like a dead VPN. Users whose nodes have IPv6 can turn this on.
 		IPv6: false,
+		// Plain UDP first: DoH handshakes to domestic resolvers are an extra
+		// failure point while TUN is coming up, and a failed DNS lookup looks
+		// exactly like a dead VPN. DoH stays in the list as a backup.
 		Nameservers: []string{
-			"https://dns.alidns.com/dns-query",
-			"https://doh.pub/dns-query",
 			"223.5.5.5",
 			"119.29.29.29",
+			"https://dns.alidns.com/dns-query",
+			"https://doh.pub/dns-query",
 		},
+		// Google/Cloudflare DoH is unreachable from mainland networks, so it
+		// must not sit in the fallback path: every non-CN lookup would wait
+		// for it. Fake-IP already sends the domain to the proxy, so domestic
+		// resolvers are enough here.
 		Fallback: []string{
-			"https://dns.google/dns-query",
-			"https://cloudflare-dns.com/dns-query",
-			"1.1.1.1",
-			"8.8.8.8",
+			"223.5.5.5",
+			"119.29.29.29",
 		},
 		DefaultNameservers: []string{
 			"223.5.5.5",
 			"119.29.29.29",
-			"2400:3200::1",
-			"2402:4e00::",
 		},
 		Hosts: map[string]string{},
 	}
@@ -179,11 +182,36 @@ func (s *Settings) normalize() {
 	}
 }
 
+func equalStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
 // normalizeDNS fills missing resolver fields and clamps the mode. Empty lists
 // are treated as "use recommended" so a hand-edited settings.json cannot
 // leave the core with no nameserver.
 func (s *Settings) normalizeDNS() {
 	d := RecommendedDNS()
+	// 0.9.27 shipped DoH-first nameservers and Google/Cloudflare fallback.
+	// That combination makes non-CN DNS lookups time out on mainland
+	// networks. Replace the exact old defaults, leave custom lists alone.
+	if equalStrings(s.DNS.Nameservers, []string{
+		"https://dns.alidns.com/dns-query", "https://doh.pub/dns-query", "223.5.5.5", "119.29.29.29",
+	}) {
+		s.DNS.Nameservers = d.Nameservers
+	}
+	if equalStrings(s.DNS.Fallback, []string{
+		"https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query", "1.1.1.1", "8.8.8.8",
+	}) {
+		s.DNS.Fallback = d.Fallback
+	}
 	switch s.DNS.Mode {
 	case "fake-ip", "redir-host":
 	default:

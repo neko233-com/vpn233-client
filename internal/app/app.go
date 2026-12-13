@@ -568,7 +568,7 @@ func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 	// killing a core that is still starting.
 	waitFor := 12 * time.Second
 	if s.Tun {
-		waitFor = 180 * time.Second
+		waitFor = 300 * time.Second
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), waitFor)
 	defer cancel()
@@ -1571,6 +1571,13 @@ func (a *App) ApplyDNS() {
 // reloadActive swaps the running config for the updated active profile.
 func (a *App) reloadActive() {
 	if _, ok := a.activeProfile(); !ok {
+		return
+	}
+	// clash-rs closes the TUN netstack on PUT /configs and never rebuilds
+	// it, leaving the adapter up but every connection dead. With TUN on, a
+	// full restart is the only safe way to apply a new config.
+	if a.Settings.Tun {
+		a.Restart()
 		return
 	}
 	go func() {

@@ -41,9 +41,9 @@ func (d DNSPatch) empty() bool {
 }
 
 var (
-	recommendedNameservers = []string{"https://dns.alidns.com/dns-query", "https://doh.pub/dns-query", "223.5.5.5", "119.29.29.29"}
-	recommendedFallback    = []string{"https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query", "1.1.1.1", "8.8.8.8"}
-	recommendedDefaultDNS  = []string{"223.5.5.5", "119.29.29.29", "2400:3200::1", "2402:4e00::"}
+	recommendedNameservers = []string{"223.5.5.5", "119.29.29.29", "https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"}
+	recommendedFallback    = []string{"223.5.5.5", "119.29.29.29"}
+	recommendedDefaultDNS  = []string{"223.5.5.5", "119.29.29.29"}
 )
 
 // PatchConfig rewrites a profile's YAML with the app's runtime values while
