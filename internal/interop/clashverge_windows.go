@@ -8,11 +8,61 @@
 package interop
 
 import (
+	"bytes"
+	"errors"
 	"os/exec"
 	"strings"
 	"syscall"
 	"time"
 )
+
+// externalCmdTimeout bounds tasklist/sc/taskkill. A wedged SCM or WMI query
+// must not hold the elevated helper (and therefore TUN startup) hostage.
+const externalCmdTimeout = 4 * time.Second
+
+// tasklist is slower than sc/taskkill on machines with many processes, so it
+// gets its own, wider budget.
+const tasklistTimeout = 8 * time.Second
+
+func runLimited(cmd *exec.Cmd) bool {
+	hide(cmd)
+	if err := cmd.Start(); err != nil {
+		return false
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		return err == nil
+	case <-time.After(externalCmdTimeout):
+		if cmd.Process != nil {
+			_ = cmd.Process.Kill()
+		}
+		<-done
+		return false
+	}
+}
+
+func outputLimited(cmd *exec.Cmd) ([]byte, error) {
+	var buf bytes.Buffer
+	cmd.Stdout = &buf
+	hide(cmd)
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		return buf.Bytes(), err
+	case <-time.After(tasklistTimeout):
+		if cmd.Process != nil {
+			_ = cmd.Process.Kill()
+		}
+		<-done
+		return nil, errors.New("command timed out")
+	}
+}
 
 // vergeImages are the executables Clash Verge ships. Its core goes first so
 // the TUN adapter is released before its window can ask for another one.
@@ -42,8 +92,7 @@ func hide(cmd *exec.Cmd) {
 
 func tasklist() string {
 	cmd := exec.Command("tasklist.exe", "/NH", "/FO", "CSV")
-	hide(cmd)
-	out, err := cmd.Output()
+	out, err := outputLimited(cmd)
 	if err != nil {
 		return ""
 	}
@@ -87,9 +136,7 @@ func Quit(wait time.Duration) []string {
 	changed = append(changed, stopServices()...)
 	images := Running()
 	for _, img := range images {
-		cmd := exec.Command("taskkill.exe", "/F", "/T", "/IM", img)
-		hide(cmd)
-		_ = cmd.Run()
+		_ = runLimited(exec.Command("taskkill.exe", "/F", "/T", "/IM", img))
 	}
 	changed = append(changed, images...)
 	if len(changed) == 0 {
@@ -112,14 +159,10 @@ func Quit(wait time.Duration) []string {
 func stopServices() []string {
 	var stopped []string
 	for _, name := range vergeServices {
-		cmd := exec.Command("sc.exe", "stop", name)
-		hide(cmd)
-		if cmd.Run() == nil {
+		if runLimited(exec.Command("sc.exe", "stop", name)) {
 			stopped = append(stopped, name)
 		}
-		cfg := exec.Command("sc.exe", "config", name, "start=", "demand")
-		hide(cfg)
-		_ = cfg.Run()
+		_ = runLimited(exec.Command("sc.exe", "config", name, "start=", "demand"))
 	}
 	if len(stopped) == 0 {
 		return nil

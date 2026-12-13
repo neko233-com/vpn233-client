@@ -3,6 +3,7 @@
 package core
 
 import (
+	"context"
 	"encoding/binary"
 	"fmt"
 	"io"
@@ -338,7 +339,9 @@ func reclaimClashVerge(dataDir string) {
 // runs elevated, so only it can end a core the UI lost track of. Clash Verge
 // ships verge-mihomo.exe, so the image name is a safe filter here.
 func killStaleCores() {
-	tasklist := exec.Command("tasklist.exe", "/NH", "/FO", "CSV", "/FI", "IMAGENAME eq "+exeName())
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	tasklist := exec.CommandContext(ctx, "tasklist.exe", "/NH", "/FO", "CSV", "/FI", "IMAGENAME eq "+exeName())
 	hideWindow(tasklist)
 	out, err := tasklist.Output()
 	if err != nil {
@@ -357,9 +360,11 @@ func killStaleCores() {
 		if err != nil || pid <= 0 {
 			continue
 		}
-		cmd := exec.Command("taskkill.exe", "/F", "/PID", strconv.Itoa(pid))
+		kctx, kcancel := context.WithTimeout(context.Background(), 3*time.Second)
+		cmd := exec.CommandContext(kctx, "taskkill.exe", "/F", "/PID", strconv.Itoa(pid))
 		hideWindow(cmd)
 		_ = cmd.Run()
+		kcancel()
 	}
 	time.Sleep(300 * time.Millisecond)
 }
@@ -393,7 +398,6 @@ func uninstallCleanup() {
 	}
 	_ = os.RemoveAll(filepath.Join(programData, "VPN233"))
 	_ = os.Remove(filepath.Join(programData, "Microsoft", "Windows", "Start Menu", "Programs", "VPN233.lnk"))
-
 	regDel := func(key string) {
 		cmd := exec.Command("reg.exe", "delete", key, "/f")
 		hideWindow(cmd)

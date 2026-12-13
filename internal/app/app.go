@@ -423,6 +423,7 @@ func (a *App) Start() {
 			a.resetLiveState(false)
 			a.Rules, a.RulesLoaded = nil, false
 			a.startPolling()
+			a.autoPickNode()
 		})
 	}()
 }
@@ -646,6 +647,7 @@ func (a *App) WarmCore() {
 			a.resetLiveState(false)
 			a.Rules, a.RulesLoaded = nil, false
 			a.startPolling()
+			a.autoPickNode()
 		})
 	}()
 }
@@ -1053,6 +1055,75 @@ func (a *App) SelectNode(group, node string) {
 			}
 			a.NodeDelay = a.Delays[node]
 		})
+	}()
+}
+
+// autoPickNode keeps a healthy node selected after the core comes up. A
+// subscription often lists a retired node first, and a selector would happily
+// send every request to it: the engine is up, the controller answers, but the
+// browser only sees timeouts. When the current node fails a delay test the
+// fastest reachable sibling is selected instead.
+func (a *App) autoPickNode() {
+	if !a.Running {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 75*time.Second)
+		defer cancel()
+		c := a.client()
+		all, err := c.Proxies(ctx)
+		if err != nil {
+			return
+		}
+		for name, g := range all {
+			if g.Type != "Selector" || g.Now == "" || len(g.All) < 2 {
+				continue
+			}
+			var nodes []string
+			for _, n := range g.All {
+				if p, ok := all[n]; ok && !p.IsGroup() && isNodeTarget(n) {
+					nodes = append(nodes, n)
+				}
+			}
+			if len(nodes) < 2 {
+				continue
+			}
+			alive, _ := testNodeDelays(ctx, c, []string{g.Now}, 4*time.Second, 1)
+			if len(alive) == 0 {
+				alive, _ = testNodeDelaysURL(ctx, c, []string{g.Now}, 4*time.Second, 1, core.DelayFallbackURL)
+			}
+			if len(alive) > 0 {
+				continue
+			}
+			delays, _ := testNodeDelays(ctx, c, nodes, delayTestTimeout, delayTestWorkers)
+			if len(delays) == 0 {
+				delays, _ = testNodeDelaysURL(ctx, c, nodes, delayTestTimeout, delayTestWorkers, core.DelayFallbackURL)
+			}
+			best, bestDelay := "", 0
+			for n, d := range delays {
+				if best == "" || d < bestDelay {
+					best, bestDelay = n, d
+				}
+			}
+			if best == "" || best == g.Now {
+				continue
+			}
+			if err := c.Select(ctx, name, best); err != nil {
+				continue
+			}
+			dead, group := g.Now, name
+			chosen, chosenDelay := best, bestDelay
+			a.post(func() {
+				for i := range a.Groups {
+					if a.Groups[i].Name == group {
+						a.Groups[i].Now = chosen
+					}
+				}
+				a.Node = chosen
+				a.NodeDelay = chosenDelay
+				a.Notify(fmt.Sprintf("%s 无响应，已自动切换到 %s（%dms）", dead, chosen, chosenDelay))
+			})
+		}
 	}()
 }
 

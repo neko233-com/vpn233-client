@@ -138,6 +138,23 @@ func PatchConfig(body []byte, o ConfigOptions) ([]byte, error) {
 		delete(dns, "listen")
 	}
 
+	// url-test and fallback groups check every node before the core starts
+	// serving. A subscription whose first node is retired then blocks startup
+	// for a minute or more. Lazy defers the checks until the group is used;
+	// the app selects a healthy node right after boot anyway.
+	if groups, ok := doc["proxy-groups"].([]any); ok {
+		for _, raw := range groups {
+			g, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			switch g["type"] {
+			case "url-test", "fallback", "load-balance":
+				g["lazy"] = true
+			}
+		}
+	}
+
 	tun, _ := doc["tun"].(map[string]any)
 	if tun == nil {
 		tun = map[string]any{}
