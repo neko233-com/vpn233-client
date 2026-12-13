@@ -63,7 +63,11 @@ func PatchConfig(body []byte, o ConfigOptions) ([]byte, error) {
 	delete(doc, "redir-port")
 	delete(doc, "tproxy-port")
 	doc["allow-lan"] = o.AllowLAN
-	doc["ipv6"] = o.IPv6
+	// No AAAA records means no usable IPv6 egress; advertising IPv6 routes
+	// anyway makes resolvers hand out AAAA and every connection first waits
+	// for an IPv6 timeout. Keep the two switches consistent.
+	ipv6 := o.IPv6 && o.DNS.IPv6
+	doc["ipv6"] = ipv6
 	doc["mode"] = o.Mode
 	doc["log-level"] = o.LogLevel
 	doc["external-controller"] = o.ControllerAddr
@@ -170,7 +174,7 @@ func PatchConfig(body []byte, o ConfigOptions) ([]byte, error) {
 		tun["auto-route"] = true
 		tun["auto-detect-interface"] = true
 		tun["dns-hijack"] = []string{"any:53"}
-		if o.IPv6 {
+		if ipv6 {
 			if _, ok := tun["inet6-address"]; !ok {
 				tun["inet6-address"] = []string{"fdfe:dcba:9876::1/126"}
 			}

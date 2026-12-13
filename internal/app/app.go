@@ -424,6 +424,9 @@ func (a *App) Start() {
 			a.Rules, a.RulesLoaded = nil, false
 			a.startPolling()
 			a.autoPickNode()
+			if s.SystemProxy {
+				a.SetSystemProxy(true)
+			}
 		})
 	}()
 }
@@ -494,7 +497,11 @@ func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 	// Clear a core left over from an earlier run before probing: that process
 	// is the only thing that can hold 7770/7771, and probing first would send
 	// us to 7773/7774 for no reason.
-	a.Core.ReapOrphans()
+	// Reaping orphans runs tasklist/taskkill, which can take seconds on this
+	// machine. Skip it when the expected ports are already free.
+	if checkPort(7770) != nil || checkPort(7771) != nil {
+		a.Core.ReapOrphans()
+	}
 	// A previous app run may have left tun.parent pointing at a dead PID. Its
 	// elevated helper would kill this fresh core seconds after it starts.
 	a.Core.ClearStaleTunState()
@@ -985,6 +992,10 @@ func (a *App) applyTunLive(on bool) {
 // SetSystemProxy turns the system proxy on or off now.
 func (a *App) SetSystemProxy(on bool) {
 	a.Settings.SystemProxy = on
+	if on {
+		// Only one takeover mode at a time.
+		a.Settings.Tun = false
+	}
 	a.saveSettings()
 	go func() {
 		var err error

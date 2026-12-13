@@ -176,7 +176,9 @@ func main() {
 		// rules and logs readable without a connect step. Traffic takeover
 		// still follows the user's own switches.
 		if a.ActiveID != "" && (a.Settings.CoreAutostart || a.Settings.AutoConnect) {
-			if a.Settings.Tun {
+			// System proxy is a real takeover too: it must start the core so
+			// the proxy is actually applied after a restart.
+			if a.Settings.Tun || a.Settings.SystemProxy {
 				a.Start()
 			} else {
 				a.WarmCore()
@@ -203,8 +205,18 @@ func newTray(a *app.App, win func() *mygo.Window) *mygo.Tray {
 			}
 		}},
 		mygo.Separator(),
-		{Label: "开启 VPN", Type: mygo.MenuItemCheckbox, Checked: a.Settings.Tun,
-			Click: func(it *mygo.MenuItem, _ *mygo.Window) { a.SetTun(it.Checked) }},
+		{Label: "开启 VPN", Type: mygo.MenuItemCheckbox, Checked: a.Settings.Tun || a.Settings.SystemProxy,
+			Click: func(*mygo.MenuItem, *mygo.Window) {
+				if a.Settings.Tun {
+					a.SetTun(false)
+				} else if a.Settings.SystemProxy {
+					a.SetSystemProxy(false)
+				} else {
+					// System proxy keeps direct networking (and this agent)
+					// online; TUN is only for users who explicitly ask for it.
+					a.SetSystemProxy(true)
+				}
+			}},
 		mygo.Separator(),
 		updater.MenuItem(),
 		mygo.Separator(),

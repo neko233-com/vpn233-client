@@ -20,6 +20,8 @@ type Settings struct {
 	Tun            bool   `json:"tun"`
 	SystemProxy    bool   `json:"systemProxy"`
 	AutoConnect    bool   `json:"autoConnect"`
+	// ProxyMigrated marks the one-time move from global TUN to system proxy.
+	ProxyMigrated bool `json:"proxyMigrated"`
 	// CoreAutostart keeps mihomo running with the app, like Clash Verge:
 	// nodes, rules and logs are readable without pressing "connect" first.
 	CoreAutostart bool `json:"coreAutostart"`
@@ -94,6 +96,7 @@ func Default() Settings {
 		LogLevel:       "info",
 		AutoUpdate:     true,
 		CoreAutostart:  true,
+		ProxyMigrated:  true,
 		UpdateHours:    12,
 		Language:       "zh",
 		StartPage:      "home",
@@ -162,11 +165,15 @@ func (s *Settings) normalize() {
 	if s.UpdateHours < 1 {
 		s.UpdateHours = d.UpdateHours
 	}
-	// v0.9.4 has one takeover switch: TUN. An old setting that only enabled
-	// the system proxy becomes TUN so the app still takes over after upgrade.
-	if s.SystemProxy && !s.Tun {
-		s.Tun = true
-		s.SystemProxy = false
+	// Move existing installs from global TUN to the system proxy once. TUN
+	// reroutes every process (including the agent that maintains this app),
+	// so a failed start can cut the machine off completely.
+	if !s.ProxyMigrated {
+		if s.Tun && !s.SystemProxy {
+			s.Tun = false
+			s.SystemProxy = true
+		}
+		s.ProxyMigrated = true
 	}
 	if s.Language != "en" {
 		s.Language = "zh"
