@@ -561,12 +561,14 @@ func (a *App) bootCore(s settings.Settings, p profile.Profile) (string, error) {
 		return "", startErr
 	}
 	c := core.NewClient(fmt.Sprintf("127.0.0.1:%d", s.ControllerPort), s.Secret)
-	// A warm core answers in tens of milliseconds. TUN's first launch goes
-	// through the elevated task and can take a little longer, but a dead core
-	// should fail fast instead of leaving the switch in "处理中" for 15+ s.
+	// A warm core answers in tens of milliseconds. TUN goes through the
+	// elevated task and the first launch also copies/validates the engine, so
+	// it can take minutes on machines where the antivirus scans every new
+	// binary. Wait for the API instead of declaring failure after 25 s and
+	// killing a core that is still starting.
 	waitFor := 12 * time.Second
 	if s.Tun {
-		waitFor = 25 * time.Second
+		waitFor = 180 * time.Second
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), waitFor)
 	defer cancel()
@@ -1092,7 +1094,13 @@ func (a *App) autoPickNode() {
 			if len(alive) == 0 {
 				alive, _ = testNodeDelaysURL(ctx, c, []string{g.Now}, 4*time.Second, 1, core.DelayFallbackURL)
 			}
-			if len(alive) > 0 {
+			current := 0
+			for _, d := range alive {
+				current = d
+			}
+			// A working but very slow node still feels broken. Give the
+			// fastest sibling a chance when the current one is above 1.5 s.
+			if current > 0 && current < 1500 {
 				continue
 			}
 			delays, _ := testNodeDelays(ctx, c, nodes, delayTestTimeout, delayTestWorkers)
@@ -1106,6 +1114,9 @@ func (a *App) autoPickNode() {
 				}
 			}
 			if best == "" || best == g.Now {
+				continue
+			}
+			if current > 0 && bestDelay+300 >= current {
 				continue
 			}
 			if err := c.Select(ctx, name, best); err != nil {

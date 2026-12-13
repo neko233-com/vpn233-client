@@ -55,7 +55,10 @@ type DNS struct {
 func RecommendedDNS() DNS {
 	return DNS{
 		Mode: "fake-ip",
-		IPv6: true,
+		// Most proxy nodes are IPv4-only. Handing out AAAA records makes apps
+		// wait for an IPv6 timeout before falling back, which looks exactly
+		// like a dead VPN. Users whose nodes have IPv6 can turn this on.
+		IPv6: false,
 		Nameservers: []string{
 			"https://dns.alidns.com/dns-query",
 			"https://doh.pub/dns-query",

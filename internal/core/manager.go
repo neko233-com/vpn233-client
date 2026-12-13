@@ -451,6 +451,9 @@ func (m *Manager) Start(ctx context.Context, configPath string) error {
 
 	cmd := exec.Command(m.BinPath, "--compatibility", "-d", m.Dir, "-f", configPath)
 	cmd.Dir = m.Dir
+	// clash-rs only reloads configs below its working directory unless the
+	// paths are declared safe. The app keeps runtime.yaml in profiles/.
+	cmd.Env = append(os.Environ(), "SAFE_PATHS="+filepath.Dir(m.Dir))
 	cmd.Stdout = f
 	cmd.Stderr = f
 	hideWindow(cmd)

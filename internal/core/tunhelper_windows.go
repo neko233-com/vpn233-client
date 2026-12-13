@@ -268,6 +268,7 @@ func runTunHelper(dataDir string) {
 	}
 	cmd := exec.Command(corePath, "--compatibility", "-d", coreDir, "-f", config)
 	cmd.Dir = coreDir
+	cmd.Env = append(os.Environ(), "SAFE_PATHS="+dataDir)
 	cmd.Stdout = f
 	cmd.Stderr = f
 	hideWindow(cmd)
