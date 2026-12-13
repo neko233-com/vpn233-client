@@ -947,13 +947,15 @@ func (a *App) SetTun(on bool) {
 	}
 	a.saveSettings()
 	if !a.Running {
-		// Another TUN client may already be routing the machine. Warn once
-		// instead of letting both fight over the interface: the later one
-		// silently wins and the other looks broken.
+		// foreignTunAdapter can enumerate WMI/network adapters and take tens of
+		// seconds on a busy machine. Never put that on the UI thread: start
+		// the core immediately and report a conflict when the scan finishes.
 		if on {
-			if name, ok := foreignTunAdapter(); ok {
-				a.Notify("检测到其它 VPN 正在运行（" + name + "），两者只能开启一个")
-			}
+			go func() {
+				if name, ok := foreignTunAdapter(); ok {
+					a.post(func() { a.Notify("检测到其它 VPN 正在运行（" + name + "），两者只能开启一个") })
+				}
+			}()
 		}
 		a.Start()
 		return
